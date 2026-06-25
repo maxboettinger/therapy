@@ -34,3 +34,7 @@ import therapy.cli.inspect as _inspect_module
 cli.add_command(_inspect_module.status)
 cli.add_command(_inspect_module.log)
 cli.add_command(_inspect_module.providers)
+
+import therapy.cli.migrate as _migrate_module
+
+cli.add_command(_migrate_module.migrate)
