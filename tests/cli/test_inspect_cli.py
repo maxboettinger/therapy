@@ -23,7 +23,7 @@ def test_status_counts(tmp_path):
     result = CliRunner().invoke(cli, ["status", "--db", str(db)])
     assert result.exit_code == 0, result.output
     assert "Providers" in result.output
-    assert "1" in result.output  # one sent
+    assert "Sent      : 1" in result.output
 
 
 def test_log_filters_status(tmp_path):
