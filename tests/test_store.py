@@ -1,7 +1,7 @@
 import pytest
 
-from outreach import store
-from outreach.models import Provider
+from therapy import store
+from therapy.models import Provider
 
 
 def _provider(praxis_id, email="", name=None, **overrides):
@@ -138,3 +138,38 @@ def test_record_failed_then_sent_upserts(conn):
     assert store.is_sent(conn, "t@b.de")[0] is False
     store.record(conn, "t@b.de", "Frau T", 3, "sent")
     assert store.is_sent(conn, "t@b.de")[0] is True
+
+
+from therapy.store import (
+    count_contacts,
+    count_providers,
+    record,
+    recent_contacts,
+    search_providers,
+)
+
+
+def test_inspection_queries(tmp_path):
+    from therapy.store import init_db, upsert_providers
+    from therapy.models import Provider
+
+    conn = init_db(str(tmp_path / "i.db"))
+    providers = [
+        Provider.from_json({"id": "1", "anrede": "Frau", "name": "Behrens", "ort": "Leipzig", "email": "a@b.de"}),
+        Provider.from_json({"id": "2", "anrede": "Herr", "name": "Müller", "ort": "Halle", "email": ""}),
+    ]
+    upsert_providers(conn, providers)
+
+    assert count_providers(conn) == 2
+    assert len(search_providers(conn, emailable_only=True)) == 1
+    assert len(search_providers(conn, search="müll", emailable_only=False)) == 1
+    assert search_providers(conn, search="zzz", emailable_only=False) == []
+
+    record(conn, "a@b.de", "Behrens", 1, "sent")
+    record(conn, "x@y.de", "Other", 9, "failed", "bounce")
+    assert count_contacts(conn, "sent") == 1
+    assert count_contacts(conn, "failed") == 1
+    rows = recent_contacts(conn, limit=5)
+    assert len(rows) == 2
+    assert recent_contacts(conn, status="failed")[0]["email"] == "x@y.de"
+    conn.close()

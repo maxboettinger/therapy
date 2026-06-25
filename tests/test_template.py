@@ -1,5 +1,5 @@
 import pytest
-from outreach.template import load_template, render
+from therapy.template import load_template, render
 
 
 # --- render ---
