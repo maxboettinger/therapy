@@ -24,3 +24,7 @@ cli.add_command(_scrape_module.scrape)
 import therapy.cli.ingest as _ingest_module
 
 cli.add_command(_ingest_module.ingest)
+
+import therapy.cli.send as _send_module
+
+cli.add_command(_send_module.send)
