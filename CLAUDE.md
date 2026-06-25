@@ -21,58 +21,67 @@ uv run pytest                              # full test suite (tests/)
 uv run pytest tests/test_template.py       # single test file
 uv run pytest -k salutation                # tests matching an expression
 
-# Data pipeline (run from notebooks/, paths are relative to that dir)
-uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_parse_arztsuche.ipynb
-
 # Outreach sender (needs .env — copy from .env.example first)
 uv run python send_outreach.py --dry-run             # preview, no SMTP, no DB write
 uv run python send_outreach.py --test-email you@x.de # one real send to your address
 uv run python send_outreach.py --limit 3             # process first 3 providers
+uv run python send_outreach.py --json a.json b.json  # ingest several paginated pages
 uv run python send_outreach.py                       # full run
 ```
 
 ## Architecture
 
-Two stages connected by `data/providers.csv`. The notebook produces it; the outreach package
-consumes it.
+One pipeline: a saved 116117 JSON response (`data/search_results.json`) is ingested into a
+SQLite database (`data/outreach.db`), and the outreach sender reads providers from there.
+Everything lives in `outreach/` + `send_outreach.py`; there is no notebook and no
+intermediate CSV.
 
-### Stage 1 — Parse (`notebooks/01_parse_arztsuche.ipynb`)
-Parses a saved 116117.de search-results HTML page
-(`data/arztsuche_scraped/116117.de - …html`) with BeautifulSoup/lxml into a structured
-provider list. Each result is a `<div id="praxis{N}">`; `praxis_id` is that N and becomes the
-**stable primary key** used downstream. Exports `providers.{csv,json,xlsx}`. The notebook is
-defensive: it discovers all praxis IDs up front and asserts the row count matches, so a
-parsing regression fails loudly rather than silently dropping providers. CSV is written
-`utf-8-sig` for Excel compatibility — preserve that.
+### Data source — `data/search_results.json`
+A reverse-engineered 116117 search endpoint response: `{ arztPraxisDatas: [...],
+suggestions: [...], moreResults: bool }`. Each `arztPraxisData` carries the name pre-split
+into `anrede/titel/vorname/name/namezusatz`, contact fields (`email/tel/fax/handy/web`),
+address + `lat`/`lon`, `distance` (metres), and nested `fg` (Fachgebiete) / `psy` (methods) /
+`tsz` (Sprechzeiten). **`id` is positional, not stable** — it renumbers whenever the result
+set changes, so it must never be used as a cross-scrape key (see the contact log below).
+`moreResults: true` means the page is truncated; capture further pages and pass them all to
+`--json` to merge them.
 
-CSV columns: `praxis_id, name, specialty, distance_km, street, postal_code, city, phone,
-email, opening_status, opening_hours`.
-
-### Stage 2 — Outreach (`outreach/` + `send_outreach.py`)
-Sends personalised German emails to providers that have an email address. Modules, each with
-a single responsibility:
+### Modules (`outreach/`)
+Each has a single responsibility:
 
 - `config.py` — frozen `Config` dataclass loaded from `.env` via `_require()`; missing vars
-  raise `ValueError` (surfaced as a friendly message by `send_outreach.py`).
-- `template.py` — `parse_salutation()` turns `"Frau Dr. Annett Neugebauer-Kokott"` into
-  `"Sehr geehrte Frau Dr. …,"`. Expects names in `[Frau|Herr] [Dr.] First Last` form and
-  raises `ValueError` otherwise. `render()` substitutes `{anrede}` in the template.
-- `db.py` — SQLite contact log keyed by `praxis_id`. `is_sent()` only counts rows with
-  `status='sent'`, which is what makes runs **idempotent / resumable**: re-running skips
-  already-sent providers, so an interrupted batch can be safely restarted.
-- `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on a dropped
-  connection (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns the
-  (possibly new) connection — callers must reassign `smtp = send_with_retry(...)`. Note
+  raise `ValueError` (surfaced as a friendly message by `send_outreach.py`). Path vars are
+  `SEARCH_JSON`, `OUTREACH_DB`, `EMAIL_TEMPLATE`.
+- `models.py` — frozen `Provider` dataclass + `Provider.from_json()`. Builds the salutation
+  (`Sehr geehrte Frau Dr. …,`) directly from the structured `anrede/titel/name` fields;
+  raises `ValueError` if `anrede` is neither `Frau` nor `Herr`. Retains the full original
+  record in `.raw`.
+- `ingest.py` — `load_providers(*json_paths)`: parses `arztPraxisDatas`, merges/dedupes by
+  `praxis_id` (later file wins), sorts ascending, and warns on `moreResults: true`.
+- `store.py` — the SQLite layer. `providers` table is upsert-only (never deletes), a
+  snapshot of the latest scrape keyed by `praxis_id`, with nested arrays + `raw_json`
+  preserved. **`contact_log` is keyed by (lower-cased) email** — the only identifier stable
+  across re-scrapes — which is what guarantees we never email an address twice. `is_sent()`
+  counts only `status='sent'`, making runs **idempotent / resumable**. `select_emailable()`
+  filters to non-empty email and dedupes shared inboxes (lowest `praxis_id` wins).
+- `migrate.py` — one-shot, idempotent `migrate_contact_log()`: copies a legacy
+  `contact_log.db` into the email-keyed `contact_log` (old DB read-only; `INSERT OR IGNORE`).
+  Already run; kept for reference/repeatability.
+- `template.py` — `render()` substitutes a ready-made `{anrede}` salutation; pure string
+  replacement, no parsing.
+- `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on a dropped connection
+  (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns the (possibly
+  new) connection — callers must reassign `smtp = send_with_retry(...)`. Note
   `smtplib.SMTPException` subclasses `OSError`, so application-level errors like
   `SMTPRecipientsRefused` are deliberately *not* caught here and propagate to be recorded as
   `failed`.
-- `runner.py` — orchestrates: loads providers (filters to non-empty email, sorts by
-  `praxis_id`), then branches on mode. `--dry-run` and `--test-email` never write to the DB;
-  only a normal run records sends and throttles with a randomised `DELAY_MIN/MAX` sleep
-  between (not after) messages.
+- `runner.py` — orchestrates: ingest JSON → (live) upsert providers → select emailable →
+  branch on mode. `--dry-run` and `--test-email` work in memory and never touch the DB; only
+  a normal run syncs the catalogue, records sends gated by `is_sent`, and throttles with a
+  randomised `DELAY_MIN/MAX` sleep between (not after) messages.
 
 ### Conventions
 - Modules use `from __future__ import annotations` and modern type hints (`X | None`).
-- The contact log DB (`data/contact_log.db`) and `.env` are gitignored — never commit them.
+- The DB (`data/outreach.db`) and `.env` are gitignored — never commit them.
 - This is real outreach to real people. Default to `--dry-run` / `--test-email` when
   verifying changes; only do a live run when the user explicitly asks.

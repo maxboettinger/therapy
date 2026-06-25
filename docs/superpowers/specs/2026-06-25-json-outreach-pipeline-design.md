@@ -1,8 +1,17 @@
 # JSON-backed outreach pipeline — design
 
 **Date:** 2026-06-25
-**Status:** Approved
+**Status:** Implemented
 **Branch:** `feat/json-outreach-pipeline`
+
+> **Correction during implementation.** The original plan keyed `contact_log` on
+> `praxis_id`. While verifying the migration we found the 116117 `id` is *positional*, not
+> stable: removing the children-only entries renumbered every record, so all 41 already-sent
+> ids pointed at different people in the new scrape. Keying the send-log on `praxis_id` would
+> therefore have skipped the wrong providers and risked emailing someone twice. The contact
+> log is keyed on the **(normalized) email address** instead — the only identifier stable
+> across re-scrapes — which is what actually backs the "never email twice" guarantee. The
+> sections below are updated to match what was built.
 
 ## Problem
 
@@ -56,10 +65,14 @@ Timestamps `first_seen_at, last_seen_at, last_synced_at` —
 `ON CONFLICT(praxis_id) DO UPDATE` refreshes fields + `last_seen_at`/`last_synced_at`,
 preserves `first_seen_at`.
 
-### `contact_log` — send log, schema-identical superset of the current table
+### `contact_log` — send log, keyed by (normalized) email
 
-Columns `praxis_id` (PK), `name, email, status, error_msg, contacted_at`. **Decoupled from
-`providers`**: a `sent` row persists even when its provider is no longer in the JSON.
+Columns `email` (PK, trimmed + lower-cased), `praxis_id` (informational; the scrape-time id,
+which may later drift), `name, status, error_msg, contacted_at`. **Decoupled from
+`providers`**: a `sent` row persists even when its practice is no longer in the JSON, and the
+email key stays valid even though `praxis_id` is not stable across scrapes. Migration re-keys
+the legacy `praxis_id`-keyed log onto email, collapsing a shared inbox contacted under several
+ids into one row.
 
 ## Modules (inside `outreach/`)
 

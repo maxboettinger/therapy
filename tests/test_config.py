@@ -13,8 +13,8 @@ def test_load_config_from_env(monkeypatch):
     monkeypatch.setenv("EMAIL_SUBJECT", "Anfrage")
     monkeypatch.setenv("DELAY_MIN_SECONDS", "5")
     monkeypatch.setenv("DELAY_MAX_SECONDS", "10")
-    monkeypatch.setenv("PROVIDERS_CSV", "data/providers.csv")
-    monkeypatch.setenv("CONTACT_LOG_DB", "data/contact_log.db")
+    monkeypatch.setenv("SEARCH_JSON", "data/search_results.json")
+    monkeypatch.setenv("OUTREACH_DB", "data/outreach.db")
     monkeypatch.setenv("EMAIL_TEMPLATE", "templates/outreach_email.txt")
 
     cfg = load_config()
@@ -28,8 +28,8 @@ def test_load_config_from_env(monkeypatch):
     assert cfg.email_subject == "Anfrage"
     assert cfg.delay_min_seconds == 5.0
     assert cfg.delay_max_seconds == 10.0
-    assert cfg.providers_csv == "data/providers.csv"
-    assert cfg.contact_log_db == "data/contact_log.db"
+    assert cfg.search_json == "data/search_results.json"
+    assert cfg.outreach_db == "data/outreach.db"
     assert cfg.email_template == "templates/outreach_email.txt"
 
 
@@ -38,7 +38,7 @@ def test_load_config_missing_required_var(monkeypatch):
     for key in ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD",
                 "FROM_NAME", "FROM_EMAIL", "EMAIL_SUBJECT",
                 "DELAY_MIN_SECONDS", "DELAY_MAX_SECONDS",
-                "PROVIDERS_CSV", "CONTACT_LOG_DB", "EMAIL_TEMPLATE"]:
+                "SEARCH_JSON", "OUTREACH_DB", "EMAIL_TEMPLATE"]:
         monkeypatch.delenv(key, raising=False)
 
     with pytest.raises(ValueError, match="SMTP_HOST"):
@@ -51,8 +51,8 @@ def _full_env(monkeypatch, **overrides):
         "SMTP_USER": "user@test.de", "SMTP_PASSWORD": "secret",
         "FROM_NAME": "Test User", "FROM_EMAIL": "user@test.de",
         "EMAIL_SUBJECT": "Anfrage", "DELAY_MIN_SECONDS": "5",
-        "DELAY_MAX_SECONDS": "10", "PROVIDERS_CSV": "data/providers.csv",
-        "CONTACT_LOG_DB": "data/contact_log.db",
+        "DELAY_MAX_SECONDS": "10", "SEARCH_JSON": "data/search_results.json",
+        "OUTREACH_DB": "data/outreach.db",
         "EMAIL_TEMPLATE": "templates/outreach_email.txt",
     }
     env.update(overrides)
