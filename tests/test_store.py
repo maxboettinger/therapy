@@ -36,7 +36,7 @@ def _provider(praxis_id, email="", name=None, **overrides):
 
 @pytest.fixture
 def conn(tmp_path):
-    c = store.init_db(str(tmp_path / "therapy.db"))
+    c = store.init_db(str(tmp_path / "outreach.db"))
     yield c
     c.close()
 

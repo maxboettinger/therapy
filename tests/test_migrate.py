@@ -33,7 +33,7 @@ def _make_old_db(path, rows):
 
 @pytest.fixture
 def new_conn(tmp_path):
-    c = store.init_db(str(tmp_path / "therapy.db"))
+    c = store.init_db(str(tmp_path / "outreach.db"))
     yield c
     c.close()
 

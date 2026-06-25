@@ -18,7 +18,7 @@ def config():
         delay_min_seconds=0,
         delay_max_seconds=0,
         search_json="data/search_results.json",
-        outreach_db="data/therapy.db",
+        outreach_db="data/outreach.db",
         email_template="templates/outreach_email.txt",
     )
 
