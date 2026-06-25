@@ -59,13 +59,8 @@ def test_run_dry_run_returns_correct_counts(config):
 
 def test_run_dry_run_writes_nothing_to_db(config):
     run(config, dry_run=True)
-    # DB file should not exist (never initialised in dry-run... or if it is, table is empty)
-    import sqlite3, os
-    if os.path.exists(config.contact_log_db):
-        conn = sqlite3.connect(config.contact_log_db)
-        count = conn.execute("SELECT COUNT(*) FROM contact_log").fetchone()[0]
-        conn.close()
-        assert count == 0
+    import os
+    assert not os.path.exists(config.contact_log_db)
 
 
 def test_run_sends_to_all_providers_with_email(config):

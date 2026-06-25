@@ -4,12 +4,12 @@ import csv
 import random
 import smtplib
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from outreach.config import Config
 from outreach.db import init_db, is_sent, record
 from outreach.mailer import connect, send_with_retry
-from outreach.template import load_template, render
+from outreach.template import load_template, parse_salutation, render
 
 
 @dataclass
@@ -46,7 +46,6 @@ def run(
     # --dry-run: simulate only, no DB or SMTP
     if dry_run:
         for i, provider in enumerate(providers, 1):
-            from outreach.template import parse_salutation
             anrede = parse_salutation(provider["name"])
             print(f"[{i:03d}/{total:03d}] DRY-RUN → {provider['email']} ({provider['name']})")
             print(f"           Anrede: {anrede}")
