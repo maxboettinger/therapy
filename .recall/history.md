@@ -3958,3 +3958,64 @@ Let me write a failing test first (TDD), then implement.
 
 **Claude:** My verification filter was sloppy (`'fischer' in email` matches any Fischer domain). Let me check the actual shared inbox precisely:
   - `Bash: python3 -c " import sys; sys.path.insert(0,'.') from outreach.runner import load_providers ps = load_providers('data/providers.csv') rep = next(p for p in ps if`
+
+**Claude:** Confirmed correct. The reported inbox now keeps praxis_id 22 (Frau Kathrin Fischer, the lower of the two sharing it) and drops Lohmann (23). Daniel Fischer/praxis_id 12 is a *different* inbox — my first probe just used a loose substring; the precise check is clean.
+
+## Summary
+
+**Bug:** The shared practice inbox `praxis@psychotherapeutin-fischer.de` received two emails because deduplication is keyed on `praxis_id` (per *listing*), but an email address is per *inbox* — and multiple 116117 listings (separate therapists in one Gemeinschaftspraxis) share one inbox. Both rows passed the `praxis_id`-keyed `is_sent()` check and both sent. In your real data, 69 emailed rows collapse to **54 distinct inboxes** — 9 emails are shared by 2–4 listings.
+
+**Root cause location:** This is a property of the source data, not a parser bug, so the fix belongs at the outreach boundary.
+
+**Fix:** `load_providers` now deduplicates by email, keeping the first listing (lowest `praxis_id`) per address — `outreach/runner.py:24`. Chosen over a DB-level email guard because it:
+- makes the double-send **structurally impossible** (duplicates never reach the send loop) rather than guarding at runtime;
+- lives in the function already responsible for *preparing the contact list* (filter empty email → sort → now dedup);
+- requires **no DB or architecture change** — the `praxis_id`-keyed contact log, idempotency, and resumability are untouched. Because `praxis_id` is stable and the representative is deterministic (sort-then-dedup), re-runs always re-select the same row, so there's no cross-run double-send path.
+
+**Verification:**
+- Wrote 3 failing tests first; the captured stdout reproduced your exact log (`[001/002]`/`[002/002]` to the same address). They pass now.
+- Full suite: **47 passed** (44 existing unchanged + 3 new).
+- Live data check: 54 unique recipients, all emails distinct, reported inbox mailed once.
+
+**One real-world consequence to flag:** each shared inbox is now addressed to its lowest-`praxis_id` therapist (Frau Kathrin Fischer for that practice) with that person's personalized salutation; the sibling listings are dropped. That's one personalized email per practice. I did not change the salutation wording (e.g. to a neutral "Praxisteam") — say the word if you'd prefer that for shared inboxes.
+
+No commit made, per your workflow — let me know if you'd like one.
+
+**You:** - Commit all of your work that has not already been commited. Use informative and best practice commit messages
+- if not on default branch -> create pull request into remote default branch
+- push to remote and switch to default branch locally.
+- merge pull request
+- pull latest remote (now merged)
+- cleanup stale local branch/worktree if applicable
+- print "🏁 All clear!"
+
+**Claude:** I'll start by checking the current git state.
+  - `Bash: git status && echo "=== BRANCH ===" && git branch --show-current && echo "=== REMOTE ===" && git remote -v`
+
+**Claude:** I'm on `main` (the default branch), so I'll create a feature branch first, then commit. The changes split cleanly into the bugfix (`runner.py` + tests) and the Recall session-log artifacts — I'll commit them separately following the repo's existing convention.
+  - `Bash: git checkout -b fix/dedup-shared-email-inbox && git add outreach/runner.py tests/test_runner.py && git commit -m "$(cat <<'EOF' Fix duplicate emails sent to pro`
+  - `Bash: git add .recall/.capture.json .recall/history.md && git commit -m "chore: update Recall session log"`
+  - `Bash: git push -u origin fix/dedup-shared-email-inbox 2>&1 | tail -8`
+  - `Bash: gh pr create --base main --head fix/dedup-shared-email-inbox --title "Fix duplicate emails sent to providers sharing one inbox" --body "$(cat <<'EOF' ## Problem`
+
+**Claude:** PR #2 created. Now switching to main, merging, pulling, and cleaning up:
+  - `Bash: git checkout main && gh pr merge 2 --merge --delete-branch 2>&1 | tail -5`
+
+**Claude:** The working tree now shows main's pre-merge state (expected — I switched branches). Let me verify the merge actually completed and pull main:
+  - `Bash: gh pr view 2 --json state,mergedAt,mergeCommit -q '{state: .state, mergedAt: .mergedAt}' && echo "=== pull ===" && git pull --ff-only 2>&1 | tail -8`
+
+**Claude:** PR #2 is merged and main is now updated with the fix. Let me confirm the local branch was cleaned up and the tree is clean:
+  - `Bash: git branch && echo "=== status ===" && git status -s && echo "=== verify fix on main ===" && grep -c "seen.add" outreach/runner.py`
+
+**Claude:** The local feature branch was auto-deleted by `--delete-branch`, working tree is clean, and the fix is present on main. Final confirmation that the suite is green on merged main:
+  - `Bash: uv run pytest -q 2>&1 | tail -4`
+
+**Claude:** All steps complete:
+
+- **Committed** the bugfix (`outreach/runner.py` + `tests/test_runner.py`) and the Recall session log as separate commits on `fix/dedup-shared-email-inbox`.
+- **Pushed** the branch and opened **PR #2** into `main`.
+- **Merged** PR #2, switched to `main` locally, and **pulled** the merge (fast-forward `010ddec..9007e12`).
+- **Cleaned up** the stale branch (auto-deleted locally and on remote; no worktree in use).
+- **Verified**: on `main`, clean tree, fix present, **47 tests pass**.
+
+🏁 All clear!
