@@ -32,11 +32,20 @@ def build_message(config: Config, to_email: str, body: str) -> EmailMessage:
 def send_with_retry(
     smtp: smtplib.SMTP, config: Config, to_email: str, body: str
 ) -> smtplib.SMTP:
-    """Send email, reconnecting once on disconnect. Returns active SMTP connection."""
+    """Send email, reconnecting once on a dropped connection. Returns active SMTP connection.
+
+    Long delays between sends mean the server may silently close an idle
+    connection. That surfaces either as ``SMTPServerDisconnected`` or as a raw
+    socket error (``ConnectionError`` — broken pipe / reset — or ``TimeoutError``),
+    so all three trigger a single reconnect-and-retry. Note ``smtplib.SMTPException``
+    subclasses ``OSError``, so we deliberately do *not* catch bare ``OSError``:
+    application-level failures such as ``SMTPRecipientsRefused`` must propagate to
+    the caller to be recorded as ``failed`` rather than silently retried.
+    """
     msg = build_message(config, to_email, body)
     try:
         smtp.send_message(msg)
-    except smtplib.SMTPServerDisconnected:
+    except (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError):
         smtp = connect(config)
         smtp.send_message(msg)
     return smtp

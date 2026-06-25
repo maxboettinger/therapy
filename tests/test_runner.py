@@ -133,3 +133,57 @@ def test_run_test_email_does_not_write_to_db(config):
 
     # Provider 1 should NOT be marked sent — test run didn't record it
     assert result.sent == 1
+
+
+def _write_csv(path, rows):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["praxis_id", "name", "email", "specialty"])
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+
+
+def test_run_unparseable_name_is_recorded_failed_and_loop_continues(config):
+    # An unparseable name must not abort the batch: it is recorded as a failure
+    # and the following provider is still contacted.
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "1", "name": "Psychotherapeutische Praxis am Park", "email": "praxis@test.de", "specialty": "x"},
+        {"praxis_id": "2", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "x"},
+    ])
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config)
+
+    assert result.failed == 1
+    assert result.sent == 1
+    assert mock_smtp.send_message.call_count == 1  # only the parseable provider was sent
+
+
+def test_run_dry_run_counts_unparseable_name_as_failed(config):
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "1", "name": "Praxis ohne Anrede", "email": "praxis@test.de", "specialty": "x"},
+        {"praxis_id": "2", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "x"},
+    ])
+    result = run(config, dry_run=True)
+    assert result.sent == 1
+    assert result.failed == 1
+
+
+def test_run_no_providers_with_email_returns_zero_without_smtp(config):
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "1", "name": "Frau Müller", "email": "", "specialty": "x"},
+    ])
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp) as mock_connect:
+        result = run(config)
+    assert result == RunResult(sent=0, failed=0, skipped=0)
+    mock_connect.assert_not_called()
+
+
+def test_run_test_email_with_no_providers_does_not_crash(config):
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "1", "name": "Frau Müller", "email": "", "specialty": "x"},
+    ])
+    result = run(config, test_email="override@test.de")
+    assert result.sent == 0
+    assert result.failed == 0

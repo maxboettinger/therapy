@@ -60,9 +60,12 @@ a single responsibility:
 - `db.py` — SQLite contact log keyed by `praxis_id`. `is_sent()` only counts rows with
   `status='sent'`, which is what makes runs **idempotent / resumable**: re-running skips
   already-sent providers, so an interrupted batch can be safely restarted.
-- `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on
-  `SMTPServerDisconnected` and returns the (possibly new) connection — callers must reassign
-  `smtp = send_with_retry(...)`.
+- `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on a dropped
+  connection (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns the
+  (possibly new) connection — callers must reassign `smtp = send_with_retry(...)`. Note
+  `smtplib.SMTPException` subclasses `OSError`, so application-level errors like
+  `SMTPRecipientsRefused` are deliberately *not* caught here and propagate to be recorded as
+  `failed`.
 - `runner.py` — orchestrates: loads providers (filters to non-empty email, sorts by
   `praxis_id`), then branches on mode. `--dry-run` and `--test-email` never write to the DB;
   only a normal run records sends and throttles with a randomised `DELAY_MIN/MAX` sleep
