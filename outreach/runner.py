@@ -21,7 +21,7 @@ class RunResult:
 
 def load_providers(csv_path: str) -> list[dict]:
     """Load providers with a non-empty email, sorted by praxis_id ascending."""
-    with open(csv_path, encoding="utf-8") as f:
+    with open(csv_path, encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     rows = [r for r in rows if r.get("email", "").strip()]
     rows.sort(key=lambda r: int(r["praxis_id"]))
