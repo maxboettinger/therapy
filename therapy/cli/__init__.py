@@ -20,3 +20,7 @@ def cli() -> None:
 import therapy.cli.scrape as _scrape_module
 
 cli.add_command(_scrape_module.scrape)
+
+import therapy.cli.ingest as _ingest_module
+
+cli.add_command(_ingest_module.ingest)
