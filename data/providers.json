@@ -8,6 +8,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 1496778",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -51,6 +52,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 2535847",
+    "email": null,
     "opening_status": "telefonisch erreichbar",
     "opening_hours": [
       {
@@ -94,6 +96,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 2347982",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -137,6 +140,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 5502422",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -180,6 +184,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 2285042",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -223,6 +228,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 2259990",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -266,6 +272,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 2305858",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -309,6 +316,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0341 69944539",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -352,6 +360,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0177 2834561",
+    "email": "kjp-leipzig@web.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -395,6 +404,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0341 2248672",
+    "email": "andrea.guertel@freenet.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -438,6 +448,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 2258647",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -481,6 +492,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 24802206",
+    "email": "psychotherapie_doktorfischer@gmx.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -524,6 +536,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 58147353",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -567,6 +580,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0341 23808440",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -610,6 +624,7 @@
     "postal_code": "04103",
     "city": "Leipzig",
     "phone": "0341 27106233",
+    "email": "kontakt@praxis-sim.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -653,6 +668,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 2601815",
+    "email": "mail@cdassler.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -696,6 +712,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 4226344",
+    "email": "jungkeit@web.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -739,6 +756,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 9999010",
+    "email": "Klaus.Zapatka@t-online.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -782,6 +800,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 26824096",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -831,6 +850,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 14991300",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -874,6 +894,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 23085001",
+    "email": "psychotherapie-loebner@gmx.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -917,6 +938,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 30618811",
+    "email": "praxis@psychotherapeutin-fischer.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -960,6 +982,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 30618811",
+    "email": "praxis@psychotherapeutin-fischer.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1003,6 +1026,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 9104639",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -1046,6 +1070,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 319132756",
+    "email": "Praxis-Dr.Freigang@gmx.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -1089,6 +1114,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 96270434",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1132,6 +1158,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 46375938",
+    "email": "info@psychotherapie-dittberner.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1180,7 +1207,8 @@
     "street": "Manetstraße 19",
     "postal_code": "04109",
     "city": "Leipzig",
-    "phone": "",
+    "phone": null,
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -1223,8 +1251,9 @@
     "street": "Manetstraße 19",
     "postal_code": "04109",
     "city": "Leipzig",
-    "phone": "",
-    "opening_status": "",
+    "phone": null,
+    "email": null,
+    "opening_status": null,
     "opening_hours": []
   },
   {
@@ -1236,6 +1265,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 9627698",
+    "email": "praxis@spittler-schneiders.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1279,6 +1309,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 3086310",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1322,6 +1353,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 9904067",
+    "email": "kontakt@le-psychotherapie.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -1365,6 +1397,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 22376405",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1408,6 +1441,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0157 35601229",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1451,6 +1485,7 @@
     "postal_code": "04318",
     "city": "Leipzig",
     "phone": "0151 20039132",
+    "email": "marie.eichhorn@posteo.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -1494,6 +1529,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 2126810",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -1537,6 +1573,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 2126810",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -1580,6 +1617,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 2126810",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1623,6 +1661,7 @@
     "postal_code": "04107",
     "city": "Leipzig",
     "phone": "0341 30670100",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -1666,6 +1705,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 9625182",
+    "email": "info@praxis-florian-scholz.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1709,6 +1749,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 23488860",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1752,6 +1793,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 35123422",
+    "email": "info@psychotherapie-guenther.com",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -1795,6 +1837,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 91888679",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -1838,6 +1881,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 23820180",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -1881,6 +1925,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 23820182",
+    "email": "info@meinept.de",
     "opening_status": "telefonisch erreichbar",
     "opening_hours": [
       {
@@ -1924,6 +1969,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0176 61655577",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -1967,6 +2013,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0177 5119664",
+    "email": "psychotherapie.ziebarth@posteo.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2010,6 +2057,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 26336080",
+    "email": "hoppe.leipzig1@freenet.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2053,6 +2101,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 22752653",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2096,6 +2145,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2308559",
+    "email": "christiane.moermel@web.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2139,6 +2189,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0341 58144228",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2182,6 +2233,7 @@
     "postal_code": "04317",
     "city": "Leipzig",
     "phone": "0176 83925533",
+    "email": "praxis.c.dutschke@gmail.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2225,6 +2277,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 26457148",
+    "email": "info@timwedel.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2268,6 +2321,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 26435158",
+    "email": "praxis.meyer-bekel@gmx.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2311,6 +2365,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 59486676",
+    "email": "dr.kaempfer@email.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2354,6 +2409,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3082059",
+    "email": "info@therapiepraxis-altmann.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -2397,6 +2453,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3082059",
+    "email": "info@therapiepraxis-altmann.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -2440,6 +2497,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2535280",
+    "email": "kontakt@praxis-sieler.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2483,6 +2541,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2535280",
+    "email": "kontakt@praxis-sieler.de",
     "opening_status": "telefonisch erreichbar",
     "opening_hours": [
       {
@@ -2526,6 +2585,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 30672555",
+    "email": "post@kaphengst-psychotherapie.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -2569,6 +2629,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 4626820",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2612,6 +2673,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 2001926",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2655,6 +2717,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 4626818",
+    "email": "Praxis.Heike.Foerster@web.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2698,6 +2761,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 99383360",
+    "email": "praxis-lessing@online.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2741,6 +2805,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9628278",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -2784,6 +2849,7 @@
     "postal_code": "04318",
     "city": "Leipzig",
     "phone": "0159 01613554",
+    "email": "remane-pt@web.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -2827,6 +2893,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 35583628",
+    "email": "info@psychotherapie-groengroeft.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -2870,6 +2937,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 2196245",
+    "email": "kontakt@psychotherapie-praxis-in-leipzig.de",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -2913,6 +2981,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 22319924",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2956,6 +3025,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 2178090",
+    "email": "psycho.therapie@web.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -2999,6 +3069,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3068380",
+    "email": "dpjsprax@web.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -3042,6 +3113,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0176 21764967",
+    "email": "psychotherapie.otto@gmail.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3085,6 +3157,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 22364224",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3128,6 +3201,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 9628628",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -3171,6 +3245,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 3089485",
+    "email": null,
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -3214,6 +3289,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9808244",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -3257,6 +3333,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 31959501",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -3300,6 +3377,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0176 34653687",
+    "email": "ca.grellmann@yahoo.com",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -3343,6 +3421,7 @@
     "postal_code": "04109",
     "city": "Leipzig",
     "phone": "0341 58156090",
+    "email": "praxis.straeubig@gmail.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3386,6 +3465,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0176 62244022",
+    "email": "kindertherapie.beyer@gmail.com",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -3429,6 +3509,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 59168690",
+    "email": "kontakt@psychotherapie-schoen.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -3472,6 +3553,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 59168690",
+    "email": "kontakt@psychotherapie-schoen.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -3515,6 +3597,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 59168690",
+    "email": "kontakt@psychotherapie-schoen.de",
     "opening_status": "telefonisch erreichbar",
     "opening_hours": [
       {
@@ -3558,6 +3641,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 59168690",
+    "email": "kontakt@psychotherapie-schoen.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -3601,6 +3685,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9104486",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3644,6 +3729,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9104486",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3687,6 +3773,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 22529890",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3730,6 +3817,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 22529890",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3773,6 +3861,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 96273831",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -3816,6 +3905,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 14991490",
+    "email": "post@praxis-bastian.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3859,6 +3949,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3027939",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3902,6 +3993,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 1248492",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -3945,6 +4037,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3027939",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -3988,6 +4081,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 23066940",
+    "email": "psychotherapie-ostendorp@posteo.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4031,6 +4125,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 23066940",
+    "email": "psychotherapie-ostendorp@posteo.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -4074,6 +4169,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3069824",
+    "email": "psych.m.rose@gmail.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4117,6 +4213,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3069824",
+    "email": "psych.m.rose@gmail.com",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -4160,6 +4257,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2229900",
+    "email": "leipzig@hygieia.net",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -4203,6 +4301,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2229900",
+    "email": "leipzig@hygieia.net",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -4246,6 +4345,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2229900",
+    "email": "leipzig@hygieia.net",
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -4289,6 +4389,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 2229900",
+    "email": "leipzig@hygieia.net",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4332,6 +4433,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 4626468",
+    "email": "an-busse@web.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4375,6 +4477,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 2259531",
+    "email": "info@praxis-schlaak.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -4418,6 +4521,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3061550",
+    "email": "friedel@psychotherapie-fockeberg.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -4461,6 +4565,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 30829693",
+    "email": "mvz@praxis-fockeberg.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -4504,6 +4609,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 30829693",
+    "email": "mvz@praxis-fockeberg.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -4547,6 +4653,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 30829693",
+    "email": "mvz@praxis-fockeberg.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -4590,6 +4697,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 30829693",
+    "email": "mvz@praxis-fockeberg.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4633,6 +4741,7 @@
     "postal_code": "04299",
     "city": "Leipzig",
     "phone": "0341 4229608",
+    "email": "info@praxis-kitze.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -4676,6 +4785,7 @@
     "postal_code": "04299",
     "city": "Leipzig",
     "phone": "0341 33734563",
+    "email": "kontakt@praxis-loos.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4719,6 +4829,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9939496",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4762,6 +4873,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9839008",
+    "email": "dr.s.michalski@t-online.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -4805,6 +4917,7 @@
     "postal_code": "04318",
     "city": "Leipzig",
     "phone": "0341 3310933",
+    "email": "info@kindertherapie-leipzig.de",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4848,6 +4961,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3068383",
+    "email": "praxistraeger@hotmail.com",
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4891,6 +5005,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 23106089",
+    "email": null,
     "opening_status": "öffnet bald",
     "opening_hours": [
       {
@@ -4934,6 +5049,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 3038731",
+    "email": null,
     "opening_status": "geschlossen",
     "opening_hours": [
       {
@@ -4977,6 +5093,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 65839591",
+    "email": "zeidler@lehrpraxis-leipzig.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -5020,6 +5137,7 @@
     "postal_code": "04275",
     "city": "Leipzig",
     "phone": "0341 9122750",
+    "email": null,
     "opening_status": "schließt bald",
     "opening_hours": [
       {
@@ -5063,6 +5181,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9745877",
+    "email": "info@verhaltenstherapie-liebelt.de",
     "opening_status": "geöffnet",
     "opening_hours": [
       {
@@ -5106,6 +5225,7 @@
     "postal_code": "04105",
     "city": "Leipzig",
     "phone": "0341 9745877",
+    "email": "info@verhaltenstherapie-liebelt.de",
     "opening_status": "öffnet bald",
     "opening_hours": [
       {

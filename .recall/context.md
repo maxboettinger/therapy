@@ -1,4 +1,4 @@
-# Project Context — therapy (updated 2026-06-25T13:08:25)
+# Project Context — therapy (updated 2026-06-25T13:17:23)
 
 _Generated locally by Recall — TextRank (vendored, pure Python)._
 
@@ -8,12 +8,12 @@ your task is to help me find a therapy and navigate the german healthcare system
 ## 🧭 Summary
 - **CRITICAL**: Whenever you are using a skill, add the following to your Todo list using TodoWrite:
 - Use Read tool to read the skill.
-- "Even though I read this before skill, I will read it again."
 - Do not skip using TodoWrite.
 - After you've read a ability with Read tool, announce you're using it:
 - "I've read the [Skill Name] ability and I'm using it to [what you're doing]."
 - Now I'll set up the uv project and create the notebook.
 - **Outputs:** `data/providers.csv`, `data/providers.json`, `data/providers.xlsx` (two sheets: one clean, one with full data).
+- **Where we left off:** `notebooks/01_parse_arztsuche.ipynb` is fully working — 120 providers extracted with name, specialty, distance, address (correct 5-digit PLZ), phone (100% coverage), and opening hours.
 
 ## ⏭️ Next steps / open threads
 - "I am just going to think about the list instead of writing it in the Todo."
@@ -21,7 +21,7 @@ your task is to help me find a therapy and navigate the german healthcare system
 - "TodoWrite(Do foo, bar, and baz in one todo step)"
 - There's a data issue — postal codes are missing the leading zero (4103 should be 04103).
 - I need to read the notebook to get cell IDs before editing.
-- Uncommitted changes to wrap up: .gitignore, .python-version, data/, notebooks/, pyproject.toml, research/, uv.lock
+- Uncommitted changes to wrap up: recall/.capture.json, .recall/history.md, data/providers.csv, data/providers.json, data/providers.xlsx, notebooks/01_parse_arztsuche.ipynb
 
 ## 📂 Files touched
 - /Users/max/github/therapy/data/arztsuche_scraped/116117.de - Arzt- und Psychotherapeutensuche.html
@@ -30,6 +30,7 @@ your task is to help me find a therapy and navigate the german healthcare system
 - /Users/max/github/therapy/notebooks/01_parse_arztsuche.ipynb
 - /Users/max/.claude/projects/-Users-max-github-therapy/memory/project_context.md
 - /Users/max/.claude/projects/-Users-max-github-therapy/memory/MEMORY.md
+- /Users/max/github/therapy/.recall/context.md
 
 ## 🔧 Commands run
 - find /Users/max/github/therapy -type f | head -50 && echo "---" && ls /Users/max/github/therapy/
@@ -47,7 +48,22 @@ your task is to help me find a therapy and navigate the german healthcare system
 - uv sync 2>&1
 - mkdir -p /Users/max/github/therapy/notebooks
 - uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_parse_arztsuche.ipynb 2>&1
-- …and 6 more
+- …and 15 more
 
 ## ⏱ Where we left off
-Here's what got set up: **Environment:** `uv` project with a `.venv` containing BeautifulSoup4/lxml, pandas, openpyxl, and Jupyter. Run notebooks with `uv run jupyter notebook`. **Notebook:** `notebooks/01_parse_arztsuche.ipynb` Parses all 120 providers from the 116117.de HTML with zero data loss: | Field | Notes | |-------|-------| | `name` | Full name incl. title/gender prefix | | `specialty` | e.g. "Psychotherapie", "Neurologie / Psychiatrie, Psychotherapie" | | `distance_km` | Float, sorted ascending (33m → 2.48km) | | `street` | Street + house number | | `postal_code` | 5-digit string, le…
+All clean. Let me save the updated recall context:
+
+## 🌿 Git ground-truth
+```
+Uncommitted changes (git diff --stat):
+.recall/.capture.json              |   2 +-
+ .recall/history.md                 |  13 ++
+ data/providers.csv                 | 242 +++++++++++++++----------------
+ data/providers.json                | 126 +++++++++++++++-
+ data/providers.xlsx                | Bin 25957 -> 28105 bytes
+ notebooks/01_parse_arztsuche.ipynb | 290 +++++++++++++++++++++++--------------
+ 6 files changed, 438 insertions(+), 235 deletions(-)
+
+Recent commits:
+8b62d8a Refactor code structure and remove redundant sections for improved readability and maintainability
+```
