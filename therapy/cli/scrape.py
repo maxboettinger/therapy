@@ -43,7 +43,7 @@ def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, 
     client = SearchClient(delay_range=tuple(delay))
     stats = CrawlStats()
     try:
-        records = crawl_area(lambda *a, **k: client.search(*a, **k), lat, lon, radius, stats=stats)
+        records = crawl_area(client.search, lat, lon, radius, stats=stats)
     except Exception as e:  # noqa: BLE001 — surface any network/parse failure plainly
         click.secho(f"Crawl failed after {stats.requests} requests: {e}", fg="red", err=True)
         sys.exit(1)
