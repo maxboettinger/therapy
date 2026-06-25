@@ -18,7 +18,7 @@ def test_ingest_loads_into_db(tmp_path):
     db = tmp_path / "out.db"
     result = CliRunner().invoke(cli, ["ingest", str(page), "--db", str(db)])
     assert result.exit_code == 0, result.output
-    assert "1" in result.output
+    assert "Ingested 1 providers" in result.output
     conn = init_db(str(db))
     assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
     conn.close()

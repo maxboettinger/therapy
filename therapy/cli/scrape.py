@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-import sys
 from pathlib import Path
 
 import click
@@ -46,7 +45,7 @@ def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, 
         records = crawl_area(client.search, lat, lon, radius, stats=stats)
     except Exception as e:  # noqa: BLE001 — surface any network/parse failure plainly
         click.secho(f"Crawl failed after {stats.requests} requests: {e}", fg="red", err=True)
-        sys.exit(1)
+        raise SystemExit(1)
 
     payload = finalize(records, lat, lon)
     n = len(payload["arztPraxisDatas"])

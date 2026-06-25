@@ -26,7 +26,7 @@ def test_migrate_imports_legacy_rows(tmp_path):
     _legacy_db(old)
     result = CliRunner().invoke(cli, ["migrate", str(old), "--db", str(new)])
     assert result.exit_code == 0, result.output
-    assert "1" in result.output
+    assert "Migrated 1 contact-log row(s)" in result.output
     conn = sqlite3.connect(str(new))
     assert conn.execute("SELECT email FROM contact_log").fetchone()[0] == "a@b.de"
     conn.close()
