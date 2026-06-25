@@ -1,0 +1,19 @@
+from __future__ import annotations
+
+import click
+from dotenv import load_dotenv
+
+from therapy import __version__
+
+CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
+
+
+@click.group(context_settings=CONTEXT_SETTINGS)
+@click.version_option(__version__, "--version", prog_name="therapy")
+def cli() -> None:
+    """Find a psychotherapy placement: scrape 116117, ingest, and send outreach."""
+    # Populate os.environ from .env so every subcommand's `envvar=` options resolve.
+    load_dotenv()
+
+
+# Subcommands are registered here by later tasks via cli.add_command(...).
