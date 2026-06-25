@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from outreach.models import Provider
+from therapy.models import Provider
 
 _CREATE_PROVIDERS = """
 CREATE TABLE IF NOT EXISTS providers (

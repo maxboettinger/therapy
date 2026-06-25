@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from outreach import store
-from outreach.migrate import migrate_contact_log
+from therapy import store
+from therapy.migrate import migrate_contact_log
 
 # Legacy schema: praxis_id was the (positional, now-unstable) primary key.
 _OLD_SCHEMA = """
@@ -33,7 +33,7 @@ def _make_old_db(path, rows):
 
 @pytest.fixture
 def new_conn(tmp_path):
-    c = store.init_db(str(tmp_path / "outreach.db"))
+    c = store.init_db(str(tmp_path / "therapy.db"))
     yield c
     c.close()
 
