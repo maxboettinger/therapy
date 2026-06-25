@@ -50,6 +50,42 @@ def test_load_providers_sorted_by_praxis_id(config):
     assert ids == sorted(ids)
 
 
+def test_load_providers_deduplicates_shared_email_keeping_lowest_praxis_id(config):
+    # Several 116117 listings can share one practice inbox (Gemeinschaftspraxis).
+    # Only the first listing (lowest praxis_id) is kept so the inbox is mailed once.
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "23", "name": "Frau Sophie Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
+        {"praxis_id": "22", "name": "Frau Kathrin Fischer", "email": "praxis@fischer.de", "specialty": "x"},
+        {"praxis_id": "5", "name": "Herr Meier", "email": "meier@test.de", "specialty": "x"},
+    ])
+    providers = load_providers(config.providers_csv)
+    emails = [p["email"] for p in providers]
+    assert emails == ["meier@test.de", "praxis@fischer.de"]
+    fischer = next(p for p in providers if p["email"] == "praxis@fischer.de")
+    assert fischer["praxis_id"] == "22"  # lowest id wins, not the row order in the file
+
+
+def test_load_providers_dedup_is_case_insensitive(config):
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "1", "name": "Frau Fischer", "email": "Praxis@Fischer.de", "specialty": "x"},
+        {"praxis_id": "2", "name": "Frau Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
+    ])
+    providers = load_providers(config.providers_csv)
+    assert len(providers) == 1
+
+
+def test_run_mails_shared_inbox_only_once(config):
+    _write_csv(config.providers_csv, [
+        {"praxis_id": "22", "name": "Frau Kathrin Fischer", "email": "praxis@fischer.de", "specialty": "x"},
+        {"praxis_id": "23", "name": "Frau Sophie Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
+    ])
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config)
+    assert result.sent == 1
+    assert mock_smtp.send_message.call_count == 1
+
+
 def test_run_dry_run_returns_correct_counts(config):
     result = run(config, dry_run=True)
     assert result.sent == 2
