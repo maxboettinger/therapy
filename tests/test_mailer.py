@@ -17,8 +17,8 @@ def config():
         email_subject="Anfrage Therapieplatz",
         delay_min_seconds=0,
         delay_max_seconds=0,
-        providers_csv="data/providers.csv",
-        contact_log_db="data/contact_log.db",
+        search_json="data/search_results.json",
+        outreach_db="data/outreach.db",
         email_template="templates/outreach_email.txt",
     )
 

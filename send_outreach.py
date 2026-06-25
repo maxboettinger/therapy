@@ -38,6 +38,13 @@ def main() -> None:
         metavar="N",
         help="Process only the first N providers (by praxis_id order).",
     )
+    parser.add_argument(
+        "--json",
+        nargs="+",
+        metavar="PATH",
+        help="Provider JSON file(s) to ingest, overriding SEARCH_JSON. Pass several "
+        "paginated pages to merge them (later files win on conflicting praxis_id).",
+    )
     args = parser.parse_args()
 
     try:
@@ -52,6 +59,7 @@ def main() -> None:
         dry_run=args.dry_run,
         test_email=args.test_email,
         limit=args.limit,
+        json_paths=args.json,
     )
 
     mode = "DRY RUN — " if args.dry_run else ""
