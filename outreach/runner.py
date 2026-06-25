@@ -22,12 +22,30 @@ class RunResult:
 
 
 def load_providers(csv_path: str) -> list[Provider]:
-    """Load providers with a non-empty email, sorted by praxis_id ascending."""
+    """Load providers eligible for outreach: a non-empty email, deduplicated by
+    email address, sorted by praxis_id ascending.
+
+    Several 116117 listings can share one practice inbox (e.g. several therapists
+    in a Gemeinschaftspraxis / MVZ, each a separate praxis_id). Keeping every
+    listing would send several near-identical emails to the same address, so we
+    keep only the first listing (lowest praxis_id) per distinct email and drop the
+    rest. Sorting before the dedup makes the kept representative deterministic, so
+    re-runs always re-select the same row and the praxis_id-keyed contact log stays
+    idempotent. Emails are compared case-insensitively.
+    """
     with open(csv_path, encoding="utf-8-sig") as f:
         rows: list[Provider] = list(csv.DictReader(f))
     rows = [r for r in rows if r.get("email", "").strip()]
     rows.sort(key=lambda r: int(r["praxis_id"]))
-    return rows
+
+    seen: set[str] = set()
+    unique: list[Provider] = []
+    for r in rows:
+        key = r["email"].strip().lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append(r)
+    return unique
 
 
 def run(
