@@ -3506,3 +3506,455 @@ smtplib.SMTPAuthenticationError: (535, b'5.7.0 authentication failed')
 
 535 / 5.7.0 means "the username and password I received are not a valid login." So it's not a usage error and not a missing-config error — it's that the *values* in `.env` aren't what the server accepts. Let me check the non-secret fields to narrow it down.
   - `Bash: cd /Users/max/github/therapy # Show non-secret values + password diagnostics WITHOUT revealing the password python3 - <<'PY' import os from dotenv import dotenv`
+
+**Claude:** Found the problem. Your command was fine — the issue is in `.env`:
+
+```
+SMTP_HOST = 'mail.yourserver.de'
+```
+
+That's still a **placeholder-style host**, and it's almost certainly wrong. The `.env.example` comment says this is a *Hetzner-hosted domain*, and Hetzner's real outgoing mail server is **`mail.your-server.de`** — note the **hyphen**. You have `mail.yourserver.de` (no hyphen), which is a different host.
+
+Here's the giveaway in your traceback: the connection got through `starttls()` and `ehlo()` and only failed at `login()` with `535 authentication failed`. That means `mail.yourserver.de` *does* resolve to some working SMTP server — just **not the one where your `max@bttngr.de` mailbox lives**. So that server has never heard of your account and rejects the login. If the host were simply unreachable you'd have seen a connection/DNS error instead, much earlier.
+
+Everything else looks healthy:
+- `SMTP_USER` = `max@bttngr.de`, matches `FROM_EMAIL` ✓
+- Port `587` with STARTTLS ✓ (matches the code)
+- Password is 64 chars, no stray quotes or spaces ✓
+
+### Fix
+Set the host to your provider's actual SMTP server. For Hetzner mailboxes:
+
+```
+SMTP_HOST=mail.your-server.de
+```
+
+Then re-run your exact command:
+
+```bash
+uv run python send_outreach.py --test-email max@boettinger.media
+```
+
+A couple of things to double-check if it *still* returns 535 after fixing the host:
+
+1. **Right server for the right domain.** `max@bttngr.de` — confirm `bttngr.de`'s mail is actually on Hetzner. If the domain is hosted elsewhere (IONOS → `smtp.ionos.de`, etc.), use that provider's SMTP host instead. Check your mail provider's "outgoing server (SMTP)" settings page.
+2. **Password = the mailbox password**, not your Hetzner Robot/console login. On Hetzner the SMTP auth password is the one set on the *email account itself* in the mailbox admin, which is often different from your account login.
+3. **Login username format.** Most providers (incl. Hetzner) want the full address `max@bttngr.de` as the username — which you have — but a few want just the local part. Full address is correct for Hetzner.
+
+So: not a command mistake, not missing config — just a wrong/placeholder `SMTP_HOST`. Fix that one line and re-test.
+
+Want me to update `SMTP_HOST` in `.env` to `mail.your-server.de` for you, or would you rather confirm your provider's SMTP host first?
+
+**You:** ok the test mail works fine and everything is configured correctly. How (DO NOT START OR SEND ANYTHING YET!!!) do I use the tool correctly and start the sending to all contacts? Anything else I need to be aware of?
+
+**Claude:** Good — glad the test mail works. I'll explain how to run it; I won't execute anything. Let me read the runner and CLI to give you exact, accurate guidance.
+  - `Read: /Users/max/github/therapy/send_outreach.py`
+  - `Read: /Users/max/github/therapy/outreach/runner.py`
+  - `Read: /Users/max/github/therapy/outreach/db.py`
+
+**Claude:** Here's exactly how the tool works for a full run, and the things worth knowing before you pull the trigger.
+
+## The command for the real run
+
+```bash
+uv run python send_outreach.py
+```
+
+No flags = live mode. It will email **every** provider in `data/providers.csv` that has a non-empty email address, in `praxis_id` order, one at a time with a randomized pause between each.
+
+## Recommended escalation before the full run
+
+You've already done the test send. I'd still step up gradually rather than jumping straight to all-contacts:
+
+```bash
+# 1. Dry run — prints every recipient + the generated "Sehr geehrte/r …" salutation.
+#    No SMTP, no DB writes. This is your chance to catch name-parsing failures.
+uv run python send_outreach.py --dry-run
+
+# 2. Small live batch — really sends to the first 3 providers and records them.
+uv run python send_outreach.py --limit 3
+
+# 3. Full run — everyone not already marked 'sent'.
+uv run python send_outreach.py
+```
+
+The dry run is the important one: `parse_salutation()` raises on any name that isn't in `[Frau|Herr] [Dr.] First Last` shape. In a dry run those show up as `WOULD FAIL → …`. In a **live** run, a name it can't parse is recorded as `failed` for that one provider and the batch continues — so the dry run is where you find and fix them cheaply, with no email burned.
+
+## Things to be aware of
+
+**It's idempotent / resumable.** Every successful send is written to `data/contact_log.db` with `status='sent'`. On any later run, those `praxis_id`s are skipped (`SKIP → already sent on …`). So:
+- If the run is interrupted (Ctrl-C is caught cleanly, or the machine dies), just **re-run the same command** — it picks up where it left off and won't double-email anyone.
+- `--limit 3` then a full run later is safe: the first 3 are already logged and get skipped.
+
+**Failures are recorded, not retried automatically.** A `failed` row (bad name, recipient refused, etc.) does **not** count as sent, so a future run *will* attempt that provider again. If you want to retry only the failures, that just happens naturally on the next run.
+
+**Throttle / total runtime.** The pause between sends is `DELAY_MIN_SECONDS`–`DELAY_MAX_SECONDS` (your `.env` example had 30–60s). With ~N providers that's roughly `N × 45s` of wall-clock time — for a hundred-plus contacts that's well over an hour where the process must keep running. Plan for that:
+- Run it in a terminal you won't close (or `tmux`/`screen`), since it's a long-lived foreground process.
+- Watch your mail provider's **sending rate limits** (Hetzner and most hosts cap messages per hour/day). The 30–60s delay is partly there to stay under those caps and to look less like spam. If you have a lot of recipients you may hit a daily cap mid-run — that's fine, it'll record what sent and you re-run tomorrow.
+
+**This is real outreach to real people.** Once it's running, those emails are genuinely going out. Worth a final look at:
+- `templates/outreach_email.txt` — the actual body text.
+- `EMAIL_SUBJECT` and `FROM_NAME` in `.env`.
+- The recipient list itself, which the dry run prints in full.
+
+**Exit code.** If any provider fails, the script exits `1` (even if others succeeded) — useful if you script around it, but don't mistake a non-zero exit for "nothing sent."
+
+## How many will it actually email?
+
+I can tell you the exact count and surface any name-parsing problems *without sending anything* by running the dry run (no SMTP, no DB writes) — want me to do that? Otherwise I'll hold here as you asked and send nothing.
+
+
+## Session 24ef266f — 2026-06-25 14:59
+
+**You:** I've discovered a bug in the email sending tool - sending multiple emails to the same adress under seperate addresses (check log below). Please analyze and fully understand the code before deciding, what the best practice and precise fix for this is that does NOT introduce any other issues and works well with the existing logic and architecture:
+[009/069] Sending → praxis@psychotherapeutin-fischer.de (Frau Kathrin Fischer) ... OK (0.3s)
+[010/069] Sending → praxis@psychotherapeutin-fischer.de (Frau Sophie Lohmann) ... OK (0.1s)
+
+**Claude:** I'll start by invoking the systematic-debugging skill, since this is a bug that needs root-cause understanding before a fix.
+  - `Skill: systematic-debugging`
+
+**You:** Base directory for this skill: /Users/max/.claude/skills/systematic-debugging
+
+# Systematic Debugging
+
+## Overview
+
+Random fixes waste time and create new bugs. Quick patches mask underlying issues.
+
+**Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
+
+**Violating the letter of this process is violating the spirit of debugging.**
+
+## The Iron Law
+
+```
+NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
+```
+
+If you haven't completed Phase 1, you cannot propose fixes.
+
+## When to Use
+
+Use for ANY technical issue:
+
+- Test failures
+- Bugs in production
+- Unexpected behavior
+- Performance problems
+- Build failures
+- Integration issues
+
+**Use this ESPECIALLY when:**
+
+- Under time pressure (emergencies make guessing tempting)
+- "Just one quick fix" seems obvious
+- You've already tried multiple fixes
+- Previous fix didn't work
+- You don't fully understand the issue
+
+**Don't skip when:**
+
+- Issue seems simple (simple bugs have root causes too)
+- You're in a hurry (rushing guarantees rework)
+- Manager wants it fixed NOW (systematic is faster than thrashing)
+
+## The Four Phases
+
+You MUST complete each phase before proceeding to the next.
+
+### Phase 1: Root Cause Investigation
+
+**BEFORE attempting ANY fix:**
+
+1. **Read Error Messages Carefully**
+   - Don't skip past errors or warnings
+   - They often contain the exact solution
+   - Read stack traces completely
+   - Note line numbers, file paths, error codes
+
+2. **Reproduce Consistently**
+   - Can you trigger it reliably?
+   - What are the exact steps?
+   - Does it happen every time?
+   - If not reproducible → gather more data, don't guess
+
+3. **Check Recent Changes**
+   - What changed that could cause this?
+   - Git diff, recent commits
+   - New dependencies, config changes
+   - Environmental differences
+
+4. **Gather Evidence in Multi-Component Systems**
+
+   **WHEN system has multiple components (CI → build → signing, API → service → database):**
+
+   **BEFORE proposing fixes, add diagnostic instrumentation:**
+
+   ```
+   For EACH component boundary:
+     - Log what data enters component
+     - Log what data exits component
+     - Verify environment/config propagation
+     - Check state at each layer
+
+   Run once to gather evidence showing WHERE it breaks
+   THEN analyze evidence to identify failing component
+   THEN investigate that specific component
+   ```
+
+   **Example (multi-layer system):**
+
+   ```bash
+   # Layer 1: Workflow
+   echo "=== Secrets available in workflow: ==="
+   echo "IDENTITY: ${IDENTITY:+SET}${IDENTITY:-UNSET}"
+
+   # Layer 2: Build script
+   echo "=== Env vars in build script: ==="
+   env | grep IDENTITY || echo "IDENTITY not in environment"
+
+   # Layer 3: Signing script
+   echo "=== Keychain state: ==="
+   security list-keychains
+   security find-identity -v
+
+   # Layer 4: Actual signing
+   codesign --sign "$IDENTITY" --verbose=4 "$APP"
+   ```
+
+   **This reveals:** Which layer fails (secrets → workflow ✓, workflow → build ✗)
+
+5. **Trace Data Flow**
+
+   **WHEN error is deep in call stack:**
+
+   See skills/root-cause-tracing for backward tracing technique
+
+   **Quick version:**
+   - Where does bad value originate?
+   - What called this with bad value?
+   - Keep tracing up until you find the source
+   - Fix at source, not at symptom
+
+### Phase 2: Pattern Analysis
+
+**Find the pattern before fixing:**
+
+1. **Find Working Examples**
+   - Locate similar working code in same codebase
+   - What works that's similar to what's broken?
+
+2. **Compare Against References**
+   - If implementing pattern, read reference implementation COMPLETELY
+   - Don't skim - read every line
+   - Understand the pattern fully before applying
+
+3. **Identify Differences**
+   - What's different between working and broken?
+   - List every difference, however small
+   - Don't assume "that can't matter"
+
+4. **Understand Dependencies**
+   - What other components does this need?
+   - What settings, config, environment?
+   - What assumptions does it make?
+
+### Phase 3: Hypothesis and Testing
+
+**Scientific method:**
+
+1. **Form Single Hypothesis**
+   - State clearly: "I think X is the root cause because Y"
+   - Write it down
+   - Be specific, not vague
+
+2. **Test Minimally**
+   - Make the SMALLEST possible change to test hypothesis
+   - One variable at a time
+   - Don't fix multiple things at once
+
+3. **Verify Before Continuing**
+   - Did it work? Yes → Phase 4
+   - Didn't work? Form NEW hypothesis
+   - DON'T add more fixes on top
+
+4. **When You Don't Know**
+   - Say "I don't understand X"
+   - Don't pretend to know
+   - Ask for help
+   - Research more
+
+### Phase 4: Implementation
+
+**Fix the root cause, not the symptom:**
+
+1. **Create Failing Test Case**
+   - Simplest possible reproduction
+   - Automated test if possible
+   - One-off test script if no framework
+   - MUST have before fixing
+   - See {{skills_dir}}/test-driven-development for writing proper failing tests
+
+2. **Implement Single Fix**
+   - Address the root cause identified
+   - ONE change at a time
+   - No "while I'm here" improvements
+   - No bundled refactoring
+
+3. **Verify Fix**
+   - Test passes now?
+   - No other tests broken?
+   - Issue actually resolved?
+
+4. **If Fix Doesn't Work**
+   - STOP
+   - Count: How many fixes have you tried?
+   - If < 3: Return to Phase 1, re-analyze with new information
+   - **If ≥ 3: STOP and question the architecture (step 5 below)**
+   - DON'T attempt Fix #4 without architectural discussion
+
+5. **If 3+ Fixes Failed: Question Architecture**
+
+   **Pattern indicating architectural problem:**
+   - Each fix reveals new shared state/coupling/problem in different place
+   - Fixes require "massive refactoring" to implement
+   - Each fix creates new symptoms elsewhere
+
+   **STOP and question fundamentals:**
+   - Is this pattern fundamentally sound?
+   - Are we "sticking with it through sheer inertia"?
+   - Should we refactor architecture vs. continue fixing symptoms?
+
+   **Discuss with your human partner before attempting more fixes**
+
+   This is NOT a failed hypothesis - this is a wrong architecture.
+
+## Red Flags - STOP and Follow Process
+
+If you catch yourself thinking:
+
+- "Quick fix for now, investigate later"
+- "Just try changing X and see if it works"
+- "Add multiple changes, run tests"
+- "Skip the test, I'll manually verify"
+- "It's probably X, let me fix that"
+- "I don't fully understand but this might work"
+- "Pattern says X but I'll adapt it differently"
+- "Here are the primary problems: [lists fixes without investigation]"
+- Proposing solutions before tracing data flow
+- **"One more fix attempt" (when already tried 2+)**
+- **Each fix reveals new problem in different place**
+
+**ALL of these mean: STOP. Return to Phase 1.**
+
+**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
+
+## your human partner's Signals You're Doing It Wrong
+
+**Watch for these redirections:**
+
+- "Is that not happening?" - You assumed without verifying
+- "Will it show us...?" - You should have added evidence gathering
+- "Stop guessing" - You're proposing fixes without understanding
+- "Ultrathink this" - Question fundamentals, not just symptoms
+- "We're stuck?" (frustrated) - Your approach isn't working
+
+**When you see these:** STOP. Return to Phase 1.
+
+## Common Rationalizations
+
+| Excuse                                       | Reality                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| "Issue is simple, don't need process"        | Simple issues have root causes too. Process is fast for simple bugs.    |
+| "Emergency, no time for process"             | Systematic debugging is FASTER than guess-and-check thrashing.          |
+| "Just try this first, then investigate"      | First fix sets the pattern. Do it right from the start.                 |
+| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it.                       |
+| "Multiple fixes at once saves time"          | Can't isolate what worked. Causes new bugs.                             |
+| "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely.              |
+| "I see the problem, let me fix it"           | Seeing symptoms ≠ understanding root cause.                             |
+| "One more fix attempt" (after 2+ failures)   | 3+ failures = architectural problem. Question pattern, don't fix again. |
+
+## Quick Reference
+
+| Phase                 | Key Activities                                         | Success Criteria            |
+| --------------------- | ------------------------------------------------------ | --------------------------- |
+| **1. Root Cause**     | Read errors, reproduce, check changes, gather evidence | Understand WHAT and WHY     |
+| **2. Pattern**        | Find working examples, compare                         | Identify differences        |
+| **3. Hypothesis**     | Form theory, test minimally                            | Confirmed or new hypothesis |
+| **4. Implementation** | Create test, fix, verify                               | Bug resolved, tests pass    |
+
+## When Process Reveals "No Root Cause"
+
+If systematic investigation reveals issue is truly environmental, timing-dependent, or external:
+
+1. You've completed the process
+2. Document what you investigated
+3. Implement appropriate handling (retry, timeout, error message)
+4. Add monitoring/logging for future investigation
+
+**But:** 95% of "no root cause" cases are incomplete investigation.
+
+## Integration with Other Skills
+
+This skill works with:
+
+- skills/root-cause-tracing - How to trace back through call stack
+
+## Real-World Impact
+
+From debugging sessions:
+
+- Systematic approach: 15-30 minutes to fix
+- Random fixes approach: 2-3 hours of thrashing
+- First-time fix rate: 95% vs 40%
+- New bugs introduced: Near zero vs common
+  - `Read: /Users/max/github/therapy/outreach/runner.py`
+  - `Read: /Users/max/github/therapy/outreach/db.py`
+  - `Read: /Users/max/github/therapy/send_outreach.py`
+
+**Claude:** Now let me gather evidence. The two log lines share one email but have different names → almost certainly different `praxis_id`s. Let me confirm the root cause in the data and read the remaining modules.
+  - `Bash: echo "=== rows sharing fischer email ===" && grep -n "psychotherapeutin-fischer.de" data/providers.csv && echo "" && echo "=== count of duplicate emails (email`
+  - `Read: /Users/max/github/therapy/outreach/config.py`
+  - `Read: /Users/max/github/therapy/outreach/template.py`
+  - `Read: /Users/max/github/therapy/outreach/mailer.py`
+
+**Claude:** Root cause confirmed. Let me look at the existing tests to follow conventions before writing the fix.
+  - `Bash: ls tests/ && echo "---" && grep -rln "load_providers" tests/ outreach/`
+  - `Read: /Users/max/github/therapy/tests/test_runner.py`
+
+**Claude:** I now fully understand the system. Let me state the diagnosis before fixing.
+
+## Root cause
+
+The skip/idempotency logic is keyed entirely on `praxis_id`:
+- `db.py` — `contact_log` has `praxis_id INTEGER PRIMARY KEY`; `is_sent()` checks by `praxis_id`.
+- `runner._run_live` — skips a provider only if *that praxis_id* was already sent.
+
+But **`praxis_id` is a per-*listing* key, while the email is a per-*inbox* key, and these are not 1:1.** Multiple 116117 listings share one practice inbox (a Gemeinschaftspraxis/MVZ lists each therapist separately). The data confirms it: 69 rows with email collapse to only **54 distinct inboxes** — 9 emails are shared by 2–4 listings each. Two rows with the same email but different `praxis_id` both pass the `praxis_id`-keyed check, so the shared inbox gets multiple near-identical emails. That's exactly the Fischer/Lohmann case (praxis_id 22 and 23, both `praxis@psychotherapeutin-fischer.de`).
+
+This is a property of the source data, not a parser bug — so the fix belongs at the outreach boundary, not in the notebook.
+
+## Fix decision
+
+I'll deduplicate by email in `load_providers`, keeping the **first listing (lowest `praxis_id`)** per distinct email. Why this over a DB-level email guard:
+
+- **Makes the bug unrepresentable** structurally — duplicates never reach the send loop — rather than relying on a runtime check firing in the right order.
+- **Lives at the correct boundary.** `load_providers` already *prepares the contact list* (filter empty email, sort by praxis_id). "One entry per inbox" is the same responsibility.
+- **Zero DB/architecture change.** The `praxis_id`-keyed contact log and its idempotency/resumability stay exactly as documented. Because the representative per email is deterministic (lowest praxis_id) and `praxis_id` is stable, re-runs always re-select the same representative, so DB skip-by-praxis_id keeps working and there's no cross-run double-send path.
+- **Pure and testable** — one function, no side effects.
+
+Trade-off: the addressed person is the lowest-praxis_id therapist at that practice (for Fischer's practice, that's Fischer — whose name matches the domain). One named, personalized email per inbox; the rest are dropped. I'm treating "one email per inbox" as clearly intended (it's the bug report itself) and not changing the salutation wording.
+
+Let me write a failing test first (TDD), then implement.
+  - `Edit: /Users/max/github/therapy/tests/test_runner.py`
+  - `Bash: uv run pytest tests/test_runner.py -k "dedup or shared_inbox" 2>&1 | tail -20`
+
+**Claude:** The tests fail and the captured stdout reproduces the exact bug from the report. Now the fix:
+  - `Edit: /Users/max/github/therapy/outreach/runner.py`
+  - `Bash: uv run pytest 2>&1 | tail -20`
+
+**Claude:** All 47 pass. Let me verify the real-world effect with a dry run on the actual data:
+  - `Bash: python3 -c " import sys; sys.path.insert(0,'.') from outreach.runner import load_providers ps = load_providers('data/providers.csv') emails = [p['email'].strip(`
+
+**Claude:** My verification filter was sloppy (`'fischer' in email` matches any Fischer domain). Let me check the actual shared inbox precisely:
+  - `Bash: python3 -c " import sys; sys.path.insert(0,'.') from outreach.runner import load_providers ps = load_providers('data/providers.csv') rep = next(p for p in ps if`
