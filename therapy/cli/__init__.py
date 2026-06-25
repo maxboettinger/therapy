@@ -17,3 +17,6 @@ def cli() -> None:
 
 
 # Subcommands are registered here by later tasks via cli.add_command(...).
+import therapy.cli.scrape as _scrape_module
+
+cli.add_command(_scrape_module.scrape)
