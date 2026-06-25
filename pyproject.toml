@@ -4,19 +4,27 @@ version = "0.1.0"
 description = "Data mining and automation for navigating the German healthcare system"
 requires-python = ">=3.14"
 dependencies = [
-    "beautifulsoup4>=4.12",
-    "lxml>=5.0",
-    "pandas>=2.2",
-    "jupyter>=1.1",
-    "ipykernel>=6.29",
-    "openpyxl>=3.1",
+    "click>=8.1",
     "python-dotenv>=1.0",
 ]
+
+[project.scripts]
+therapy = "therapy.cli:cli"
 
 [dependency-groups]
 dev = [
     "pytest>=8.0",
 ]
+
+[tool.uv]
+package = true
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["therapy*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
