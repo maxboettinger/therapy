@@ -1,0 +1,140 @@
+import csv
+import smtplib
+import pytest
+from unittest.mock import MagicMock, patch, call
+from outreach.config import Config
+from outreach.runner import RunResult, load_providers, run
+
+
+@pytest.fixture
+def config(tmp_path):
+    db_path = str(tmp_path / "test.db")
+    csv_path = str(tmp_path / "providers.csv")
+    template_path = str(tmp_path / "email.txt")
+
+    with open(template_path, "w", encoding="utf-8") as f:
+        f.write("{anrede}\n\nTestnachricht.")
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["praxis_id", "name", "email", "specialty"])
+        writer.writeheader()
+        writer.writerow({"praxis_id": "1", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "Psychotherapie"})
+        writer.writerow({"praxis_id": "2", "name": "Herr Meier", "email": "meier@test.de", "specialty": "Psychotherapie"})
+        writer.writerow({"praxis_id": "3", "name": "Frau Koch", "email": "", "specialty": "Psychotherapie"})  # no email
+
+    return Config(
+        smtp_host="mail.test.de",
+        smtp_port=587,
+        smtp_user="user@test.de",
+        smtp_password="secret",
+        from_name="Test User",
+        from_email="user@test.de",
+        email_subject="Anfrage",
+        delay_min_seconds=0,
+        delay_max_seconds=0,
+        providers_csv=csv_path,
+        contact_log_db=db_path,
+        email_template=template_path,
+    )
+
+
+def test_load_providers_filters_empty_email(config):
+    providers = load_providers(config.providers_csv)
+    assert len(providers) == 2
+    assert all(p["email"] for p in providers)
+
+
+def test_load_providers_sorted_by_praxis_id(config):
+    providers = load_providers(config.providers_csv)
+    ids = [int(p["praxis_id"]) for p in providers]
+    assert ids == sorted(ids)
+
+
+def test_run_dry_run_returns_correct_counts(config):
+    result = run(config, dry_run=True)
+    assert result.sent == 2
+    assert result.failed == 0
+    assert result.skipped == 0
+
+
+def test_run_dry_run_writes_nothing_to_db(config):
+    run(config, dry_run=True)
+    # DB file should not exist (never initialised in dry-run... or if it is, table is empty)
+    import sqlite3, os
+    if os.path.exists(config.contact_log_db):
+        conn = sqlite3.connect(config.contact_log_db)
+        count = conn.execute("SELECT COUNT(*) FROM contact_log").fetchone()[0]
+        conn.close()
+        assert count == 0
+
+
+def test_run_sends_to_all_providers_with_email(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config)
+    assert result.sent == 2
+    assert result.failed == 0
+    assert result.skipped == 0
+    assert mock_smtp.send_message.call_count == 2
+
+
+def test_run_skips_already_sent(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        run(config)           # first run: sends 2
+        result = run(config)  # second run: skips 2
+
+    assert result.sent == 0
+    assert result.skipped == 2
+
+
+def test_run_limit_restricts_to_n_providers(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config, limit=1)
+    assert result.sent == 1
+    assert mock_smtp.send_message.call_count == 1
+
+
+def test_run_records_failed_on_smtp_error(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    mock_smtp.send_message.side_effect = smtplib.SMTPRecipientsRefused({"x": (550, b"err")})
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config, limit=1)
+    assert result.failed == 1
+    assert result.sent == 0
+
+
+def test_run_failed_provider_is_retried_on_rerun(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    mock_smtp.send_message.side_effect = [
+        smtplib.SMTPRecipientsRefused({"x": (550, b"err")}),  # first run: fails
+        None,  # second run: succeeds
+        None,  # second run: second provider also succeeds
+    ]
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result1 = run(config, limit=1)
+        result2 = run(config, limit=1)
+    assert result1.failed == 1
+    assert result2.sent == 1
+
+
+def test_run_test_email_sends_to_override_address(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config, test_email="override@test.de")
+
+    assert mock_smtp.send_message.call_count == 1
+    sent_msg = mock_smtp.send_message.call_args[0][0]
+    assert sent_msg["To"] == "override@test.de"
+    assert result.sent == 1
+
+
+def test_run_test_email_does_not_write_to_db(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        run(config, test_email="override@test.de")
+        result = run(config, limit=1)
+
+    # Provider 1 should NOT be marked sent — test run didn't record it
+    assert result.sent == 1
