@@ -4,11 +4,11 @@ import random
 import time
 from dataclasses import dataclass
 
-from outreach.config import Config
-from outreach.ingest import load_providers
-from outreach.mailer import connect, send_with_retry
-from outreach.models import Provider
-from outreach.store import (
+from therapy.config import Config
+from therapy.ingest import load_providers
+from therapy.mailer import connect, send_with_retry
+from therapy.models import Provider
+from therapy.store import (
     emailable_providers,
     init_db,
     is_sent,
@@ -16,7 +16,7 @@ from outreach.store import (
     select_emailable,
     upsert_providers,
 )
-from outreach.template import load_template, render
+from therapy.template import load_template, render
 
 
 @dataclass

@@ -1,7 +1,7 @@
 import pytest
 
-from outreach import store
-from outreach.models import Provider
+from therapy import store
+from therapy.models import Provider
 
 
 def _provider(praxis_id, email="", name=None, **overrides):
@@ -36,7 +36,7 @@ def _provider(praxis_id, email="", name=None, **overrides):
 
 @pytest.fixture
 def conn(tmp_path):
-    c = store.init_db(str(tmp_path / "outreach.db"))
+    c = store.init_db(str(tmp_path / "therapy.db"))
     yield c
     c.close()
 

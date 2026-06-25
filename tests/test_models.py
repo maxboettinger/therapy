@@ -1,6 +1,6 @@
 import pytest
 
-from outreach.models import Provider
+from therapy.models import Provider
 
 
 def _record(**overrides):

@@ -1,8 +1,8 @@
 import smtplib
 from unittest.mock import MagicMock, patch, call
 import pytest
-from outreach.config import Config
-from outreach.mailer import build_message, send_with_retry
+from therapy.config import Config
+from therapy.mailer import build_message, send_with_retry
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def config():
         delay_min_seconds=0,
         delay_max_seconds=0,
         search_json="data/search_results.json",
-        outreach_db="data/outreach.db",
+        outreach_db="data/therapy.db",
         email_template="templates/outreach_email.txt",
     )
 
@@ -60,7 +60,7 @@ def test_send_with_retry_reconnects_on_disconnect(config):
 
     new_smtp = MagicMock(spec=smtplib.SMTP)
 
-    with patch("outreach.mailer.connect", return_value=new_smtp) as mock_connect:
+    with patch("therapy.mailer.connect", return_value=new_smtp) as mock_connect:
         result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
 
     mock_connect.assert_called_once_with(config)
@@ -84,7 +84,7 @@ def test_send_with_retry_reconnects_on_dropped_socket(config, dropped):
     smtp.send_message.side_effect = [dropped, None]
     new_smtp = MagicMock(spec=smtplib.SMTP)
 
-    with patch("outreach.mailer.connect", return_value=new_smtp) as mock_connect:
+    with patch("therapy.mailer.connect", return_value=new_smtp) as mock_connect:
         result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
 
     mock_connect.assert_called_once_with(config)

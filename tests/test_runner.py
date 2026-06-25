@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from unittest.mock import MagicMock, patch
 
-from outreach import store
-from outreach.config import Config
-from outreach.runner import RunResult, run
+from therapy import store
+from therapy.config import Config
+from therapy.runner import RunResult, run
 
 
 def _rec(praxis_id, email, anrede="Frau", titel="Dr.", name=None):
@@ -65,7 +65,7 @@ def config(tmp_path):
         delay_min_seconds=0,
         delay_max_seconds=0,
         search_json=json_path,
-        outreach_db=str(tmp_path / "outreach.db"),
+        outreach_db=str(tmp_path / "therapy.db"),
         email_template=str(template_path),
     )
 
@@ -102,7 +102,7 @@ def test_dry_run_counts_unaddressable_as_failed(config):
 
 def test_run_sends_to_all_emailable(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config)
     assert result.sent == 2
     assert result.failed == 0
@@ -111,7 +111,7 @@ def test_run_sends_to_all_emailable(config):
 
 def test_run_populates_providers_table(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         run(config)
     conn = store.init_db(config.outreach_db)
     try:
@@ -123,7 +123,7 @@ def test_run_populates_providers_table(config):
 
 def test_run_skips_already_sent(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         run(config)
         result = run(config)
     assert result.sent == 0
@@ -136,7 +136,7 @@ def test_run_respects_preexisting_send_history(config):
     store.record(conn, "mueller@test.de", "Müller", 1, "sent")
     conn.close()
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config)
     assert result.sent == 1
     assert result.skipped == 1
@@ -145,7 +145,7 @@ def test_run_respects_preexisting_send_history(config):
 
 def test_run_limit_restricts(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config, limit=1)
     assert result.sent == 1
     assert mock_smtp.send_message.call_count == 1
@@ -154,7 +154,7 @@ def test_run_limit_restricts(config):
 def test_run_records_failed_on_smtp_error(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     mock_smtp.send_message.side_effect = smtplib.SMTPRecipientsRefused({"x": (550, b"err")})
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config, limit=1)
     assert result.failed == 1
     assert result.sent == 0
@@ -166,7 +166,7 @@ def test_run_failed_provider_retried_on_rerun(config):
         smtplib.SMTPRecipientsRefused({"x": (550, b"err")}),
         None,
     ]
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         r1 = run(config, limit=1)
         r2 = run(config, limit=1)
     assert r1.failed == 1
@@ -179,7 +179,7 @@ def test_run_shared_inbox_mailed_once(config):
         _rec(23, "praxis@fischer.de", name="Lohmann"),
     ])
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config)
     assert result.sent == 1
     assert mock_smtp.send_message.call_count == 1
@@ -191,7 +191,7 @@ def test_run_unaddressable_name_recorded_failed_and_loop_continues(config):
         _rec(2, "mueller@test.de", name="Müller"),
     ])
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config)
     assert result.failed == 1
     assert result.sent == 1
@@ -201,7 +201,7 @@ def test_run_unaddressable_name_recorded_failed_and_loop_continues(config):
 def test_run_no_emailable_returns_zero_without_smtp(config):
     _set_json(config, [_rec(1, "")])
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp) as mock_connect:
+    with patch("therapy.runner.connect", return_value=mock_smtp) as mock_connect:
         result = run(config)
     assert result == RunResult(sent=0, failed=0, skipped=0)
     mock_connect.assert_not_called()
@@ -211,7 +211,7 @@ def test_run_no_emailable_returns_zero_without_smtp(config):
 
 def test_test_email_sends_to_override_address(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         result = run(config, test_email="override@test.de")
     assert mock_smtp.send_message.call_count == 1
     sent_msg = mock_smtp.send_message.call_args[0][0]
@@ -221,7 +221,7 @@ def test_test_email_sends_to_override_address(config):
 
 def test_test_email_does_not_write_to_db(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
+    with patch("therapy.runner.connect", return_value=mock_smtp):
         run(config, test_email="override@test.de")
     assert not os.path.exists(config.outreach_db)
 

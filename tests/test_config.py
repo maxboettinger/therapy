@@ -1,6 +1,6 @@
 import os
 import pytest
-from outreach.config import Config, load_config
+from therapy.config import Config, load_config
 
 
 def test_load_config_from_env(monkeypatch):
@@ -14,7 +14,7 @@ def test_load_config_from_env(monkeypatch):
     monkeypatch.setenv("DELAY_MIN_SECONDS", "5")
     monkeypatch.setenv("DELAY_MAX_SECONDS", "10")
     monkeypatch.setenv("SEARCH_JSON", "data/search_results.json")
-    monkeypatch.setenv("OUTREACH_DB", "data/outreach.db")
+    monkeypatch.setenv("OUTREACH_DB", "data/therapy.db")
     monkeypatch.setenv("EMAIL_TEMPLATE", "templates/outreach_email.txt")
 
     cfg = load_config()
@@ -29,7 +29,7 @@ def test_load_config_from_env(monkeypatch):
     assert cfg.delay_min_seconds == 5.0
     assert cfg.delay_max_seconds == 10.0
     assert cfg.search_json == "data/search_results.json"
-    assert cfg.outreach_db == "data/outreach.db"
+    assert cfg.outreach_db == "data/therapy.db"
     assert cfg.email_template == "templates/outreach_email.txt"
 
 
@@ -52,7 +52,7 @@ def _full_env(monkeypatch, **overrides):
         "FROM_NAME": "Test User", "FROM_EMAIL": "user@test.de",
         "EMAIL_SUBJECT": "Anfrage", "DELAY_MIN_SECONDS": "5",
         "DELAY_MAX_SECONDS": "10", "SEARCH_JSON": "data/search_results.json",
-        "OUTREACH_DB": "data/outreach.db",
+        "OUTREACH_DB": "data/therapy.db",
         "EMAIL_TEMPLATE": "templates/outreach_email.txt",
     }
     env.update(overrides)

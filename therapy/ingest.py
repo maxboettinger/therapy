@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from outreach.models import Provider
+from therapy.models import Provider
 
 logger = logging.getLogger(__name__)
 

@@ -16,7 +16,7 @@ re-contacting anyone.
 
 The package is the entire pipeline. `scrape.py` produces `data/search_results.json`; the ingest
 → store → mailer modules consume it. Two CLI entry points exist at the repo root:
-`scrape_all.py` (crawl stage) and `send_outreach.py` (email stage). Nothing imports back into
+`scrape_all.py` (crawl stage) and `send_therapy.py` (email stage). Nothing imports back into
 `outreach`; it is a terminal leaf.
 
 ```
@@ -26,13 +26,13 @@ scrape_all.py ──► scrape.crawl_area ──► scrape.finalize ──► da
                                                                   ▼
                                         ingest.load_providers ◄───┘
                                                   │
-                                   store.upsert_providers ──► data/outreach.db (providers)
+                                   store.upsert_providers ──► data/therapy.db (providers)
                                                   │
                                    store.select_emailable
                                                   │
                                             runner.run ──► SMTP (real email)
                                                   │   is_sent? (email-keyed)
-                                                  └──► data/outreach.db (contact_log)
+                                                  └──► data/therapy.db (contact_log)
 ```
 
 ### Core Implementation

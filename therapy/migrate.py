@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from outreach.store import normalize_email
+from therapy.store import normalize_email
 
 
 def migrate_contact_log(old_db_path: str, conn: sqlite3.Connection) -> int:
