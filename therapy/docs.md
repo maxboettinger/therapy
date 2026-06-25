@@ -15,24 +15,24 @@ re-contacting anyone.
 ### How it fits into the larger codebase
 
 The package is the entire pipeline. `scrape.py` produces `data/search_results.json`; the ingest
-→ store → mailer modules consume it. Two CLI entry points exist at the repo root:
-`scrape_all.py` (crawl stage) and `send_outreach.py` (email stage). Nothing imports back into
-`outreach`; it is a terminal leaf.
+→ store → mailer modules consume it. All CLI entry points are exposed via the unified `therapy`
+console script (`therapy/cli/`): `therapy scrape` (crawl stage) and `therapy send` (email
+stage). Nothing imports back into `therapy`; it is a terminal leaf.
 
 ```
-scrape_all.py ──► scrape.crawl_area ──► scrape.finalize ──► data/search_results.json
-                  (adaptive quadtree,                              │
-                   defeats 120-cap)                               │
-                                                                  ▼
-                                        ingest.load_providers ◄───┘
-                                                  │
-                                   store.upsert_providers ──► data/outreach.db (providers)
-                                                  │
-                                   store.select_emailable
-                                                  │
-                                            runner.run ──► SMTP (real email)
-                                                  │   is_sent? (email-keyed)
-                                                  └──► data/outreach.db (contact_log)
+therapy scrape ──► scrape.crawl_area ──► scrape.finalize ──► data/search_results.json
+  (cli/scrape.py)   (adaptive quadtree,                              │
+                     defeats 120-cap)                               │
+                                                                    ▼
+                                          ingest.load_providers ◄───┘
+                                                    │
+                                     store.upsert_providers ──► data/outreach.db (providers)
+                                                    │
+                                     store.select_emailable
+                                                    │
+                                              runner.run ──► SMTP (real email)
+                                                    │   is_sent? (email-keyed)
+                                                    └──► data/outreach.db (contact_log)
 ```
 
 ### Core Implementation
