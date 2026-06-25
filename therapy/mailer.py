@@ -4,7 +4,7 @@ import smtplib
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
-from outreach.config import Config
+from therapy.config import Config
 
 
 def connect(config: Config) -> smtplib.SMTP:

@@ -3,8 +3,8 @@ import logging
 
 import pytest
 
-from outreach.ingest import load_providers
-from outreach.models import Provider
+from therapy.ingest import load_providers
+from therapy.models import Provider
 
 
 def _rec(id, **overrides):

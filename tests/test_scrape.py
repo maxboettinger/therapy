@@ -8,7 +8,7 @@ synthetic provider population through a fake search backend (no network).
 import base64
 import math
 
-from outreach.scrape import (
+from therapy.scrape import (
     CAP,
     SearchClient,
     crawl_area,

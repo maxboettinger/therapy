@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from outreach import store
-from outreach.migrate import migrate_contact_log
+from therapy import store
+from therapy.migrate import migrate_contact_log
 
 # Legacy schema: praxis_id was the (positional, now-unstable) primary key.
 _OLD_SCHEMA = """

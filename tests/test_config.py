@@ -1,6 +1,6 @@
 import os
 import pytest
-from outreach.config import Config, load_config
+from therapy.config import Config, load_config
 
 
 def test_load_config_from_env(monkeypatch):

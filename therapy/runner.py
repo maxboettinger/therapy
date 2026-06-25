@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from outreach.config import Config
-from outreach.ingest import load_providers
-from outreach.mailer import connect, send_with_retry
-from outreach.models import Provider
-from outreach.store import (
+from therapy.config import Config
+from therapy.ingest import load_providers
+from therapy.mailer import connect, send_with_retry
+from therapy.models import Provider
+from therapy.store import (
     emailable_providers,
     init_db,
     is_sent,
@@ -16,7 +17,7 @@ from outreach.store import (
     select_emailable,
     upsert_providers,
 )
-from outreach.template import load_template, render
+from therapy.template import load_template, render
 
 
 @dataclass
@@ -32,6 +33,7 @@ def run(
     test_email: str | None = None,
     limit: int | None = None,
     json_paths: list[str] | None = None,
+    confirm: Callable[[list[Provider], int], bool] | None = None,
 ) -> RunResult:
     """Ingest provider JSON and send outreach, branching on mode.
 
@@ -54,7 +56,7 @@ def run(
             return _run_dry(emailable)
         return _run_test(config, template, emailable[0], test_email)
 
-    return _run_live(config, template, all_providers, limit)
+    return _run_live(config, template, all_providers, limit, confirm)
 
 
 def _run_dry(providers: list[Provider]) -> RunResult:
@@ -101,6 +103,7 @@ def _run_live(
     template: str,
     all_providers: list[Provider],
     limit: int | None,
+    confirm: Callable[[list[Provider], int], bool] | None = None,
 ) -> RunResult:
     """Sync the catalogue, then send to every unsent provider, recording each outcome."""
     result = RunResult()
@@ -115,6 +118,13 @@ def _run_live(
         if not providers:
             print("No providers with an email address to contact.")
             return result
+
+        if confirm is not None:
+            pending = [p for p in providers if not is_sent(conn, p.email)[0]]
+            already = total - len(pending)
+            if not confirm(pending, already):
+                print("Aborted — nothing sent.")
+                return result
 
         smtp = connect(config)
         try:

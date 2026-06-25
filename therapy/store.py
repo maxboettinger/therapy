@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from outreach.models import Provider
+from therapy.models import Provider
 
 _CREATE_PROVIDERS = """
 CREATE TABLE IF NOT EXISTS providers (
@@ -187,3 +187,53 @@ def record(
         (normalize_email(email), praxis_id, name, status, error_msg),
     )
     conn.commit()
+
+
+def count_providers(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+
+
+def count_contacts(conn: sqlite3.Connection, status: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM contact_log WHERE status=?", (status,)
+    ).fetchone()[0]
+
+
+def recent_contacts(
+    conn: sqlite3.Connection, limit: int = 20, status: str | None = None
+) -> list[sqlite3.Row]:
+    """Most recently contacted rows, newest first, optionally filtered by status."""
+    sql = "SELECT email, name, status, error_msg, contacted_at FROM contact_log"
+    params: list[object] = []
+    if status is not None:
+        sql += " WHERE status=?"
+        params.append(status)
+    sql += " ORDER BY contacted_at DESC, email LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
+def search_providers(
+    conn: sqlite3.Connection,
+    search: str | None = None,
+    emailable_only: bool = True,
+    limit: int | None = None,
+) -> list[Provider]:
+    """Providers in the catalogue, optionally substring-filtered and email-deduped.
+
+    ``search`` matches case-insensitively against name/vorname/ort. ``emailable_only``
+    reuses the shared-inbox dedup so the result mirrors what ``send`` would target.
+    """
+    rows = conn.execute("SELECT raw_json FROM providers ORDER BY praxis_id").fetchall()
+    providers = [Provider.from_json(json.loads(r["raw_json"])) for r in rows]
+    if emailable_only:
+        providers = select_emailable(providers)
+    if search:
+        needle = search.lower()
+        providers = [
+            p for p in providers
+            if needle in p.name.lower() or needle in p.vorname.lower() or needle in p.ort.lower()
+        ]
+    if limit is not None:
+        providers = providers[:limit]
+    return providers
