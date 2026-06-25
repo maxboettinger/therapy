@@ -16,24 +16,27 @@ Python 3.14, managed by **uv**. Always run code through `uv run` so the project 
 deps resolve correctly.
 
 ```bash
-uv sync                                    # install/refresh dependencies from uv.lock
-uv run pytest                              # full test suite (tests/)
-uv run pytest tests/test_template.py       # single test file
-uv run pytest -k salutation                # tests matching an expression
+uv sync                                   # install/refresh deps
+uv run pytest                             # full test suite
+uv run therapy --help                     # list all commands
 
-# Outreach sender (needs .env — copy from .env.example first)
-uv run python send_outreach.py --dry-run             # preview, no SMTP, no DB write
-uv run python send_outreach.py --test-email you@x.de # one real send to your address
-uv run python send_outreach.py --limit 3             # process first 3 providers
-uv run python send_outreach.py --json a.json b.json  # ingest several paginated pages
-uv run python send_outreach.py                       # full run
+uv run therapy scrape --radius 10         # crawl 116117 -> data/search_results.json
+uv run therapy ingest data/page1.json     # merge JSON page(s) into the DB
+uv run therapy status                     # pipeline counts
+uv run therapy log --status failed        # recent contact-log rows
+uv run therapy providers --search müller  # search the catalogue
+uv run therapy send --dry-run             # preview, no SMTP, no DB write
+uv run therapy send --test-email you@x.de # one real send to your address
+uv run therapy send                       # guarded live run (preview + y/N prompt)
+uv run therapy send --yes                 # live run, no prompt (scripts/cron)
+uv run therapy migrate old/contact_log.db # one-shot legacy import
 ```
 
 ## Architecture
 
 One pipeline: a saved 116117 JSON response (`data/search_results.json`) is ingested into a
 SQLite database (`data/outreach.db`), and the outreach sender reads providers from there.
-Everything lives in `outreach/` + `send_outreach.py`; there is no notebook and no
+Everything lives in `therapy/` + `therapy/cli/`; there is no notebook and no
 intermediate CSV.
 
 ### Data source — `data/search_results.json`
@@ -46,11 +49,11 @@ set changes, so it must never be used as a cross-scrape key (see the contact log
 `moreResults: true` means the page is truncated; capture further pages and pass them all to
 `--json` to merge them.
 
-### Modules (`outreach/`)
+### Modules (`therapy/`)
 Each has a single responsibility:
 
 - `config.py` — frozen `Config` dataclass loaded from `.env` via `_require()`; missing vars
-  raise `ValueError` (surfaced as a friendly message by `send_outreach.py`). Path vars are
+  raise `ValueError` (surfaced as a friendly message by `therapy send`). Path vars are
   `SEARCH_JSON`, `OUTREACH_DB`, `EMAIL_TEMPLATE`.
 - `models.py` — frozen `Provider` dataclass + `Provider.from_json()`. Builds the salutation
   (`Sehr geehrte Frau Dr. …,`) directly from the structured `anrede/titel/name` fields;
