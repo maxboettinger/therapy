@@ -74,3 +74,19 @@ def test_send_with_retry_propagates_smtp_recipients_refused(config):
 
     with pytest.raises(smtplib.SMTPRecipientsRefused):
         send_with_retry(smtp, config, "bad@email", "body")
+
+
+@pytest.mark.parametrize("dropped", [BrokenPipeError(), ConnectionResetError(), TimeoutError()])
+def test_send_with_retry_reconnects_on_dropped_socket(config, dropped):
+    # A silently-closed idle connection surfaces as a raw socket error, not just
+    # SMTPServerDisconnected. These must also trigger a reconnect-and-retry.
+    smtp = MagicMock(spec=smtplib.SMTP)
+    smtp.send_message.side_effect = [dropped, None]
+    new_smtp = MagicMock(spec=smtplib.SMTP)
+
+    with patch("outreach.mailer.connect", return_value=new_smtp) as mock_connect:
+        result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
+
+    mock_connect.assert_called_once_with(config)
+    assert new_smtp.send_message.call_count == 1
+    assert result is new_smtp

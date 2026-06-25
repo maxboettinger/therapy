@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 
 def load_template(path: str) -> str:
-    with open(path, encoding="utf-8") as f:
-        return f.read()
+    return Path(path).read_text(encoding="utf-8")
 
 
 def parse_salutation(full_name: str) -> str:

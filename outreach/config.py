@@ -5,6 +5,9 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
+# Populate os.environ from a .env file once at import. Existing environment
+# variables take precedence (load_dotenv does not override), so explicit env
+# vars and test monkeypatching still win.
 load_dotenv()
 
 
@@ -31,18 +34,43 @@ def _require(key: str) -> str:
     return value
 
 
+def _require_int(key: str) -> int:
+    raw = _require(key)
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(f"Environment variable {key} must be an integer, got {raw!r}") from None
+
+
+def _require_float(key: str) -> float:
+    raw = _require(key)
+    try:
+        return float(raw)
+    except ValueError:
+        raise ValueError(f"Environment variable {key} must be a number, got {raw!r}") from None
+
+
 def load_config() -> Config:
-    return Config(
+    # _require calls evaluate in field order, so a missing SMTP_HOST is reported
+    # before anything else. Range validation happens after construction.
+    config = Config(
         smtp_host=_require("SMTP_HOST"),
-        smtp_port=int(_require("SMTP_PORT")),
+        smtp_port=_require_int("SMTP_PORT"),
         smtp_user=_require("SMTP_USER"),
         smtp_password=_require("SMTP_PASSWORD"),
         from_name=_require("FROM_NAME"),
         from_email=_require("FROM_EMAIL"),
         email_subject=_require("EMAIL_SUBJECT"),
-        delay_min_seconds=float(_require("DELAY_MIN_SECONDS")),
-        delay_max_seconds=float(_require("DELAY_MAX_SECONDS")),
+        delay_min_seconds=_require_float("DELAY_MIN_SECONDS"),
+        delay_max_seconds=_require_float("DELAY_MAX_SECONDS"),
         providers_csv=_require("PROVIDERS_CSV"),
         contact_log_db=_require("CONTACT_LOG_DB"),
         email_template=_require("EMAIL_TEMPLATE"),
     )
+
+    if config.delay_min_seconds < 0 or config.delay_max_seconds < 0:
+        raise ValueError("DELAY_MIN_SECONDS and DELAY_MAX_SECONDS must be non-negative")
+    if config.delay_min_seconds > config.delay_max_seconds:
+        raise ValueError("DELAY_MIN_SECONDS must not exceed DELAY_MAX_SECONDS")
+
+    return config

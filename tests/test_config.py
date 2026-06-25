@@ -43,3 +43,36 @@ def test_load_config_missing_required_var(monkeypatch):
 
     with pytest.raises(ValueError, match="SMTP_HOST"):
         load_config()
+
+
+def _full_env(monkeypatch, **overrides):
+    env = {
+        "SMTP_HOST": "mail.test.de", "SMTP_PORT": "587",
+        "SMTP_USER": "user@test.de", "SMTP_PASSWORD": "secret",
+        "FROM_NAME": "Test User", "FROM_EMAIL": "user@test.de",
+        "EMAIL_SUBJECT": "Anfrage", "DELAY_MIN_SECONDS": "5",
+        "DELAY_MAX_SECONDS": "10", "PROVIDERS_CSV": "data/providers.csv",
+        "CONTACT_LOG_DB": "data/contact_log.db",
+        "EMAIL_TEMPLATE": "templates/outreach_email.txt",
+    }
+    env.update(overrides)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+
+
+def test_load_config_rejects_non_numeric_port(monkeypatch):
+    _full_env(monkeypatch, SMTP_PORT="not-a-number")
+    with pytest.raises(ValueError, match="SMTP_PORT must be an integer"):
+        load_config()
+
+
+def test_load_config_rejects_min_greater_than_max(monkeypatch):
+    _full_env(monkeypatch, DELAY_MIN_SECONDS="60", DELAY_MAX_SECONDS="30")
+    with pytest.raises(ValueError, match="must not exceed"):
+        load_config()
+
+
+def test_load_config_rejects_negative_delay(monkeypatch):
+    _full_env(monkeypatch, DELAY_MIN_SECONDS="-1", DELAY_MAX_SECONDS="10")
+    with pytest.raises(ValueError, match="non-negative"):
+        load_config()
