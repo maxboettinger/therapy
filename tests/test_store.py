@@ -1,0 +1,140 @@
+import pytest
+
+from outreach import store
+from outreach.models import Provider
+
+
+def _provider(praxis_id, email="", name=None, **overrides):
+    rec = {
+        "id": str(praxis_id),
+        "anrede": "Frau",
+        "titel": "Dr.",
+        "vorname": "A",
+        "name": name or f"Name{praxis_id}",
+        "namezusatz": "",
+        "geschlecht": "F",
+        "email": email,
+        "tel": "030 1",
+        "fax": "",
+        "handy": "",
+        "web": "",
+        "strasse": "Hauptstr",
+        "hausnummer": "1",
+        "plz": "04103",
+        "ort": "Leipzig",
+        "lat": 51.0,
+        "lon": 12.0,
+        "distance": int(praxis_id),
+        "geoeffnet": "OPEN",
+        "fg": [{"key": "12", "value": "Psychotherapie"}],
+        "psy": [],
+        "tsz": [],
+    }
+    rec.update(overrides)
+    return Provider.from_json(rec)
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = store.init_db(str(tmp_path / "outreach.db"))
+    yield c
+    c.close()
+
+
+def test_init_db_creates_both_tables(conn):
+    names = {
+        r[0]
+        for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+    assert {"providers", "contact_log"} <= names
+
+
+def test_upsert_inserts_providers(conn):
+    store.upsert_providers(conn, [_provider(1, email="a@b.de"), _provider(2)])
+    count = conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+    assert count == 2
+
+
+def test_upsert_preserves_first_seen_at_and_updates_fields(conn):
+    store.upsert_providers(conn, [_provider(1, email="old@b.de")])
+    first_seen = conn.execute(
+        "SELECT first_seen_at FROM providers WHERE praxis_id=1"
+    ).fetchone()[0]
+
+    store.upsert_providers(conn, [_provider(1, email="new@b.de")])
+    row = conn.execute(
+        "SELECT email, first_seen_at FROM providers WHERE praxis_id=1"
+    ).fetchone()
+    assert row[0] == "new@b.de"
+    assert row[1] == first_seen
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+
+
+def test_upsert_never_deletes_absent_providers(conn):
+    store.upsert_providers(conn, [_provider(1), _provider(2)])
+    # A later sync that omits provider 2 must NOT remove it.
+    store.upsert_providers(conn, [_provider(1)])
+    ids = {r[0] for r in conn.execute("SELECT praxis_id FROM providers")}
+    assert ids == {1, 2}
+
+
+def test_emailable_filters_blank_email(conn):
+    store.upsert_providers(conn, [_provider(1, email="a@b.de"), _provider(2, email="")])
+    providers = store.emailable_providers(conn)
+    assert [p.praxis_id for p in providers] == [1]
+
+
+def test_emailable_dedupes_shared_inbox_keeping_lowest_id(conn):
+    store.upsert_providers(conn, [
+        _provider(23, email="praxis@fischer.de"),
+        _provider(22, email="praxis@fischer.de"),
+        _provider(5, email="meier@test.de"),
+    ])
+    providers = store.emailable_providers(conn)
+    assert [p.praxis_id for p in providers] == [5, 22]
+
+
+def test_emailable_dedup_is_case_insensitive(conn):
+    store.upsert_providers(conn, [
+        _provider(1, email="Praxis@Fischer.de"),
+        _provider(2, email="praxis@fischer.de"),
+    ])
+    assert len(store.emailable_providers(conn)) == 1
+
+
+def test_emailable_returns_provider_objects_with_salutation(conn):
+    store.upsert_providers(conn, [_provider(1, email="a@b.de", name="Behrens")])
+    p = store.emailable_providers(conn)[0]
+    assert isinstance(p, Provider)
+    assert p.salutation == "Sehr geehrte Frau Dr. Behrens,"
+
+
+# The contact log is keyed on email — the only identifier stable across re-scrapes,
+# since the 116117 `id`/praxis_id is positional and renumbers when results change.
+
+def test_is_sent_false_for_unknown(conn):
+    sent, at = store.is_sent(conn, "nobody@b.de")
+    assert sent is False and at is None
+
+
+def test_record_sent_then_is_sent_true(conn):
+    store.record(conn, "m@b.de", "Frau Müller", 1, "sent")
+    sent, at = store.is_sent(conn, "m@b.de")
+    assert sent is True and at is not None
+
+
+def test_is_sent_is_case_insensitive_on_email(conn):
+    store.record(conn, "Praxis@B.de", "Frau Müller", 1, "sent")
+    assert store.is_sent(conn, "praxis@b.de")[0] is True
+
+
+def test_is_sent_false_for_failed(conn):
+    store.record(conn, "x@b.de", "Herr Meier", 2, "failed", "boom")
+    assert store.is_sent(conn, "x@b.de")[0] is False
+
+
+def test_record_failed_then_sent_upserts(conn):
+    store.record(conn, "t@b.de", "Frau T", 3, "failed", "timeout")
+    assert store.is_sent(conn, "t@b.de")[0] is False
+    store.record(conn, "t@b.de", "Frau T", 3, "sent")
+    assert store.is_sent(conn, "t@b.de")[0] is True

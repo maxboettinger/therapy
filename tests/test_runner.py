@@ -1,27 +1,59 @@
-import csv
+import json
+import os
 import smtplib
+from pathlib import Path
+
 import pytest
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
+
+from outreach import store
 from outreach.config import Config
-from outreach.runner import RunResult, load_providers, run
+from outreach.runner import RunResult, run
+
+
+def _rec(praxis_id, email, anrede="Frau", titel="Dr.", name=None):
+    return {
+        "id": str(praxis_id),
+        "anrede": anrede,
+        "titel": titel,
+        "vorname": "A",
+        "name": name or f"Name{praxis_id}",
+        "namezusatz": "",
+        "geschlecht": "F",
+        "email": email,
+        "tel": "",
+        "fax": "",
+        "handy": "",
+        "web": "",
+        "strasse": "",
+        "hausnummer": "",
+        "plz": "",
+        "ort": "",
+        "lat": None,
+        "lon": None,
+        "distance": int(praxis_id),
+        "geoeffnet": "OPEN",
+        "fg": [],
+        "psy": [],
+        "tsz": [],
+    }
+
+
+def _write_json(path, records, more_results=False):
+    payload = {"arztPraxisDatas": records, "suggestions": [], "moreResults": more_results}
+    Path(path).write_text(json.dumps(payload), encoding="utf-8")
+    return str(path)
 
 
 @pytest.fixture
 def config(tmp_path):
-    db_path = str(tmp_path / "test.db")
-    csv_path = str(tmp_path / "providers.csv")
-    template_path = str(tmp_path / "email.txt")
-
-    with open(template_path, "w", encoding="utf-8") as f:
-        f.write("{anrede}\n\nTestnachricht.")
-
-    with open(csv_path, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["praxis_id", "name", "email", "specialty"])
-        writer.writeheader()
-        writer.writerow({"praxis_id": "1", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "Psychotherapie"})
-        writer.writerow({"praxis_id": "2", "name": "Herr Meier", "email": "meier@test.de", "specialty": "Psychotherapie"})
-        writer.writerow({"praxis_id": "3", "name": "Frau Koch", "email": "", "specialty": "Psychotherapie"})  # no email
-
+    json_path = _write_json(tmp_path / "search.json", [
+        _rec(1, "mueller@test.de", name="Müller"),
+        _rec(2, "meier@test.de", anrede="Herr", titel="", name="Meier"),
+        _rec(3, ""),  # no email
+    ])
+    template_path = tmp_path / "email.txt"
+    template_path.write_text("{anrede}\n\nTestnachricht.", encoding="utf-8")
     return Config(
         smtp_host="mail.test.de",
         smtp_port=587,
@@ -32,94 +64,86 @@ def config(tmp_path):
         email_subject="Anfrage",
         delay_min_seconds=0,
         delay_max_seconds=0,
-        providers_csv=csv_path,
-        contact_log_db=db_path,
-        email_template=template_path,
+        search_json=json_path,
+        outreach_db=str(tmp_path / "outreach.db"),
+        email_template=str(template_path),
     )
 
 
-def test_load_providers_filters_empty_email(config):
-    providers = load_providers(config.providers_csv)
-    assert len(providers) == 2
-    assert all(p["email"] for p in providers)
+def _set_json(config, records):
+    _write_json(config.search_json, records)
 
 
-def test_load_providers_sorted_by_praxis_id(config):
-    providers = load_providers(config.providers_csv)
-    ids = [int(p["praxis_id"]) for p in providers]
-    assert ids == sorted(ids)
+# --- dry run ---
 
-
-def test_load_providers_deduplicates_shared_email_keeping_lowest_praxis_id(config):
-    # Several 116117 listings can share one practice inbox (Gemeinschaftspraxis).
-    # Only the first listing (lowest praxis_id) is kept so the inbox is mailed once.
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "23", "name": "Frau Sophie Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
-        {"praxis_id": "22", "name": "Frau Kathrin Fischer", "email": "praxis@fischer.de", "specialty": "x"},
-        {"praxis_id": "5", "name": "Herr Meier", "email": "meier@test.de", "specialty": "x"},
-    ])
-    providers = load_providers(config.providers_csv)
-    emails = [p["email"] for p in providers]
-    assert emails == ["meier@test.de", "praxis@fischer.de"]
-    fischer = next(p for p in providers if p["email"] == "praxis@fischer.de")
-    assert fischer["praxis_id"] == "22"  # lowest id wins, not the row order in the file
-
-
-def test_load_providers_dedup_is_case_insensitive(config):
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "1", "name": "Frau Fischer", "email": "Praxis@Fischer.de", "specialty": "x"},
-        {"praxis_id": "2", "name": "Frau Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
-    ])
-    providers = load_providers(config.providers_csv)
-    assert len(providers) == 1
-
-
-def test_run_mails_shared_inbox_only_once(config):
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "22", "name": "Frau Kathrin Fischer", "email": "praxis@fischer.de", "specialty": "x"},
-        {"praxis_id": "23", "name": "Frau Sophie Lohmann", "email": "praxis@fischer.de", "specialty": "x"},
-    ])
-    mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
-        result = run(config)
-    assert result.sent == 1
-    assert mock_smtp.send_message.call_count == 1
-
-
-def test_run_dry_run_returns_correct_counts(config):
+def test_dry_run_counts_emailable_providers(config):
     result = run(config, dry_run=True)
     assert result.sent == 2
     assert result.failed == 0
     assert result.skipped == 0
 
 
-def test_run_dry_run_writes_nothing_to_db(config):
+def test_dry_run_writes_nothing_to_db(config):
     run(config, dry_run=True)
-    import os
-    assert not os.path.exists(config.contact_log_db)
+    assert not os.path.exists(config.outreach_db)
 
 
-def test_run_sends_to_all_providers_with_email(config):
+def test_dry_run_counts_unaddressable_as_failed(config):
+    _set_json(config, [
+        _rec(1, "praxis@test.de", anrede=""),  # no salutation possible
+        _rec(2, "mueller@test.de", name="Müller"),
+    ])
+    result = run(config, dry_run=True)
+    assert result.sent == 1
+    assert result.failed == 1
+
+
+# --- live run ---
+
+def test_run_sends_to_all_emailable(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("outreach.runner.connect", return_value=mock_smtp):
         result = run(config)
     assert result.sent == 2
     assert result.failed == 0
-    assert result.skipped == 0
     assert mock_smtp.send_message.call_count == 2
+
+
+def test_run_populates_providers_table(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        run(config)
+    conn = store.init_db(config.outreach_db)
+    try:
+        count = conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+    finally:
+        conn.close()
+    assert count == 3  # full catalog, including the provider without email
 
 
 def test_run_skips_already_sent(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("outreach.runner.connect", return_value=mock_smtp):
-        run(config)           # first run: sends 2
-        result = run(config)  # second run: skips 2
-
+        run(config)
+        result = run(config)
     assert result.sent == 0
     assert result.skipped == 2
 
 
-def test_run_limit_restricts_to_n_providers(config):
+def test_run_respects_preexisting_send_history(config):
+    # A provider already marked sent (e.g. migrated from the old DB) is never re-contacted.
+    conn = store.init_db(config.outreach_db)
+    store.record(conn, "mueller@test.de", "Müller", 1, "sent")
+    conn.close()
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config)
+    assert result.sent == 1
+    assert result.skipped == 1
+    assert mock_smtp.send_message.call_count == 1
+
+
+def test_run_limit_restricts(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("outreach.runner.connect", return_value=mock_smtp):
         result = run(config, limit=1)
@@ -136,79 +160,46 @@ def test_run_records_failed_on_smtp_error(config):
     assert result.sent == 0
 
 
-def test_run_failed_provider_is_retried_on_rerun(config):
+def test_run_failed_provider_retried_on_rerun(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     mock_smtp.send_message.side_effect = [
-        smtplib.SMTPRecipientsRefused({"x": (550, b"err")}),  # first run: fails
-        None,  # second run: succeeds
-        None,  # second run: second provider also succeeds
+        smtplib.SMTPRecipientsRefused({"x": (550, b"err")}),
+        None,
     ]
     with patch("outreach.runner.connect", return_value=mock_smtp):
-        result1 = run(config, limit=1)
-        result2 = run(config, limit=1)
-    assert result1.failed == 1
-    assert result2.sent == 1
+        r1 = run(config, limit=1)
+        r2 = run(config, limit=1)
+    assert r1.failed == 1
+    assert r2.sent == 1
 
 
-def test_run_test_email_sends_to_override_address(config):
-    mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
-        result = run(config, test_email="override@test.de")
-
-    assert mock_smtp.send_message.call_count == 1
-    sent_msg = mock_smtp.send_message.call_args[0][0]
-    assert sent_msg["To"] == "override@test.de"
-    assert result.sent == 1
-
-
-def test_run_test_email_does_not_write_to_db(config):
-    mock_smtp = MagicMock(spec=smtplib.SMTP)
-    with patch("outreach.runner.connect", return_value=mock_smtp):
-        run(config, test_email="override@test.de")
-        result = run(config, limit=1)
-
-    # Provider 1 should NOT be marked sent — test run didn't record it
-    assert result.sent == 1
-
-
-def _write_csv(path, rows):
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["praxis_id", "name", "email", "specialty"])
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(row)
-
-
-def test_run_unparseable_name_is_recorded_failed_and_loop_continues(config):
-    # An unparseable name must not abort the batch: it is recorded as a failure
-    # and the following provider is still contacted.
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "1", "name": "Psychotherapeutische Praxis am Park", "email": "praxis@test.de", "specialty": "x"},
-        {"praxis_id": "2", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "x"},
+def test_run_shared_inbox_mailed_once(config):
+    _set_json(config, [
+        _rec(22, "praxis@fischer.de", name="Fischer"),
+        _rec(23, "praxis@fischer.de", name="Lohmann"),
     ])
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("outreach.runner.connect", return_value=mock_smtp):
         result = run(config)
+    assert result.sent == 1
+    assert mock_smtp.send_message.call_count == 1
 
+
+def test_run_unaddressable_name_recorded_failed_and_loop_continues(config):
+    _set_json(config, [
+        _rec(1, "praxis@test.de", anrede=""),  # cannot build salutation
+        _rec(2, "mueller@test.de", name="Müller"),
+    ])
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config)
     assert result.failed == 1
     assert result.sent == 1
-    assert mock_smtp.send_message.call_count == 1  # only the parseable provider was sent
+    assert mock_smtp.send_message.call_count == 1
 
 
-def test_run_dry_run_counts_unparseable_name_as_failed(config):
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "1", "name": "Praxis ohne Anrede", "email": "praxis@test.de", "specialty": "x"},
-        {"praxis_id": "2", "name": "Frau Müller", "email": "mueller@test.de", "specialty": "x"},
-    ])
-    result = run(config, dry_run=True)
-    assert result.sent == 1
-    assert result.failed == 1
-
-
-def test_run_no_providers_with_email_returns_zero_without_smtp(config):
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "1", "name": "Frau Müller", "email": "", "specialty": "x"},
-    ])
+def test_run_no_emailable_returns_zero_without_smtp(config):
+    _set_json(config, [_rec(1, "")])
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("outreach.runner.connect", return_value=mock_smtp) as mock_connect:
         result = run(config)
@@ -216,10 +207,27 @@ def test_run_no_providers_with_email_returns_zero_without_smtp(config):
     mock_connect.assert_not_called()
 
 
-def test_run_test_email_with_no_providers_does_not_crash(config):
-    _write_csv(config.providers_csv, [
-        {"praxis_id": "1", "name": "Frau Müller", "email": "", "specialty": "x"},
-    ])
+# --- test-email mode ---
+
+def test_test_email_sends_to_override_address(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        result = run(config, test_email="override@test.de")
+    assert mock_smtp.send_message.call_count == 1
+    sent_msg = mock_smtp.send_message.call_args[0][0]
+    assert sent_msg["To"] == "override@test.de"
+    assert result.sent == 1
+
+
+def test_test_email_does_not_write_to_db(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("outreach.runner.connect", return_value=mock_smtp):
+        run(config, test_email="override@test.de")
+    assert not os.path.exists(config.outreach_db)
+
+
+def test_test_email_with_no_providers_does_not_crash(config):
+    _set_json(config, [_rec(1, "")])
     result = run(config, test_email="override@test.de")
     assert result.sent == 0
     assert result.failed == 0

@@ -22,8 +22,8 @@ class Config:
     email_subject: str
     delay_min_seconds: float
     delay_max_seconds: float
-    providers_csv: str
-    contact_log_db: str
+    search_json: str
+    outreach_db: str
     email_template: str
 
 
@@ -63,8 +63,8 @@ def load_config() -> Config:
         email_subject=_require("EMAIL_SUBJECT"),
         delay_min_seconds=_require_float("DELAY_MIN_SECONDS"),
         delay_max_seconds=_require_float("DELAY_MAX_SECONDS"),
-        providers_csv=_require("PROVIDERS_CSV"),
-        contact_log_db=_require("CONTACT_LOG_DB"),
+        search_json=_require("SEARCH_JSON"),
+        outreach_db=_require("OUTREACH_DB"),
         email_template=_require("EMAIL_TEMPLATE"),
     )
 
