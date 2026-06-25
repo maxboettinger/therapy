@@ -4,53 +4,83 @@ Path: @/
 
 ### Overview
 
-Personal tooling for the repo owner to find a psychotherapy placement and navigate the German statutory healthcare system (TK insurance) through data mining and automation. The repository is a two-stage pipeline: scraped provider listings are parsed into a structured dataset, then personalised German outreach emails are sent to providers that publish an email address. Python 3.14, managed by [uv](https://github.com/astral-sh/uv).
+Personal tooling for the repo owner to find a psychotherapy placement and navigate the German
+statutory healthcare system (TK insurance) through data mining and automation. The repository
+is a three-stage pipeline: the 116117 therapist-search API is crawled to defeat its 120-result
+cap, the resulting JSON is ingested into SQLite, and personalised German outreach emails are
+sent to providers with a known email address. Python 3.14, managed by
+[uv](https://github.com/astral-sh/uv).
 
 ### How it fits into the larger codebase
 
-The two stages are decoupled and joined only by a single data file, `data/providers.csv`:
+The three stages are decoupled by two files: `data/search_results.json` (crawl → ingest
+boundary) and `data/outreach.db` (ingest → email boundary):
 
 ```
-  116117.de saved HTML                providers.csv               personalised emails
-  (data/arztsuche_scraped/)           (data/)                     (real providers)
-          │                              │   ▲                          ▲
-          │  Stage 1: parse              │   │                          │
-          ▼  @/notebooks                 ▼   │  Stage 2: outreach       │
-  01_parse_arztsuche.ipynb  ──────►  providers.{csv,json,xlsx}  ──►  send_outreach.py + @/outreach
-                                                  │                          │
-                                          praxis_id (stable key) ────────────┘
-                                                  │
+116117 /api/data (live)                data/search_results.json        personalised emails
+       │                                          │                             ▲
+       │  Stage 0: crawl                          │  Stage 1: ingest            │
+       │  @/outreach/scrape.py                    ▼  + email                    │
+       └──► scrape_all.py  ──────────►  outreach/ingest + store  ──► send_outreach.py
+                                                  │                      @/outreach
                                                   ▼
-                                          data/contact_log.db (SQLite contact log)
+                                           data/outreach.db
+                                     (providers + contact_log)
 ```
 
-- **Stage 1 — parse** lives in [@/notebooks](notebooks/docs.md). `01_parse_arztsuche.ipynb` parses a saved 116117.de arztsuche HTML page with BeautifulSoup/lxml and emits `providers.csv` / `.json` / `.xlsx` into `data/`. See its noridoc for parsing internals.
-- **Stage 2 — outreach** lives in [@/outreach](outreach/docs.md), driven by the [send_outreach.py](send_outreach.py) CLI. It reads `providers.csv`, renders a German email per provider, and sends over STARTTLS SMTP. See its noridoc for module internals.
+- **Stage 0 — crawl** (`@/scrape_all.py` + `@/outreach/scrape.py`): tiles the target area
+  as an adaptive quadtree to defeat the API's 120-result cap, dedupes across tiles, and writes
+  a `search_results.json`-compatible file. See `@/docs/116117-api.md` for the full
+  reverse-engineering findings (endpoint, auth, `req-val` token algorithm, response schema, and
+  cap-bypass strategy).
+- **Stage 1 — ingest + email** (`@/send_outreach.py` + `@/outreach`): reads
+  `data/search_results.json`, upserts providers into SQLite, selects those with an email
+  address, renders a German salutation, and sends over STARTTLS SMTP. The contact log (keyed
+  by email) makes the run idempotent and resumable. See `@/outreach/docs.md` for module
+  internals.
 
-The domain rationale (TK insurance, the 2-year *Frist*, *Kostenerstattung* under §13 SGB V, the role of 116117/TSS and the psychotherapeutische Sprechstunde) is documented in `research/vorgehen-plan-claude.md`. In short: providers must be contacted directly because the Terminservicestelle does not place therapy spots, and documented outreach attempts also feed the insurance-side process — which is what motivates the automated, logged email campaign.
+The domain rationale (TK insurance, the 2-year *Frist*, *Kostenerstattung* under §13 SGB V,
+the role of 116117/TSS and the psychotherapeutische Sprechstunde) is documented in
+`research/vorgehen-plan-claude.md`.
 
 ### Core Implementation
 
-`praxis_id` is the stable primary key that flows through the whole system. In Stage 1 it is the `N` from each `<div id="praxis{N}">` result block; it becomes a column in `providers.csv`; and in Stage 2 it is the SQLite primary key of the `contact_log` table (see [outreach/db.py](outreach/db.py)). The contact log is what makes outreach **idempotent and resumable**: [outreach/runner.py](outreach/runner.py) skips any provider whose `praxis_id` already has a `status='sent'` row, so an interrupted batch can be re-run safely without double-contacting anyone.
-
-Configuration is centralised in a frozen `Config` dataclass loaded from `.env` ([outreach/config.py](outreach/config.py)); every key is mandatory and a missing one raises `ValueError`, surfaced as a friendly message by the CLI. The CLI supports `--dry-run` (simulate, no SMTP, no DB write), `--test-email ADDRESS` (one real send to your own address, no DB write), and `--limit N` (first N providers by `praxis_id` order).
+- **`data/search_results.json`** is the handoff file between the two stages. `scrape_all.py`
+  backs up any existing copy before overwriting. `outreach/ingest.load_providers` consumes it
+  unchanged regardless of whether it came from the crawler or a manual download.
+- **`data/outreach.db`** holds two tables: `providers` (upsert-only snapshot of the latest
+  scrape, keyed by `praxis_id`) and `contact_log` (keyed by lower-cased email — the only
+  identifier stable across re-scrapes). The email key is what prevents double-contacting anyone.
+- Configuration is centralised in a frozen `Config` dataclass loaded from `.env`
+  (`@/outreach/config.py`); every key is mandatory and a missing one raises `ValueError`.
 
 Common commands:
 
 ```bash
-uv sync                                    # install/refresh deps from uv.lock
-uv run pytest                              # full test suite (tests/)
-uv run python send_outreach.py --dry-run   # preview run
-uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_parse_arztsuche.ipynb
-```
+uv sync                                                  # install/refresh deps from uv.lock
+uv run pytest                                            # full test suite (tests/)
 
-The test suite in [@/tests](tests) covers each outreach module (config, db, mailer, template, runner) and runs via `uv run pytest`.
+# Stage 0 — crawl
+uv run python scrape_all.py --dry-run                    # plan only, no requests
+uv run python scrape_all.py                              # full crawl -> data/search_results.json
+
+# Stage 1 — email
+uv run python send_outreach.py --dry-run                 # preview run, no SMTP, no DB write
+uv run python send_outreach.py --test-email you@x.de    # one real send to your address
+uv run python send_outreach.py                           # full run
+```
 
 ### Things to Know
 
-- **`data/` and `research/` are private.** They hold the repo owner's personal medical/legal context and the scraped provider data. `.env` and `data/contact_log.db` are gitignored and must never be committed; do not copy private details out of `research/` verbatim.
-- **This is real outreach to real people.** When verifying changes, default to `--dry-run` or `--test-email`; only do a live run when explicitly asked. The runner throttles with a randomised `DELAY_MIN/MAX` sleep *between* (not after) messages to avoid hammering the SMTP server.
-- **CSV encoding is load-bearing.** Stage 1 writes `utf-8-sig` (Excel/BOM compatibility) and Stage 2 reads with `encoding="utf-8-sig"` — both sides must agree.
-- **Conventions.** Python modules use `from __future__ import annotations` and modern `X | None` type hints. All code is run through `uv run` so the project venv resolves correctly.
+- **`data/` and `research/` are private.** They hold the repo owner's personal medical/legal
+  context and the scraped provider data. `.env` and `data/outreach.db` are gitignored and must
+  never be committed.
+- **This is real outreach to real people.** Default to `--dry-run` or `--test-email` when
+  verifying changes; only do a live run when explicitly asked. The crawler also throttles with a
+  randomised delay between HTTP requests to stay polite.
+- **`id` in 116117 records is positional, not stable.** It renumbers whenever the result set
+  changes. The contact log and dedupe key both use email / name+address instead.
+- **Conventions.** Python modules use `from __future__ import annotations` and modern `X | None`
+  type hints. All code runs through `uv run` so the project venv resolves correctly.
 
 Created and maintained by Nori.
