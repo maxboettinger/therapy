@@ -1,10 +1,10 @@
-# Noridoc: outreach
+# Noridoc: therapy
 
-Path: @/outreach
+Path: @/therapy
 
 ### Overview
 
-The `outreach` package has two responsibilities: crawling the 116117 therapist-search API to
+The `therapy` package has two responsibilities: crawling the 116117 therapist-search API to
 produce a complete local JSON snapshot, and reading that snapshot into a SQLite database to
 send personalised German outreach emails to psychotherapy practices ("Praxen"). It parses the
 JSON into typed `Provider` objects, syncs them into a `providers` table, renders a per-recipient

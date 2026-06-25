@@ -52,7 +52,7 @@ the role of 116117/TSS and the psychotherapeutische Sprechstunde) is documented 
   scrape, keyed by `praxis_id`) and `contact_log` (keyed by lower-cased email — the only
   identifier stable across re-scrapes). The email key is what prevents double-contacting anyone.
 - Configuration is centralised in a frozen `Config` dataclass loaded from `.env`
-  (`@/outreach/config.py`); every key is mandatory and a missing one raises `ValueError`.
+  (`@/therapy/config.py`); every key is mandatory and a missing one raises `ValueError`.
 
 Common commands:
 
