@@ -231,3 +231,37 @@ def test_test_email_with_no_providers_does_not_crash(config):
     result = run(config, test_email="override@test.de")
     assert result.sent == 0
     assert result.failed == 0
+
+
+# --- confirm hook ---
+
+def test_live_confirm_false_sends_nothing(tmp_path, monkeypatch):
+    json_path = _write_json(tmp_path / "search.json", [
+        _rec(1, "mueller@test.de", name="Müller"),
+    ])
+    template_path = tmp_path / "email.txt"
+    template_path.write_text("{anrede}\n\nTestnachricht.", encoding="utf-8")
+    cfg = Config(
+        smtp_host="mail.test.de",
+        smtp_port=587,
+        smtp_user="user@test.de",
+        smtp_password="secret",
+        from_name="Test User",
+        from_email="user@test.de",
+        email_subject="Anfrage",
+        delay_min_seconds=0,
+        delay_max_seconds=0,
+        search_json=json_path,
+        outreach_db=str(tmp_path / "outreach.db"),
+        email_template=str(template_path),
+    )
+
+    monkeypatch.setattr(
+        "therapy.runner.connect",
+        lambda c: (_ for _ in ()).throw(AssertionError("connected")),
+    )
+
+    result = run(cfg, confirm=lambda pending, already: False)
+    assert result.sent == 0
+    assert result.failed == 0
+    assert result.skipped == 0
