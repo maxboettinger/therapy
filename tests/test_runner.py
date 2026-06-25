@@ -65,7 +65,7 @@ def config(tmp_path):
         delay_min_seconds=0,
         delay_max_seconds=0,
         search_json=json_path,
-        outreach_db=str(tmp_path / "therapy.db"),
+        outreach_db=str(tmp_path / "outreach.db"),
         email_template=str(template_path),
     )
 
