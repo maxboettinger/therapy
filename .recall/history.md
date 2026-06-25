@@ -2572,3 +2572,568 @@ ARGUMENTS: Email outreach system complete. 8 commits from debce83 to ff6c31b. 34
 **Claude:** I'm using the finishing-a-development-branch skill to complete this work.
   - `Bash: uv run pytest -v 2>&1 | tail -20`
   - `Bash: GIT_DIR=$(cd "$(git -C /Users/max/github/therapy rev-parse --git-dir)" 2>/dev/null && pwd -P) && GIT_COMMON=$(cd "$(git -C /Users/max/github/therapy rev-parse -`
+
+**Claude:** **34 passed** — all green. Normal repo (not a worktree), on `main` branch directly.
+
+---
+
+Implementation complete. What would you like to do?
+
+1. **Merge back to `main` locally** — already on main, so this would just clean up (nothing to merge)
+2. **Push and create a Pull Request** — push to a remote origin
+3. **Keep the branch as-is** — work is committed locally, you handle it later
+4. **Discard this work**
+
+Since there's no git remote configured and you're already on `main`, option 3 is effectively where things stand — all 8 commits are on `main` locally. Would you like to push to a remote, or just leave the work committed as-is?
+
+**You:** ## Context Usage
+
+**Model:** claude-sonnet-4-6  
+**Tokens:** 125.6k / 200k (63%)
+
+### Estimated usage by category
+
+| Category | Tokens | Percentage |
+|----------|--------|------------|
+| System prompt | 6.7k | 3.3% |
+| System tools | 7.8k | 3.9% |
+| MCP tools (deferred) | 62.2k | 31.1% |
+| System tools (deferred) | 14.1k | 7.1% |
+| Custom agents | 1.4k | 0.7% |
+| Memory files | 33 | 0.0% |
+| Skills | 4.1k | 2.1% |
+| Messages | 105.6k | 52.8% |
+| Free space | 41.4k | 20.7% |
+| Autocompact buffer | 33k | 16.5% |
+
+### MCP Tools
+
+| Tool | Server | Tokens |
+|------|--------|--------|
+| mcp__claude_ai_Context7__query-docs | claude_ai_Context7 | 410 |
+| mcp__claude_ai_Context7__resolve-library-id | claude_ai_Context7 | 854 |
+| mcp__claude_ai_Gmail__create_draft | claude_ai_Gmail | 1.1k |
+| mcp__claude_ai_Gmail__create_label | claude_ai_Gmail | 914 |
+| mcp__claude_ai_Gmail__delete_label | claude_ai_Gmail | 90 |
+| mcp__claude_ai_Gmail__get_thread | claude_ai_Gmail | 428 |
+| mcp__claude_ai_Gmail__label_message | claude_ai_Gmail | 271 |
+| mcp__claude_ai_Gmail__label_thread | claude_ai_Gmail | 301 |
+| mcp__claude_ai_Gmail__list_drafts | claude_ai_Gmail | 677 |
+| mcp__claude_ai_Gmail__list_labels | claude_ai_Gmail | 231 |
+| mcp__claude_ai_Gmail__search_threads | claude_ai_Gmail | 1.5k |
+| mcp__claude_ai_Gmail__unlabel_message | claude_ai_Gmail | 275 |
+| mcp__claude_ai_Gmail__unlabel_thread | claude_ai_Gmail | 262 |
+| mcp__claude_ai_Gmail__update_label | claude_ai_Gmail | 844 |
+| mcp__claude_ai_Google_Calendar__create_event | claude_ai_Google_Calendar | 3k |
+| mcp__claude_ai_Google_Calendar__delete_event | claude_ai_Google_Calendar | 415 |
+| mcp__claude_ai_Google_Calendar__get_event | claude_ai_Google_Calendar | 207 |
+| mcp__claude_ai_Google_Calendar__list_calendars | claude_ai_Google_Calendar | 195 |
+| mcp__claude_ai_Google_Calendar__list_events | claude_ai_Google_Calendar | 1.4k |
+| mcp__claude_ai_Google_Calendar__respond_to_event | claude_ai_Google_Calendar | 576 |
+| mcp__claude_ai_Google_Calendar__suggest_time | claude_ai_Google_Calendar | 719 |
+| mcp__claude_ai_Google_Calendar__update_event | claude_ai_Google_Calendar | 2.6k |
+| mcp__claude_ai_Mermaid_Chart__validate_and_render_mermaid_diagram | claude_ai_Mermaid_Chart | 216 |
+| mcp__claude_ai_Notion__notion-create-comment | claude_ai_Notion | 2.8k |
+| mcp__claude_ai_Notion__notion-create-database | claude_ai_Notion | 885 |
+| mcp__claude_ai_Notion__notion-create-pages | claude_ai_Notion | 1.5k |
+| mcp__claude_ai_Notion__notion-create-view | claude_ai_Notion | 1k |
+| mcp__claude_ai_Notion__notion-duplicate-page | claude_ai_Notion | 240 |
+| mcp__claude_ai_Notion__notion-fetch | claude_ai_Notion | 758 |
+| mcp__claude_ai_Notion__notion-get-async-task | claude_ai_Notion | 291 |
+| mcp__claude_ai_Notion__notion-get-comments | claude_ai_Notion | 472 |
+| mcp__claude_ai_Notion__notion-get-teams | claude_ai_Notion | 223 |
+| mcp__claude_ai_Notion__notion-get-users | claude_ai_Notion | 419 |
+| mcp__claude_ai_Notion__notion-move-pages | claude_ai_Notion | 576 |
+| mcp__claude_ai_Notion__notion-query-data-sources | claude_ai_Notion | 1.2k |
+| mcp__claude_ai_Notion__notion-query-database-view | claude_ai_Notion | 482 |
+| mcp__claude_ai_Notion__notion-query-meeting-notes | claude_ai_Notion | 2.8k |
+| mcp__claude_ai_Notion__notion-search | claude_ai_Notion | 1.7k |
+| mcp__claude_ai_Notion__notion-update-data-source | claude_ai_Notion | 946 |
+| mcp__claude_ai_Notion__notion-update-page | claude_ai_Notion | 1.8k |
+| mcp__claude_ai_Notion__notion-update-view | claude_ai_Notion | 465 |
+| mcp__claude_ai_Spotify__add_to_library | claude_ai_Spotify | 469 |
+| mcp__claude_ai_Spotify__create_playlist | claude_ai_Spotify | 887 |
+| mcp__claude_ai_Spotify__fetch_tracks | claude_ai_Spotify | 274 |
+| mcp__claude_ai_Spotify__get_currently_playing | claude_ai_Spotify | 294 |
+| mcp__claude_ai_Spotify__remove_from_library | claude_ai_Spotify | 472 |
+| mcp__claude_ai_Spotify__search | claude_ai_Spotify | 1k |
+| mcp__claude_ai_Spotify__trigger_auth_connect | claude_ai_Spotify | 133 |
+| mcp__obsidian__obsidian_get_context | obsidian | 282 |
+| mcp__obsidian__obsidian_list_notes | obsidian | 331 |
+| mcp__obsidian__obsidian_read_note | obsidian | 197 |
+| mcp__obsidian__obsidian_search | obsidian | 293 |
+| mcp__plugin_context7_context7__query-docs | plugin_context7_context7 | 411 |
+| mcp__plugin_context7_context7__resolve-library-id | plugin_context7_context7 | 857 |
+| mcp__Sunsama__accept_meeting_invite | Sunsama | 106 |
+| mcp__Sunsama__add_subtasks_to_task | Sunsama | 1.6k |
+| mcp__Sunsama__add_task_to_channel | Sunsama | 132 |
+| mcp__Sunsama__align_task_with_objective | Sunsama | 125 |
+| mcp__Sunsama__append_task_notes | Sunsama | 199 |
+| mcp__Sunsama__change_backlog_folder | Sunsama | 197 |
+| mcp__Sunsama__create_braindump_task | Sunsama | 1.9k |
+| mcp__Sunsama__create_calendar_event | Sunsama | 371 |
+| mcp__Sunsama__create_channel | Sunsama | 196 |
+| mcp__Sunsama__create_task | Sunsama | 4k |
+| mcp__Sunsama__create_weekly_objective | Sunsama | 195 |
+| mcp__Sunsama__decline_meeting_invite | Sunsama | 107 |
+| mcp__Sunsama__delete_all_incomplete_recurring_task_instances | Sunsama | 362 |
+| mcp__Sunsama__delete_calendar_event | Sunsama | 168 |
+| mcp__Sunsama__delete_task | Sunsama | 81 |
+| mcp__Sunsama__edit_subtask_title | Sunsama | 139 |
+| mcp__Sunsama__edit_task_due_date | Sunsama | 173 |
+| mcp__Sunsama__edit_task_notes | Sunsama | 173 |
+| mcp__Sunsama__edit_task_recurrence_rule | Sunsama | 992 |
+| mcp__Sunsama__edit_task_time_estimate | Sunsama | 240 |
+| mcp__Sunsama__edit_task_title | Sunsama | 108 |
+| mcp__Sunsama__get_archived_tasks | Sunsama | 80 |
+| mcp__Sunsama__get_backlog_tasks | Sunsama | 217 |
+| mcp__Sunsama__get_daily_highlights | Sunsama | 195 |
+| mcp__Sunsama__get_help_article | Sunsama | 186 |
+| mcp__Sunsama__get_task_by_id | Sunsama | 112 |
+| mcp__Sunsama__get_task_time_estimate | Sunsama | 101 |
+| mcp__Sunsama__import_task_from_calendar_event | Sunsama | 98 |
+| mcp__Sunsama__list_help_articles | Sunsama | 184 |
+| mcp__Sunsama__list_resources | Sunsama | 184 |
+| mcp__Sunsama__mark_subtask_as_completed | Sunsama | 121 |
+| mcp__Sunsama__mark_subtask_as_incomplete | Sunsama | 122 |
+| mcp__Sunsama__mark_task_as_completed | Sunsama | 142 |
+| mcp__Sunsama__mark_task_as_incomplete | Sunsama | 99 |
+| mcp__Sunsama__move_calendar_event | Sunsama | 258 |
+| mcp__Sunsama__move_task_from_backlog | Sunsama | 235 |
+| mcp__Sunsama__move_task_to_backlog | Sunsama | 123 |
+| mcp__Sunsama__move_task_to_day | Sunsama | 229 |
+| mcp__Sunsama__rank_candidates | Sunsama | 696 |
+| mcp__Sunsama__read_resource | Sunsama | 217 |
+| mcp__Sunsama__reconcile_existing_tasks | Sunsama | 609 |
+| mcp__Sunsama__reorder_tasks | Sunsama | 147 |
+| mcp__Sunsama__reposition_task_in_backlog | Sunsama | 296 |
+| mcp__Sunsama__resolve_overflow | Sunsama | 579 |
+| mcp__Sunsama__restore_task | Sunsama | 90 |
+| mcp__Sunsama__search_tasks | Sunsama | 114 |
+| mcp__Sunsama__set_backlog_priority | Sunsama | 184 |
+| mcp__Sunsama__set_calendar_event_allow_task_projections | Sunsama | 307 |
+| mcp__Sunsama__set_daily_priority | Sunsama | 196 |
+| mcp__Sunsama__set_shutdown_time | Sunsama | 188 |
+| mcp__Sunsama__sort_tasks_chronologically | Sunsama | 391 |
+| mcp__Sunsama__start_task_timer | Sunsama | 155 |
+| mcp__Sunsama__stop_task_timer | Sunsama | 153 |
+| mcp__Sunsama__timebox_a_task_to_calendar | Sunsama | 303 |
+| mcp__Sunsama__toggle_auto_import_events | Sunsama | 117 |
+| mcp__Sunsama__trim_overcommitted_tasks | Sunsama | 323 |
+| mcp__Sunsama__unarchive_task | Sunsama | 242 |
+| mcp__Sunsama__update_all_incomplete_recurring_task_instances | Sunsama | 250 |
+| mcp__Sunsama__update_calendar_preferences | Sunsama | 304 |
+| mcp__Sunsama__update_import_event_filters | Sunsama | 283 |
+
+### Custom Agents
+
+| Agent Type | Source | Tokens |
+|------------|--------|--------|
+| agent-sdk-dev:agent-sdk-verifier-py | Plugin | 70 |
+| agent-sdk-dev:agent-sdk-verifier-ts | Plugin | 72 |
+| beads:task-agent | Plugin | 23 |
+| nori-change-documenter | User | 77 |
+| nori-code-reviewer | User | 43 |
+| nori-codebase-analyzer | User | 61 |
+| nori-codebase-pattern-finder | User | 103 |
+| nori-initial-documenter | User | 50 |
+| nori-web-search-researcher | User | 135 |
+| shortcuts-playground:shortcut-builder | Plugin | 100 |
+| shortcuts-playground:shortcut-remixer | Plugin | 88 |
+| task-executor | User | 566 |
+| writing-plans | User | 52 |
+
+### Memory Files
+
+| Type | Path | Tokens |
+|------|------|--------|
+| AutoMem | /Users/max/.claude/projects/-Users-max-github-therapy/memory/MEMORY.md | 33 |
+
+### Skills
+
+| Skill | Source | Tokens |
+|-------|--------|--------|
+| brave-search | User | ~40 |
+| building-ui-ux | User | ~40 |
+| context7 | User | ~100 |
+| creating-debug-tests-and-iterating | User | ~50 |
+| developing-textual-tuis | User | ~50 |
+| find-skills | User | ~80 |
+| finishing-a-development-branch | User | ~40 |
+| handle-large-tasks | User | ~50 |
+| managing-test-suite | User | ~60 |
+| obsidian-cli | User | ~120 |
+| personal-context | User | ~170 |
+| receiving-code-review | User | ~60 |
+| root-cause-tracing | User | ~70 |
+| skill-creator | User | ~60 |
+| swift-concurrency | User | ~150 |
+| swiftui-expert-skill | User | ~80 |
+| systematic-debugging | User | ~70 |
+| test-driven-development | User | ~60 |
+| updating-noridocs | User | ~40 |
+| using-beads | User | ~90 |
+| using-skills | User | < 20 |
+| web-search | User | ~120 |
+| xcode-mcp-tools | User | ~70 |
+| commit-merge | User | ~20 |
+| agent-sdk-dev:new-sdk-app | Plugin (agent-sdk-dev) | < 20 |
+| beads:audit | Plugin (beads) | < 20 |
+| beads:blocked | Plugin (beads) | < 20 |
+| beads:close | Plugin (beads) | < 20 |
+| beads:comments | Plugin (beads) | < 20 |
+| beads:compact | Plugin (beads) | < 20 |
+| beads:create | Plugin (beads) | < 20 |
+| beads:daemon | Plugin (beads) | < 20 |
+| beads:delete | Plugin (beads) | < 20 |
+| beads:dep | Plugin (beads) | < 20 |
+| beads:epic | Plugin (beads) | < 20 |
+| beads:export | Plugin (beads) | < 20 |
+| beads:import | Plugin (beads) | < 20 |
+| beads:init | Plugin (beads) | < 20 |
+| beads:label | Plugin (beads) | < 20 |
+| beads:list | Plugin (beads) | < 20 |
+| beads:quickstart | Plugin (beads) | < 20 |
+| beads:ready | Plugin (beads) | < 20 |
+| beads:rename-prefix | Plugin (beads) | < 20 |
+| beads:reopen | Plugin (beads) | < 20 |
+| beads:restore | Plugin (beads) | < 20 |
+| beads:search | Plugin (beads) | < 20 |
+| beads:show | Plugin (beads) | < 20 |
+| beads:stats | Plugin (beads) | < 20 |
+| beads:sync | Plugin (beads) | < 20 |
+| beads:update | Plugin (beads) | < 20 |
+| beads:version | Plugin (beads) | < 20 |
+| beads:workflow | Plugin (beads) | < 20 |
+| code-review:code-review | Plugin (code-review) | < 20 |
+| shortcuts-playground:build | Plugin (shortcuts-playground) | ~60 |
+| shortcuts-playground:remix | Plugin (shortcuts-playground) | ~100 |
+| recall:log | Plugin (recall) | < 20 |
+| recall:save | Plugin (recall) | ~30 |
+| recall:show | Plugin (recall) | < 20 |
+| beads | Plugin (beads) | ~60 |
+| shortcuts-playground | Plugin (shortcuts-playground) | ~110 |
+| brainstorming | Plugin (superpowers) | ~60 |
+| dispatching-parallel-agents | Plugin (superpowers) | ~40 |
+| executing-plans | Plugin (superpowers) | ~30 |
+| finishing-a-development-branch | Plugin (superpowers) | ~60 |
+| receiving-code-review | Plugin (superpowers) | ~70 |
+| requesting-code-review | Plugin (superpowers) | ~40 |
+| subagent-driven-development | Plugin (superpowers) | ~30 |
+| systematic-debugging | Plugin (superpowers) | ~30 |
+| test-driven-development | Plugin (superpowers) | ~30 |
+| using-git-worktrees | Plugin (superpowers) | ~60 |
+| using-superpowers | Plugin (superpowers) | ~50 |
+| verification-before-completion | Plugin (superpowers) | ~70 |
+| writing-plans | Plugin (superpowers) | ~30 |
+| writing-skills | Plugin (superpowers) | ~30 |
+| update-config | Built-in | ~180 |
+| keybindings-help | Built-in | ~60 |
+| verify | Built-in | ~60 |
+| code-review | Built-in | ~100 |
+| simplify | Built-in | ~50 |
+| fewer-permission-prompts | Built-in | ~50 |
+| loop | Built-in | ~90 |
+| schedule | Built-in | ~90 |
+| claude-api | Built-in | ~270 |
+| run | Built-in | ~90 |
+| init | Built-in | < 20 |
+| review | Built-in | < 20 |
+| security-review | Built-in | ~20 |
+
+
+## Session b2ceecf9 — 2026-06-25 14:09
+
+**You:** <local-command-caveat>Caveat: The messages below were generated by the user while running local commands. DO NOT respond to these messages or otherwise consider them in your response unless the user explicitly asks you to.</local-command-caveat>
+
+**You:** <local-command-caveat>Caveat: The messages below were generated by the user while running local commands. DO NOT respond to these messages or otherwise consider them in your response unless the user explicitly asks you to.</local-command-caveat>
+
+**You:** Please analyze this codebase and create a CLAUDE.md file, which will be given to future instances of Claude Code to operate in this repository.
+
+What to add:
+1. Commands that will be commonly used, such as how to build, lint, and run tests. Include the necessary commands to develop in this codebase, such as how to run a single test.
+2. High-level code architecture and structure so that future instances can be productive more quickly. Focus on the "big picture" architecture that requires reading multiple files to understand.
+
+Usage notes:
+- If there's already a CLAUDE.md, suggest improvements to it.
+- When you make the initial CLAUDE.md, do not repeat yourself and do not include obvious instructions like "Provide helpful error messages to users", "Write unit tests for all new utilities", "Never include sensitive information (API keys, tokens) in code or commits".
+- Avoid listing every component or file structure that can be easily discovered.
+- Don't include generic development practices.
+- If there are Cursor rules (in .cursor/rules/ or .cursorrules) or Copilot rules (in .github/copilot-instructions.md), make sure to include the important parts.
+- If there is a README.md, make sure to include the important parts.
+- Do not make up information such as "Common Development Tasks", "Tips for Development", "Support and Documentation" unless this is expressly included in other files that you read.
+- Be sure to prefix the file with the following text:
+
+```
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+```
+
+**Claude:** I'll analyze the codebase to create a CLAUDE.md file. Let me explore the structure first.
+  - `Bash: ls -la && echo "---GIT---" && git log --oneline -10 2>&1 | head -20`
+  - `Bash: find . -type f -not -path './.git/*' -not -path './.venv/*' -not -path '*/node_modules/*' -not -path './data/arztsuche_scraped/*' | head -60`
+
+**Claude:** The environment said this isn't a git repo, but it clearly is. Let me read the key files.
+  - `Read: /Users/max/github/therapy/pyproject.toml`
+  - `Read: /Users/max/github/therapy/send_outreach.py`
+  - `Read: /Users/max/github/therapy/.env.example`
+  - `Read: /Users/max/github/therapy/.gitignore`
+
+**Claude:** Now let me read the outreach package modules and a test to understand architecture.
+  - `Read: /Users/max/github/therapy/outreach/runner.py`
+  - `Read: /Users/max/github/therapy/outreach/config.py`
+  - `Read: /Users/max/github/therapy/outreach/db.py`
+  - `Read: /Users/max/github/therapy/outreach/template.py`
+  - `Read: /Users/max/github/therapy/outreach/mailer.py`
+
+**Claude:** Now let me look at the notebook, data structure, docs/research, and one test for conventions.
+  - `Bash: echo "=== providers.csv header ===" && head -1 data/providers.csv && echo "" && echo "=== data dir ===" && ls -la data/ && echo "=== arztsuche files ===" && ls`
+  - `Bash: python3 - <<'EOF' import json nb=json.load(open('notebooks/01_parse_arztsuche.ipynb')) for i,c in enumerate(nb['cells']): src=''.join(c['source']) print(f'--- c`
+  - `Bash: echo "=== test_template ===" && head -40 tests/test_template.py && echo "=== research plan head ===" && head -40 research/vorgehen-plan-claude.md`
+
+**Claude:** I have enough to write the CLAUDE.md. Let me verify the test command works and count tests.
+  - `Bash: uv run pytest -q 2>&1 | tail -5`
+  - `Write: /Users/max/github/therapy/CLAUDE.md`
+
+**Claude:** Created `CLAUDE.md`. There was no existing one. Summary of what it captures:
+
+**Commands** — uv-managed Python 3.14: `uv sync`, `uv run pytest` (+ single-file/`-k` forms), notebook execution via `nbconvert`, and the `send_outreach.py` flags (`--dry-run`, `--test-email`, `--limit`).
+
+**Architecture** — the big picture you'd otherwise have to reconstruct from many files:
+- A **two-stage pipeline joined by `data/providers.csv`**: the notebook parses scraped 116117.de HTML into a provider list; the `outreach/` package consumes it to send emails.
+- `praxis_id` is the **stable key** flowing from notebook → CSV → SQLite contact log.
+- The non-obvious design points: notebook asserts row counts (fails loudly), `is_sent` filtering on `status='sent'` is what makes runs **idempotent/resumable**, `send_with_retry` returns a reassigned connection, and dry-run/test modes never touch the DB.
+- Sensitivity notes: private data, gitignored `.env`/DB, and that this is **real outreach to real people** — default to dry-run when verifying.
+
+I kept it lean per the init guidance — no file-tree dumps, no generic advice. The 34-test suite passes, so the documented test command is verified.
+
+One thing worth flagging: the environment reported "Is a git repository: false," but this is actually a git repo with history. I treated it as one (the CLAUDE.md references gitignored files). Let me know if you'd like me to adjust tone, add anything about the legal/`research/` context, or trim further.
+
+**You:** fix the wrong environment reporting and make it use the git (remote) as intended. Also, create documentation using the nori-docs skill with subagents.
+
+**Claude:** Let me investigate the git situation first to understand the "wrong environment reporting."
+  - `Bash: echo "=== rev-parse ===" && git rev-parse --is-inside-work-tree 2>&1 && echo "=== remotes ===" && git remote -v 2>&1 && echo "=== branch ===" && git branch -vv`
+
+**Claude:** Good — the repo **is** fully git-backed: remote `origin` → `https://github.com/maxboettinger/therapy.git`, branch `main` tracking `origin/main`, user configured. The harness's "Is a git repository: false" was a stale/incorrect detection; the repo itself is fine and there's nothing broken to repair in git config. What I can do is operate it "as intended" — work on a branch and push to the remote.
+
+Let me verify the remote is reachable, then invoke the nori docs skill for the documentation.
+  - `Bash: git ls-remote --heads origin 2>&1 | head -5 && echo "=== fetch ===" && git fetch origin 2>&1 | head -5 && echo "exit: $?"`
+
+**Claude:** Remote is reachable and in sync. Now let me invoke the nori documentation skill as you asked.
+  - `Skill: updating-noridocs`
+
+**You:** Base directory for this skill: /Users/max/.claude/skills/updating-noridocs
+
+# Updating Noridocs
+
+## Overview
+
+Noridocs are docs.md files throughout the codebase that document each folder's purpose, architecture, and implementation. Update them after code changes using the nori-change-documenter subagent.
+
+**Core principle:** Provide context → Dispatch subagent → Verify updates.
+
+**Announce at start:** "I'm using the Updating Noridocs skill to update documentation."
+
+## The Process
+
+### Step 1: Gather Context
+
+**Prepare information for the subagent:**
+
+- [ ] What changed? (feature added, bug fixed, refactor, etc.)
+- [ ] Why was it changed? (motivation, problem being solved)
+- [ ] Which folders/files were modified?
+- [ ] Any architectural changes or new patterns?
+
+### Step 2: Dispatch nori-change-documenter Subagent
+
+**Use Task tool with nori-change-documenter type:**
+
+```bash
+Task(subagent_type: nori-change-documenter)
+```
+
+**In the prompt, provide:**
+
+- Clear description of what changed and why
+- File paths that were modified
+- Relevant context from PR/commits
+- Any architectural implications
+- Any out of date documentation that you noticed that is not directly related to your change
+
+### Step 3: Verify Updates
+
+**Check that documentation was updated:**
+
+- [ ] Run `git status` to see which docs.md files changed
+- [ ] Review the diffs to ensure updates are accurate
+- [ ] Verify updates focus on system architecture, not minutiae
+
+## Noridocs Format
+
+Each docs.md follows this structure:
+
+```
+# Noridoc: [Folder Name]
+
+Path: [Path to the folder from the repository root. Always start with @. For
+  example, @/src/endpoints or @/docs ]
+
+### Overview
+[2-3 bullet summary of the folder]
+
+### How it fits into the larger codebase
+
+[2-10 bullet description of how the folder interacts with and fits into other
+ parts of the codebase. Focus on system invariants, architecture, internal
+ depenencies, places that call into this folder, and places that this folder
+ calls out to]
+
+### Core Implementation
+
+[2-10 bullet description of entry points, data paths, key architectural
+ details, state management]
+
+### Things to Know
+
+[2-10 bullet description of tricky implementation details, system invariants,
+ or likely error surfaces]
+
+Created and maintained by Nori.
+```
+
+Noridocs should NOT list files, maintain counts, or track line numbers. These
+are brittle documentation patterns that will break very quickly.
+
+## Common Mistakes
+
+**Providing vague context**
+
+- **Problem:** Subagent can't understand what changed
+- **Fix:** Be specific about what/why/where
+
+**Skipping verification**
+
+- **Problem:** Inaccurate or missing documentation updates
+- **Fix:** Always check git diff after subagent runs
+
+**Documenting trivial changes**
+
+- **Problem:** Noise in documentation, wasted effort
+- **Fix:** Only update docs for significant architectural changes
+
+## Red Flags
+
+**Never:**
+
+- Skip providing context to the subagent
+- Assume docs were updated without verifying
+- Update docs manually instead of using the subagent
+
+**Always:**
+
+- Provide detailed context about what changed and why
+- Verify the subagent updated appropriate docs.md files
+- Focus on architectural/system-level changes
+
+**Claude:** I'm using the Updating Noridocs skill to update documentation. There are no existing `docs.md` (noridocs) yet, so this is initial creation — I'll dispatch parallel `nori-initial-documenter` subagents, each scoped to a distinct folder so they write separate `docs.md` files without colliding.
+  - `Agent: Document outreach package`
+  - `Agent: Document notebooks pipeline`
+  - `Agent: Document repo root overview`
+
+**Claude:** The three documentation subagents are running in the background (outreach package, notebooks pipeline, and root overview). While they work, let me set up the git branch so we don't commit directly to `main` — the work will land on a feature branch and push to `origin` as intended.
+  - `Bash: git switch -c docs/claude-md-and-noridocs 2>&1 && git branch --show-current`
+
+**Claude:** Branch `docs/claude-md-and-noridocs` is ready. Here's where things stand:
+
+**Git "environment reporting"** — investigated and resolved. The repo *is* fully git-backed (the harness's "Is a git repository: false" was a false reading, nothing actually broken):
+- `origin` → `https://github.com/maxboettinger/therapy.git`, reachable and in sync
+- `main` tracks `origin/main`; user configured as Max Boettinger
+- I've branched to `docs/claude-md-and-noridocs` so we use the remote as intended rather than committing to `main`.
+
+**Documentation** — using the Updating Noridocs skill, I dispatched 3 parallel `nori-initial-documenter` subagents (no noridocs existed yet), each writing a non-overlapping `docs.md`:
+- `outreach/docs.md` — the email-sender package
+- `notebooks/docs.md` — the Stage-1 parsing pipeline
+- `docs.md` (root) — system overview tying the two stages together
+
+They're still running. Once they finish, I'll verify the diffs, then commit `CLAUDE.md` + the new `docs.md` files and push the branch to `origin` (I'll leave the `.recall/` session-log changes out of the commit). I'll continue automatically when the agents report back.
+
+**You:** <task-notification>
+<task-id>a211254168a16bde8</task-id>
+<tool-use-id>toolu_019fKMbLhQUdi7o5SqDtLoat</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/2c209e3d-2902-4313-b0b4-ae9367bbf4d0/tasks/a211254168a16bde8.output</output-file>
+<status>completed</status>
+<summary>Agent "Document outreach package" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I read all five `outreach/` modules, the `send_outreach.py` entry point, and every `tests/test_*.py`, then wrote `/Users/max/github/therapy/outreach/docs.md` in the standard Noridoc format. Per the task scope, I did not create or modify docs.md anywhere else.
+
+What the doc captures (all verified against source):
+
+- **Pipeline placement**: `outreach` is a terminal leaf consuming `data/providers.csv` (from `notebooks/01_parse_arztsuche.ipynb`), keyed by `praxis_id`, driven only by the `send_outreach.py` CLI; outputs are real email and `data/contact_log.db`.
+- **Module responsibilities** in a table: `config.py` (frozen `Config`, `_require()` raising `ValueError` on missing vars), `template.py`, `db.py`, `mailer.py`, `runner.py`.
+- **Mode branching** in `runner.run`: dry-run (no SMTP/DB), test-email (renders first provider, sends to override, no DB write), normal (skips `status='sent'`, records `sent`/`failed`).
+- **Key invariants**: idempotency/resumability from `is_sent()` counting only `status='sent'` (so failures retry, `INSERT OR REPLACE` upserts); `send_with_retry()` returning the possibly-reconnected connection so callers must reassign, and reconnecting only on `SMTPServerDisconnected`; strict `parse_salutation` format with `geehrte`/`geehrter` derivation; inter-send (not post-last) randomised sleep; `utf-8-sig` CSV read; `failed &gt; 0` → non-zero exit; `KeyboardInterrupt` cleanup in `finally`.
+- An ASCII diagram of the data flow.
+
+No memory updates were warranted — the existing `project_context.md` already covers the project background, and everything else here is derivable from the code.</result>
+<usage><subagent_tokens>40049</subagent_tokens><tool_uses>13</tool_uses><duration_ms>52163</duration_ms></usage>
+</task-notification>
+
+**Claude:** One done (`outreach/docs.md`). Waiting on the notebooks and root-overview agents.
+
+**You:** <task-notification>
+<task-id>a61201d088093895a</task-id>
+<tool-use-id>toolu_01DNcbbY5LUbnbKm4PoDqGmk</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/2c209e3d-2902-4313-b0b4-ae9367bbf4d0/tasks/a61201d088093895a.output</output-file>
+<status>completed</status>
+<summary>Agent "Document notebooks pipeline" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Wrote `/Users/max/github/therapy/notebooks/docs.md` documenting the single notebook in the folder. Everything was verified against the actual notebook cells and the on-disk outputs.
+
+Summary of what the doc captures:
+
+- **Overview / pipeline role**: Stage 1 of the two-stage pipeline — parses the saved 116117.de HTML page into structured providers and exports `data/providers.{csv,json,xlsx}`; `providers.csv` is the contract consumed by Stage 2 (`outreach/`).
+- **Invariants**: `praxis_id` (from `&lt;div id="praxis{N}"&gt;`) is the stable downstream primary key; CSV is written `utf-8-sig` (verified the BOM is present in `data/providers.csv`) and read back the same way; the exact CSV column set/order is documented as the contract.
+- **Core implementation**: linear ETL flow (BeautifulSoup/lxml → up-front ID discovery → per-ID extraction loop → pandas DataFrame sorted by distance → CSV/XLSX/JSON), per-ID element-ID field extraction, `href`-derived phone/email (`None` when absent), `parse_distance_km` (metres vs km, comma→dot), and `parse_opening_hours` serialised as a JSON string in flat formats and re-nested in JSON. Notes the differing export shapes (two XLSX sheets, JSON null/nesting) and the `nbconvert` re-run command with `notebooks/`-relative paths.
+- **Things to Know**: the loud-failure assertion design (row-count match, non-empty names, parseable distances, unique IDs, round-trip verification cell); the postal-code leading-zero handling via string + `.zfill(5)` (verified `04103` in outputs); phone/email truly optional; nearest-first sort.
+
+No files outside `notebooks/docs.md` were created or modified.
+
+Nothing in this task surfaced new, non-derivable user/project facts worth persisting to memory (the project context note already covers the pipeline goal), so I did not write a memory entry.</result>
+<usage><subagent_tokens>35883</subagent_tokens><tool_uses>4</tool_uses><duration_ms>43181</duration_ms></usage>
+</task-notification>
+
+**Claude:** Two done. Waiting on the root-overview agent.
+
+**You:** <task-notification>
+<task-id>a7e4f7279204fd92a</task-id>
+<tool-use-id>toolu_015xjFrt7SAdGtwo6HmNW1Lb</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/2c209e3d-2902-4313-b0b4-ae9367bbf4d0/tasks/a7e4f7279204fd92a.output</output-file>
+<status>completed</status>
+<summary>Agent "Document repo root overview" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Done. Wrote `/Users/max/github/therapy/docs.md` — the root-level system overview.
+
+Summary of what it covers:
+- **Overview**: personal tooling for finding a psychotherapy placement / navigating the German healthcare system (TK insurance), as a two-stage Python 3.14 / uv pipeline.
+- **How it fits together**: an ASCII diagram of the two stages joined by `data/providers.csv` — Stage 1 (notebook parse) referencing `@/notebooks`, Stage 2 (outreach package + CLI) referencing `@/outreach` — plus a summarised (non-verbatim) note on the domain rationale from `research/vorgehen-plan-claude.md` (direct provider contact, documented attempts feeding the insurance process).
+- **Core Implementation**: `praxis_id` as the stable key flowing notebook → CSV → SQLite contact log; the contact log making runs idempotent/resumable; the frozen `Config` from `.env`; CLI flags (`--dry-run`, `--test-email`, `--limit`); and the standard `uv` commands.
+- **Things to Know**: `data/`/`research/` privacy and gitignored `.env` / `contact_log.db`; the real-outreach sensitivity (default to dry-run/test-email) and the between-message throttle; the load-bearing `utf-8-sig` CSV encoding agreement; and the `from __future__ import annotations` / modern type-hint conventions.
+
+It links to subfolder noridocs (`outreach/docs.md`, `notebooks/docs.md`, `tests`) rather than duplicating their internals, and I did not create or modify any subfolder docs.md (those are being handled in parallel). No file lists, line numbers, or counts were included.
+
+Note: the prompt mentioned Step 4 (nori-sync-docs skill). That falls outside this single-file task and the skill check/sync wasn't requested here, so I did not run it — let me know if you'd like me to.</result>
+<usage><subagent_tokens>39693</subagent_tokens><tool_uses>13</tool_uses><duration_ms>51439</duration_ms></usage>
+</task-notification>
+
+**Claude:** All three documentation subagents finished. Let me verify the files and review the diffs before committing.
+  - `Bash: git status -sb 2>&1 && echo "=== new docs files ===" && ls -la docs.md outreach/docs.md notebooks/docs.md 2>&1`
+
+**Claude:** All three `docs.md` exist. Let me review them to verify accuracy before committing.
+  - `Read: /Users/max/github/therapy/docs.md`
+  - `Read: /Users/max/github/therapy/outreach/docs.md`
+  - `Read: /Users/max/github/therapy/notebooks/docs.md`
+
+**Claude:** The docs are accurate and consistent with the code I verified earlier — they follow the Noridoc format, cross-link correctly (`@/notebooks`, `@/outreach`, `@/tests`), and avoid file lists/line counts. Now let me commit the new docs (excluding the `.recall/` session-log churn) and push to the remote.
+  - `Bash: git add CLAUDE.md docs.md notebooks/docs.md outreach/docs.md && git commit -q -m "docs: add CLAUDE.md and Nori folder docs - CLAUDE.md: build/test/run commands`
