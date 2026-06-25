@@ -14,4 +14,12 @@ wheels/
 data/outreach.db
 data/contact_log.db
 
+# Raw API-capture artifacts used for reverse-engineering (one holds a live session
+# cookie). The findings are documented in docs/116117-api.md; the captures stay local.
+data/request_har.json
+data/headers.md
+data/payload.json
+data/preview.json
+data/*.backup
+
 **/*DS_Store
