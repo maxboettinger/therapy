@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import types
+
 from click.testing import CliRunner
 
 from therapy.cli import cli
@@ -26,7 +28,7 @@ def test_scrape_writes_output(tmp_path, monkeypatch):
         lambda *a, **k: [{"id": "1", "name": "X", "lat": 51.3, "lon": 12.3, "email": "a@b.de"}],
     )
     # Avoid constructing a live HTTP client.
-    monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: object())
+    monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
     result = CliRunner().invoke(
         cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5", "--out", str(out)]
     )
