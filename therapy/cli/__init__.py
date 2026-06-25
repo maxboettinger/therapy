@@ -28,3 +28,9 @@ cli.add_command(_ingest_module.ingest)
 import therapy.cli.send as _send_module
 
 cli.add_command(_send_module.send)
+
+import therapy.cli.inspect as _inspect_module
+
+cli.add_command(_inspect_module.status)
+cli.add_command(_inspect_module.log)
+cli.add_command(_inspect_module.providers)
