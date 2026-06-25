@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import smtplib
-import uuid
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
@@ -26,7 +25,6 @@ def build_message(config: Config, to_email: str, body: str) -> EmailMessage:
     msg["Subject"] = config.email_subject
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=domain)
-    msg["MIME-Version"] = "1.0"
     msg.set_content(body, charset="utf-8")
     return msg
 
