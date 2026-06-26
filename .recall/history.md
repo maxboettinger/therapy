@@ -5326,3 +5326,3066 @@ The `nori-change-documenter` subagent is still running in the background — it'
 
 **Claude:** Let me spot-check the two most error-prone sections (the `req-val` algorithm and radius enum) for accuracy before signing off.
   - `Bash: sed -n '/## The `req-val`/,/## Response Schema/p' docs/116117-api.md`
+
+**Claude:** The documentation is accurate — the `req-val` algorithm, test vectors, and the critical offset caveat all match what I reverse-engineered. Everything is complete.
+
+## Done
+
+**The 120-result cap is defeated.** Full summary:
+
+**Reverse-engineering** (now permanently captured in `docs/116117-api.md`, 423 lines): the `/api/data` endpoint, its static Basic auth, the restricted radius enum, the `req-val` token algorithm (both PLZ and LATLON variants, with verified test vectors), the response schema, and the fact that `suggestions[]` is a free match-count oracle.
+
+**The crawler** (`outreach/scrape.py` + `scrape_all.py`): an adaptive quadtree that exploits the key insight — a truncated response is still exhaustive out to its 120th-nearest "reach" — to tile space and recover everyone. 18 new tests; full suite green (89).
+
+**Production run**: 362 unique providers recovered (was 120) in 29 polite requests, `moreResults:false` (provably complete for 25 km around Leipzig). Unique emailable contacts **49 → 109**. Zero original providers lost; the new `data/search_results.json` drops into your existing pipeline unchanged (dry-run: 109 to send, 0 failures). Old file backed up to `data/search_results.json.backup`.
+
+**Docs written/updated by the nori subagent:**
+- **Created** `docs/116117-api.md` — exhaustive protocol + bypass reference so a future agent can continue with zero re-discovery.
+- **Updated** `outreach/docs.md` — adds the crawl stage, `scrape.py`, and the cap/token/dedupe gotchas.
+- **Corrected** root `docs.md` — removed the stale notebook/`providers.csv`/`db.py`/`praxis_id`-log references; now describes the real crawl → ingest → email pipeline.
+
+Nothing was committed — all changes are in your working tree for you to review. Note `data/request_har.json`, `payload.json`, `preview.json` etc. are untracked and contain the captured request data; check they're gitignored before any commit since `data/` is private.
+
+**You:** - Commit all of your work that has not already been commited. Use informative and best practice commit messages
+- if not on default branch -> create pull request into remote default branch
+- push to remote and switch to default branch locally.
+- merge pull request
+- pull latest remote (now merged)
+- cleanup stale local branch/worktree if applicable
+- print "🏁 All clear!"
+  - `Bash: cd /Users/max/github/therapy echo "=== branch ===" && git branch --show-current echo "=== status ===" && git status --short echo "=== .gitignore ===" && cat .gi`
+
+**Claude:** I'm on `main` (the default branch) with a clean remote. Before committing: a few of the untracked `data/` files are raw capture artifacts — and `data/headers.md` contains a **live session cookie**. I'll gitignore those (and the backup) rather than commit secrets, then put the actual work on a feature branch and open a PR (best practice over pushing straight to `main`).
+
+Let me verify tests are green and check `gh` auth first.
+  - `Bash: cd /Users/max/github/therapy uv run pytest -q 2>&1 | tail -3 echo "=== gh auth ===" && gh auth status 2>&1 | head -3`
+
+**Claude:** 89 tests green and `gh` is authenticated. Now I'll gitignore the capture artifacts (one contains a session cookie) and the backup.
+  - `Edit: /Users/max/github/therapy/.gitignore`
+  - `Read: /Users/max/github/therapy/.gitignore`
+  - `Edit: /Users/max/github/therapy/.gitignore`
+
+**Claude:** Now create the feature branch, stage the work (code, docs, expanded dataset, gitignore, recall logs), and commit.
+  - `Bash: cd /Users/max/github/therapy git checkout -b feat/full-result-crawler git add outreach/scrape.py scrape_all.py tests/test_scrape.py docs/116117-api.md docs.md o`
+  - `Bash: cd /Users/max/github/therapy git commit -q -F - <<'EOF' feat: crawl all therapist results past the 120-cap via adaptive tiling The 116117 /api/data search retur`
+
+**Claude:** Now push the branch and open the PR.
+  - `Bash: cd /Users/max/github/therapy git push -u origin feat/full-result-crawler 2>&1 | tail -5 gh pr create --base main --head feat/full-result-crawler --title "Crawl`
+
+**Claude:** PR #4 created. Now merge it, switch to `main`, pull, and clean up the branch.
+  - `Bash: cd /Users/max/github/therapy gh pr merge 4 --merge --delete-branch 2>&1 | tail -5 echo "=== now on branch ===" && git branch --show-current echo "=== sync main`
+  - `Bash: cd /Users/max/github/therapy echo "=== working tree (capture artifacts now ignored) ===" && git status --short echo "=== remote branch gone? ===" && git branch`
+
+**Claude:** Clean working tree. The remote branch was deleted, but a stale remote-tracking ref lingers locally — let me prune it.
+  - `Bash: cd /Users/max/github/therapy git fetch --prune origin 2>&1 | tail -3 echo "=== remote branches after prune ===" && git branch -r`
+
+**Claude:** Everything is merged and clean.
+
+- **Committed** the crawler, tests, and docs on `feat/full-result-crawler` (kept the raw API-capture files — one held a live session cookie — out of git via `.gitignore`).
+- **PR [#4](https://github.com/maxboettinger/therapy/pull/4)** created and **merged** into `main` (merge commit `9160d79`).
+- **Switched to `main`, pulled** the merge, **deleted** the feature branch locally and remotely, and pruned the stale tracking ref.
+- Working tree clean; only `origin/main` remains.
+
+🏁 All clear!
+
+**You:** Generate (or overwrite) this project's `context.md` summary now, using Recall's
+local offline summarizer.
+
+Run with the Bash tool:
+
+```
+python3 "/Users/max/.claude/plugins/cache/recall/recall/0.3.5/scripts/make_context.py" --cwd "$(pwd)"
+```
+
+Then report back:
+
+- On success it prints the path it wrote and which summarizer path ran
+  (numpy-accelerated TextRank if numpy is present, otherwise the pure-Python
+  TextRank — both vendored, no install needed). Confirm the save and read back the
+  **Goal** and **Where we left off** lines from `.recall/context.md`.
+- If it errored, surface the exact message.
+  - `Bash: cd /Users/max/github/therapy awk '/^## 🎯 Goal/{f=1} /^## 🧭/{f=0} f' .recall/context.md echo "---" awk '/^## ⏱ Where we left off/{f=1; next} /^## /{f=0} f' .reca`
+
+**Claude:** Saved successfully.
+
+- **Path written:** `/Users/max/github/therapy/.recall/context.md`
+- **Summarizer:** TextRank (vendored, pure Python) — numpy wasn't present, so it used the pure-Python path.
+
+Read back from the saved context:
+
+**🎯 Goal** — The captured line is a bit noisy (it picked up a `/clear` command caveat at the top of the session rather than a clean goal statement), but the session's actual goal was: *access all therapist-search results past the 120-result cap by reverse-engineering the 116117 `/api/data` endpoint from the HAR snapshot.*
+
+**⏱ Where we left off** — *"Everything is merged and clean."* PR #4 (the adaptive-tiling crawler that recovers 362 providers vs the 120 cap, plus the `docs/116117-api.md` reverse-engineering reference) was merged into `main` (merge commit `9160d79`), the feature branch was cleaned up, and the working tree is clean — 🏁 all clear.
+
+
+## Session 7a5ae3f1 — 2026-06-25 16:51
+
+**You:** <local-command-caveat>Caveat: The messages below were generated by the user while running local commands. DO NOT respond to these messages or otherwise consider them in your response unless the user explicitly asks you to.</local-command-caveat>
+
+**You:** Please fully analyze the code and search for potential bugs/issues: When running the outreach script, the printout states only "25 skipped" entries - but I've already send around 60 mails. Is this an issue with the printout/command or is the DB broken or has the migration from the old db into the current one had any issues?
+
+uv run python send_outreach.py
+[001/109] SKIP   → already sent on 2026-06-25 12:53:15
+[002/109] SKIP   → already sent on 2026-06-25 12:48:29
+[003/109] SKIP   → already sent on 2026-06-25 13:03:08
+[004/109] SKIP   → already sent on 2026-06-25 12:50:58
+[005/109] SKIP   → already sent on 2026-06-25 13:01:27
+[006/109] SKIP   → already sent on 2026-06-25 13:02:18
+[007/109] SKIP   → already sent on 2026-06-25 13:13:01
+[008/109] SKIP   → already sent on 2026-06-25 13:13:49
+[009/109] SKIP   → already sent on 2026-06-25 13:10:55
+[010/109] SKIP   → already sent on 2026-06-25 12:46:13
+[011/109] SKIP   → already sent on 2026-06-25 13:12:27
+[012/109] SKIP   → already sent on 2026-06-25 13:15:23
+[013/109] SKIP   → already sent on 2026-06-25 12:45:36
+[014/109] SKIP   → already sent on 2026-06-25 12:47:02
+[015/109] SKIP   → already sent on 2026-06-25 12:47:58
+[016/109] SKIP   → already sent on 2026-06-25 12:43:38
+[017/109] SKIP   → already sent on 2026-06-25 14:04:57
+[018/109] SKIP   → already sent on 2026-06-25 13:17:06
+[019/109] SKIP   → already sent on 2026-06-25 12:52:20
+[020/109] SKIP   → already sent on 2026-06-25 14:08:49
+[021/109] SKIP   → already sent on 2026-06-25 14:10:18
+[022/109] SKIP   → already sent on 2026-06-25 14:12:38
+[023/109] SKIP   → already sent on 2026-06-25 14:13:11
+[024/109] SKIP   → already sent on 2026-06-25 12:59:54
+[025/109] SKIP   → already sent on 2026-06-25 14:13:47
+[026/109] Sending → krueger@praxis-krueger.info (Krüger) ... OK (0.1s)
+^C
+Interrupted.
+
+Run complete: 1 sent, 0 failed, 25 skipped (already sent)
+
+**Claude:** I'll use the systematic-debugging skill for this investigation.
+  - `Skill: superpowers:systematic-debugging`
+
+**You:** Base directory for this skill: /Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/systematic-debugging
+
+# Systematic Debugging
+
+## Overview
+
+Random fixes waste time and create new bugs. Quick patches mask underlying issues.
+
+**Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
+
+**Violating the letter of this process is violating the spirit of debugging.**
+
+## The Iron Law
+
+```
+NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
+```
+
+If you haven't completed Phase 1, you cannot propose fixes.
+
+## When to Use
+
+Use for ANY technical issue:
+- Test failures
+- Bugs in production
+- Unexpected behavior
+- Performance problems
+- Build failures
+- Integration issues
+
+**Use this ESPECIALLY when:**
+- Under time pressure (emergencies make guessing tempting)
+- "Just one quick fix" seems obvious
+- You've already tried multiple fixes
+- Previous fix didn't work
+- You don't fully understand the issue
+
+**Don't skip when:**
+- Issue seems simple (simple bugs have root causes too)
+- You're in a hurry (rushing guarantees rework)
+- Manager wants it fixed NOW (systematic is faster than thrashing)
+
+## The Four Phases
+
+You MUST complete each phase before proceeding to the next.
+
+### Phase 1: Root Cause Investigation
+
+**BEFORE attempting ANY fix:**
+
+1. **Read Error Messages Carefully**
+   - Don't skip past errors or warnings
+   - They often contain the exact solution
+   - Read stack traces completely
+   - Note line numbers, file paths, error codes
+
+2. **Reproduce Consistently**
+   - Can you trigger it reliably?
+   - What are the exact steps?
+   - Does it happen every time?
+   - If not reproducible → gather more data, don't guess
+
+3. **Check Recent Changes**
+   - What changed that could cause this?
+   - Git diff, recent commits
+   - New dependencies, config changes
+   - Environmental differences
+
+4. **Gather Evidence in Multi-Component Systems**
+
+   **WHEN system has multiple components (CI → build → signing, API → service → database):**
+
+   **BEFORE proposing fixes, add diagnostic instrumentation:**
+   ```
+   For EACH component boundary:
+     - Log what data enters component
+     - Log what data exits component
+     - Verify environment/config propagation
+     - Check state at each layer
+
+   Run once to gather evidence showing WHERE it breaks
+   THEN analyze evidence to identify failing component
+   THEN investigate that specific component
+   ```
+
+   **Example (multi-layer system):**
+   ```bash
+   # Layer 1: Workflow
+   echo "=== Secrets available in workflow: ==="
+   echo "IDENTITY: ${IDENTITY:+SET}${IDENTITY:-UNSET}"
+
+   # Layer 2: Build script
+   echo "=== Env vars in build script: ==="
+   env | grep IDENTITY || echo "IDENTITY not in environment"
+
+   # Layer 3: Signing script
+   echo "=== Keychain state: ==="
+   security list-keychains
+   security find-identity -v
+
+   # Layer 4: Actual signing
+   codesign --sign "$IDENTITY" --verbose=4 "$APP"
+   ```
+
+   **This reveals:** Which layer fails (secrets → workflow ✓, workflow → build ✗)
+
+5. **Trace Data Flow**
+
+   **WHEN error is deep in call stack:**
+
+   See `root-cause-tracing.md` in this directory for the complete backward tracing technique.
+
+   **Quick version:**
+   - Where does bad value originate?
+   - What called this with bad value?
+   - Keep tracing up until you find the source
+   - Fix at source, not at symptom
+
+### Phase 2: Pattern Analysis
+
+**Find the pattern before fixing:**
+
+1. **Find Working Examples**
+   - Locate similar working code in same codebase
+   - What works that's similar to what's broken?
+
+2. **Compare Against References**
+   - If implementing pattern, read reference implementation COMPLETELY
+   - Don't skim - read every line
+   - Understand the pattern fully before applying
+
+3. **Identify Differences**
+   - What's different between working and broken?
+   - List every difference, however small
+   - Don't assume "that can't matter"
+
+4. **Understand Dependencies**
+   - What other components does this need?
+   - What settings, config, environment?
+   - What assumptions does it make?
+
+### Phase 3: Hypothesis and Testing
+
+**Scientific method:**
+
+1. **Form Single Hypothesis**
+   - State clearly: "I think X is the root cause because Y"
+   - Write it down
+   - Be specific, not vague
+
+2. **Test Minimally**
+   - Make the SMALLEST possible change to test hypothesis
+   - One variable at a time
+   - Don't fix multiple things at once
+
+3. **Verify Before Continuing**
+   - Did it work? Yes → Phase 4
+   - Didn't work? Form NEW hypothesis
+   - DON'T add more fixes on top
+
+4. **When You Don't Know**
+   - Say "I don't understand X"
+   - Don't pretend to know
+   - Ask for help
+   - Research more
+
+### Phase 4: Implementation
+
+**Fix the root cause, not the symptom:**
+
+1. **Create Failing Test Case**
+   - Simplest possible reproduction
+   - Automated test if possible
+   - One-off test script if no framework
+   - MUST have before fixing
+   - Use the `superpowers:test-driven-development` skill for writing proper failing tests
+
+2. **Implement Single Fix**
+   - Address the root cause identified
+   - ONE change at a time
+   - No "while I'm here" improvements
+   - No bundled refactoring
+
+3. **Verify Fix**
+   - Test passes now?
+   - No other tests broken?
+   - Issue actually resolved?
+
+4. **If Fix Doesn't Work**
+   - STOP
+   - Count: How many fixes have you tried?
+   - If < 3: Return to Phase 1, re-analyze with new information
+   - **If ≥ 3: STOP and question the architecture (step 5 below)**
+   - DON'T attempt Fix #4 without architectural discussion
+
+5. **If 3+ Fixes Failed: Question Architecture**
+
+   **Pattern indicating architectural problem:**
+   - Each fix reveals new shared state/coupling/problem in different place
+   - Fixes require "massive refactoring" to implement
+   - Each fix creates new symptoms elsewhere
+
+   **STOP and question fundamentals:**
+   - Is this pattern fundamentally sound?
+   - Are we "sticking with it through sheer inertia"?
+   - Should we refactor architecture vs. continue fixing symptoms?
+
+   **Discuss with your human partner before attempting more fixes**
+
+   This is NOT a failed hypothesis - this is a wrong architecture.
+
+## Red Flags - STOP and Follow Process
+
+If you catch yourself thinking:
+- "Quick fix for now, investigate later"
+- "Just try changing X and see if it works"
+- "Add multiple changes, run tests"
+- "Skip the test, I'll manually verify"
+- "It's probably X, let me fix that"
+- "I don't fully understand but this might work"
+- "Pattern says X but I'll adapt it differently"
+- "Here are the main problems: [lists fixes without investigation]"
+- Proposing solutions before tracing data flow
+- **"One more fix attempt" (when already tried 2+)**
+- **Each fix reveals new problem in different place**
+
+**ALL of these mean: STOP. Return to Phase 1.**
+
+**If 3+ fixes failed:** Question the architecture (see Phase 4.5)
+
+## your human partner's Signals You're Doing It Wrong
+
+**Watch for these redirections:**
+- "Is that not happening?" - You assumed without verifying
+- "Will it show us...?" - You should have added evidence gathering
+- "Stop guessing" - You're proposing fixes without understanding
+- "Ultra-think this" - Question fundamentals, not just symptoms
+- "We're stuck?" (frustrated) - Your approach isn't working
+
+**When you see these:** STOP. Return to Phase 1.
+
+## Common Rationalizations
+
+| Excuse | Reality |
+|--------|---------|
+| "Issue is simple, don't need process" | Simple issues have root causes too. Process is fast for simple bugs. |
+| "Emergency, no time for process" | Systematic debugging is FASTER than guess-and-check thrashing. |
+| "Just try this first, then investigate" | First fix sets the pattern. Do it right from the start. |
+| "I'll write test after confirming fix works" | Untested fixes don't stick. Test first proves it. |
+| "Multiple fixes at once saves time" | Can't isolate what worked. Causes new bugs. |
+| "Reference too long, I'll adapt the pattern" | Partial understanding guarantees bugs. Read it completely. |
+| "I see the problem, let me fix it" | Seeing symptoms ≠ understanding root cause. |
+| "One more fix attempt" (after 2+ failures) | 3+ failures = architectural problem. Question pattern, don't fix again. |
+
+## Quick Reference
+
+| Phase | Key Activities | Success Criteria |
+|-------|---------------|------------------|
+| **1. Root Cause** | Read errors, reproduce, check changes, gather evidence | Understand WHAT and WHY |
+| **2. Pattern** | Find working examples, compare | Identify differences |
+| **3. Hypothesis** | Form theory, test minimally | Confirmed or new hypothesis |
+| **4. Implementation** | Create test, fix, verify | Bug resolved, tests pass |
+
+## When Process Reveals "No Root Cause"
+
+If systematic investigation reveals issue is truly environmental, timing-dependent, or external:
+
+1. You've completed the process
+2. Document what you investigated
+3. Implement appropriate handling (retry, timeout, error message)
+4. Add monitoring/logging for future investigation
+
+**But:** 95% of "no root cause" cases are incomplete investigation.
+
+## Supporting Techniques
+
+These techniques are part of systematic debugging and available in this directory:
+
+- **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
+- **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
+- **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+
+**Related skills:**
+- **superpowers:test-driven-development** - For creating failing test case (Phase 4, Step 1)
+- **superpowers:verification-before-completion** - Verify fix worked before claiming success
+
+## Real-World Impact
+
+From debugging sessions:
+- Systematic approach: 15-30 minutes to fix
+- Random fixes approach: 2-3 hours of thrashing
+- First-time fix rate: 95% vs 40%
+- New bugs introduced: Near zero vs common
+
+**Claude:** Let me gather evidence. I'll read the relevant code and inspect the database state.
+  - `Read: /Users/max/github/therapy/outreach/store.py`
+  - `Read: /Users/max/github/therapy/outreach/runner.py`
+  - `Read: /Users/max/github/therapy/outreach/migrate.py`
+
+**Claude:** Migration isn't called from the runner — it's a separate one-shot. Now the critical evidence: how many `sent` rows are actually in the DB, and where they fall in the ordering.
+  - `Bash: sqlite3 data/outreach.db "SELECT status, COUNT(*) FROM contact_log GROUP BY status;" 2>&1; echo "---TOTAL SENT---"; sqlite3 data/outreach.db "SELECT COUNT(*) FR`
+
+**Claude:** 62 sent rows in the DB — the data is intact. Let me confirm the ordering hypothesis: that the sent rows are scattered through the praxis_id sequence, not just the first 25.
+  - `Bash: uv run python - <<'PY' 2>&1 import json, sqlite3 from outreach.store import init_db, emailable_providers, normalize_email conn = init_db("data/outreach.db") pro`
+
+**Claude:** Confirmed. This is **not a bug** — the DB and migration are intact. Here's what's actually happening.
+
+## Root cause: you interrupted the run early
+
+The `25 skipped` is not a total — it's the running tally at the moment you hit `^C`. Look at the loop in `runner.py:121-149`: it walks providers in `praxis_id` order, and for each one either skips (already sent) or sends. The counter only increments for providers it has *actually reached*.
+
+Your run reached index `026` (krueger), sent it, then you pressed `^C`. So it had evaluated exactly 26 providers: 25 skips + 1 send = the `1 sent, 0 failed, 25 skipped` you saw. **Providers 027–109 were never looked at**, so the already-sent ones among them never got counted.
+
+## The evidence
+
+- `contact_log` holds **62 `sent` rows** — every one of your ~60 sends is recorded. Nothing was lost.
+- Of the 109 currently-emailable providers, **50 are already marked sent**, and they're *scattered* through the list, not bunched at the front:
+
+```
+SSSSSSSSSSSSSSSSSSSSSSSSSS..SSSS.SS.SSSSSSSS..S...
+                          ^^ first unsent (pos 27-28)
+```
+
+- **24 of those already-sent providers sit *after* the first unsent one.** Had you let the run continue, you'd have seen those 24 additional `SKIP` lines and the final tally would have climbed toward ~50.
+
+## Why the sent/unsent ordering is interleaved
+
+This is the subtle part, and it's working as designed. The full-result crawler (PR #4) expanded the result set past the old 120-cap. Since `praxis_id` is **positional**, it renumbered when the result set grew — so newly-discovered (uncontacted) providers got interleaved by `praxis_id` among the ones you already emailed. That's exactly why `contact_log` is keyed on **email**, not `praxis_id`: the email key tracks your sends correctly even though the positional IDs reshuffled.
+
+## The 62 vs. 50 gap (also expected)
+
+62 sent in the log but only 50 of those emails appear in the current emailable set. The 12-row difference is addresses you contacted earlier that aren't in the current emailable list — practices that dropped out of the latest scrape, plus shared inboxes that `select_emailable()` collapses to one representative. Harmless, and again a feature of the email-keyed design: a `sent` row survives even when its practice leaves the dataset (per the comment at `store.py:44-45`).
+
+## Bottom line
+
+Nothing is broken. Just re-run `uv run python send_outreach.py` and let it finish — it's idempotent, so it'll skip all 50 already-sent providers and send only to the genuinely new ones. The final summary line will then show the true skip count (~50) once the loop runs to completion instead of being cut off at index 26.
+
+
+## Session 5d3ac928 — 2026-06-25 17:45
+
+**You:** <local-command-caveat>Caveat: The messages below were generated by the user while running local commands. DO NOT respond to these messages or otherwise consider them in your response unless the user explicitly asks you to.</local-command-caveat>
+
+**You:** Use the superpower agent skills to brainstorm, plan and implement the current features bundled in a best practice, click python cli. You may restructure/refactor anything necessary to bring all features into a coherent, modular, easy to maintain and extend cli tool. You MUST make sure all commands/flags/parameters are intuitive and follow the same design and architecture. Check online for up to date best practices of successful and best practice cli tools. ask/clarify anything unclear
+
+**Claude:** I'll start by invoking the brainstorming skill, since this is creative/design work that needs requirements exploration before any implementation.
+  - `Skill: superpowers:brainstorming`
+
+**You:** Base directory for this skill: /Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/brainstorming
+
+# Brainstorming Ideas Into Designs
+
+Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
+
+Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and get user approval.
+
+<HARD-GATE>
+Do NOT invoke any implementation skill, write any code, scaffold any project, or take any implementation action until you have presented a design and the user has approved it. This applies to EVERY project regardless of perceived simplicity.
+</HARD-GATE>
+
+## Anti-Pattern: "This Is Too Simple To Need A Design"
+
+Every project goes through this process. A todo list, a single-function utility, a config change — all of them. "Simple" projects are where unexamined assumptions cause the most wasted work. The design can be short (a few sentences for truly simple projects), but you MUST present it and get approval.
+
+## Checklist
+
+You MUST create a task for each of these items and complete them in order:
+
+1. **Explore project context** — check files, docs, recent commits
+2. **Offer the visual companion just-in-time** — NOT upfront. The first time a question would genuinely be clearer shown than described, offer it then (its own message); on approval its browser tab opens for you. If no visual question ever arises, never offer it. See the Visual Companion section below.
+3. **Ask clarifying questions** — one at a time, understand purpose/constraints/success criteria
+4. **Propose 2-3 approaches** — with trade-offs and your recommendation
+5. **Present design** — in sections scaled to their complexity, get user approval after each section
+6. **Write design doc** — save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and commit
+7. **Spec self-review** — quick inline check for placeholders, contradictions, ambiguity, scope (see below)
+8. **User reviews written spec** — ask user to review the spec file before proceeding
+9. **Transition to implementation** — invoke writing-plans skill to create implementation plan
+
+## Process Flow
+
+```dot
+digraph brainstorming {
+    "Explore project context" [shape=box];
+    "Ask clarifying questions" [shape=box];
+    "Propose 2-3 approaches" [shape=box];
+    "Present design sections" [shape=box];
+    "User approves design?" [shape=diamond];
+    "Write design doc" [shape=box];
+    "Spec self-review\n(fix inline)" [shape=box];
+    "User reviews spec?" [shape=diamond];
+    "Invoke writing-plans skill" [shape=doublecircle];
+
+    "Explore project context" -> "Ask clarifying questions";
+    "Ask clarifying questions" -> "Propose 2-3 approaches";
+    "Propose 2-3 approaches" -> "Present design sections";
+    "Present design sections" -> "User approves design?";
+    "User approves design?" -> "Present design sections" [label="no, revise"];
+    "User approves design?" -> "Write design doc" [label="yes"];
+    "Write design doc" -> "Spec self-review\n(fix inline)";
+    "Spec self-review\n(fix inline)" -> "User reviews spec?";
+    "User reviews spec?" -> "Write design doc" [label="changes requested"];
+    "User reviews spec?" -> "Invoke writing-plans skill" [label="approved"];
+}
+```
+
+**The terminal state is invoking writing-plans.** Do NOT invoke frontend-design, mcp-builder, or any other implementation skill. The ONLY skill you invoke after brainstorming is writing-plans.
+
+## The Process
+
+**Understanding the idea:**
+
+- Check out the current project state first (files, docs, recent commits)
+- Before asking detailed questions, assess scope: if the request describes multiple independent subsystems (e.g., "build a platform with chat, file storage, billing, and analytics"), flag this immediately. Don't spend questions refining details of a project that needs to be decomposed first.
+- If the project is too large for a single spec, help the user decompose into sub-projects: what are the independent pieces, how do they relate, what order should they be built? Then brainstorm the first sub-project through the normal design flow. Each sub-project gets its own spec → plan → implementation cycle.
+- For appropriately-scoped projects, ask questions one at a time to refine the idea
+- Prefer multiple choice questions when possible, but open-ended is fine too
+- Only one question per message - if a topic needs more exploration, break it into multiple questions
+- Focus on understanding: purpose, constraints, success criteria
+
+**Exploring approaches:**
+
+- Propose 2-3 different approaches with trade-offs
+- Present options conversationally with your recommendation and reasoning
+- Lead with your recommended option and explain why
+
+**Presenting the design:**
+
+- Once you believe you understand what you're building, present the design
+- Scale each section to its complexity: a few sentences if straightforward, up to 200-300 words if nuanced
+- Ask after each section whether it looks right so far
+- Cover: architecture, components, data flow, error handling, testing
+- Be ready to go back and clarify if something doesn't make sense
+
+**Design for isolation and clarity:**
+
+- Break the system into smaller units that each have one clear purpose, communicate through well-defined interfaces, and can be understood and tested independently
+- For each unit, you should be able to answer: what does it do, how do you use it, and what does it depend on?
+- Can someone understand what a unit does without reading its internals? Can you change the internals without breaking consumers? If not, the boundaries need work.
+- Smaller, well-bounded units are also easier for you to work with - you reason better about code you can hold in context at once, and your edits are more reliable when files are focused. When a file grows large, that's often a signal that it's doing too much.
+
+**Working in existing codebases:**
+
+- Explore the current structure before proposing changes. Follow existing patterns.
+- Where existing code has problems that affect the work (e.g., a file that's grown too large, unclear boundaries, tangled responsibilities), include targeted improvements as part of the design - the way a good developer improves code they're working in.
+- Don't propose unrelated refactoring. Stay focused on what serves the current goal.
+
+## After the Design
+
+**Documentation:**
+
+- Write the validated design (spec) to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`
+  - (User preferences for spec location override this default)
+- Use elements-of-style:writing-clearly-and-concisely skill if available
+- Commit the design document to git
+
+**Spec Self-Review:**
+After writing the spec document, look at it with fresh eyes:
+
+1. **Placeholder scan:** Any "TBD", "TODO", incomplete sections, or vague requirements? Fix them.
+2. **Internal consistency:** Do any sections contradict each other? Does the architecture match the feature descriptions?
+3. **Scope check:** Is this focused enough for a single implementation plan, or does it need decomposition?
+4. **Ambiguity check:** Could any requirement be interpreted two different ways? If so, pick one and make it explicit.
+
+Fix any issues inline. No need to re-review — just fix and move on.
+
+**User Review Gate:**
+After the spec review loop passes, ask the user to review the written spec before proceeding:
+
+> "Spec written and committed to `<path>`. Please review it and let me know if you want to make any changes before we start writing out the implementation plan."
+
+Wait for the user's response. If they request changes, make them and re-run the spec review loop. Only proceed once the user approves.
+
+**Implementation:**
+
+- Invoke the writing-plans skill to create a detailed implementation plan
+- Do NOT invoke any other skill. writing-plans is the next step.
+
+## Key Principles
+
+- **One question at a time** - Don't overwhelm with multiple questions
+- **Multiple choice preferred** - Easier to answer than open-ended when possible
+- **YAGNI ruthlessly** - Remove unnecessary features from all designs
+- **Explore alternatives** - Always propose 2-3 approaches before settling
+- **Incremental validation** - Present design, get approval before moving on
+- **Be flexible** - Go back and clarify when something doesn't make sense
+
+## Visual Companion
+
+A browser-based companion for showing mockups, diagrams, and visual options during brainstorming. Available as a tool — not a mode. Accepting the companion means it's available for questions that benefit from visual treatment; it does NOT mean every question goes through the browser.
+
+**Offering the companion (just-in-time):** Do NOT offer it upfront. Wait until a question would genuinely be clearer shown than told — a real mockup / layout / diagram question, not merely a UI *topic*. The first time that happens, offer it then, as its own message:
+> "This next part might be easier if I show you — I can put together mockups, diagrams, and comparisons in a browser tab as we go. It's still new and can be token-intensive. Want me to? I'll open it for you."
+
+**This offer MUST be its own message.** Only the offer — no clarifying question, summary, or other content. Wait for the user's response. If they accept, start the server with `--open` so their browser opens to the first screen automatically. If they decline, continue text-only and don't offer again unless they raise it.
+
+**Per-question decision:** Even after the user accepts, decide FOR EACH QUESTION whether to use the browser or the terminal. The test: **would the user understand this better by seeing it than reading it?**
+
+- **Use the browser** for content that IS visual — mockups, wireframes, layout comparisons, architecture diagrams, side-by-side visual designs
+- **Use the terminal** for content that is text — requirements questions, conceptual choices, tradeoff lists, A/B/C/D text options, scope decisions
+
+A question about a UI topic is not automatically a visual question. "What does personality mean in this context?" is a conceptual question — use the terminal. "Which wizard layout works better?" is a visual question — use the browser.
+
+If they agree to the companion, read the detailed guide before proceeding:
+`skills/brainstorming/visual-companion.md`
+
+**Claude:** Let me explore the current project structure before asking any questions.
+  - `Bash: ls -la && echo "===OUTREACH===" && ls -la outreach/ && echo "===TESTS===" && ls -la tests/ && echo "===ROOT PY===" && ls *.py 2>/dev/null`
+  - `Read: /Users/max/github/therapy/send_outreach.py`
+
+**Claude:** Let me read the two entry-point scripts and key modules to understand the full feature surface.
+  - `Read: /Users/max/github/therapy/scrape_all.py`
+  - `Read: /Users/max/github/therapy/outreach/scrape.py`
+  - `Read: /Users/max/github/therapy/outreach/runner.py`
+
+**Claude:** Let me look at the config and remaining smaller modules to understand the full surface.
+  - `Read: /Users/max/github/therapy/outreach/config.py`
+  - `Read: /Users/max/github/therapy/outreach/migrate.py`
+  - `Read: /Users/max/github/therapy/pyproject.toml`
+  - `Read: /Users/max/github/therapy/outreach/store.py`
+
+**Claude:** I now have a complete picture. The repo has two standalone `argparse` scripts (`scrape_all.py`, `send_outreach.py`) plus a one-shot `migrate.py`, all sharing the `outreach/` package. The goal is to unify these into one coherent Click CLI.
+
+Let me explore current best practices for Click CLI design before locking in the structure.
+  - `Skill: context7`
+
+**You:** Base directory for this skill: /Users/max/.claude/skills/context7
+
+# Context7
+
+## Overview
+
+This skill enables retrieval of current documentation for software libraries and components by querying the Context7 API via curl. Use it instead of relying on potentially outdated training data.
+
+## Workflow
+
+### Step 1: Search for the Library
+
+To find the Context7 library ID, query the search endpoint:
+
+```bash
+curl -s "https://context7.com/api/v2/libs/search?libraryName=LIBRARY_NAME&query=TOPIC" | jq '.results[0]'
+```
+
+**Parameters:**
+- `libraryName` (required): The library name to search for (e.g., "react", "nextjs", "fastapi", "axios")
+- `query` (required): A description of the topic for relevance ranking
+
+**Response fields:**
+- `id`: Library identifier for the context endpoint (e.g., `/websites/react_dev_reference`)
+- `title`: Human-readable library name
+- `description`: Brief description of the library
+- `totalSnippets`: Number of documentation snippets available
+
+### Step 2: Fetch Documentation
+
+To retrieve documentation, use the library ID from step 1:
+
+```bash
+curl -s "https://context7.com/api/v2/context?libraryId=LIBRARY_ID&query=TOPIC&type=txt"
+```
+
+**Parameters:**
+- `libraryId` (required): The library ID from search results
+- `query` (required): The specific topic to retrieve documentation for
+- `type` (optional): Response format - `json` (default) or `txt` (plain text, more readable)
+
+## Examples
+
+### React hooks documentation
+
+```bash
+# Find React library ID
+curl -s "https://context7.com/api/v2/libs/search?libraryName=react&query=hooks" | jq '.results[0].id'
+# Returns: "/websites/react_dev_reference"
+
+# Fetch useState documentation
+curl -s "https://context7.com/api/v2/context?libraryId=/websites/react_dev_reference&query=useState&type=txt"
+```
+
+### Next.js routing documentation
+
+```bash
+# Find Next.js library ID
+curl -s "https://context7.com/api/v2/libs/search?libraryName=nextjs&query=routing" | jq '.results[0].id'
+
+# Fetch app router documentation
+curl -s "https://context7.com/api/v2/context?libraryId=/vercel/next.js&query=app+router&type=txt"
+```
+
+### FastAPI dependency injection
+
+```bash
+# Find FastAPI library ID
+curl -s "https://context7.com/api/v2/libs/search?libraryName=fastapi&query=dependencies" | jq '.results[0].id'
+
+# Fetch dependency injection documentation
+curl -s "https://context7.com/api/v2/context?libraryId=/fastapi/fastapi&query=dependency+injection&type=txt"
+```
+
+## Tips
+
+- Use `type=txt` for more readable output
+- Use `jq` to filter and format JSON responses
+- Be specific with the `query` parameter to improve relevance ranking
+- If the first search result is not correct, check additional results in the array
+- URL-encode query parameters containing spaces (use `+` or `%20`)
+- No API key is required for basic usage (rate-limited)
+
+
+ARGUMENTS: Click Python CLI best practices command groups
+  - `Bash: curl -s "https://context7.com/api/v2/libs/search?libraryName=click&query=command+groups+best+practices" | jq -r '.results[0:3][] | "\(.id) — \(.title) (\(.total`
+  - `Bash: curl -s "https://context7.com/api/v2/context?libraryId=/pallets/click&query=command+groups+context+settings+nested+subcommands+shared+options&type=txt" 2>/dev/n`
+
+**Claude:** I have what I need on Click patterns (groups, shared context object via `ctx.obj`, env-var-backed options, `context_settings` for `-h`). Now let me understand your intent before designing.
+
+The repo currently has three behaviors: **scrape** (crawl 116117 → `search_results.json`), **send** (ingest JSON → SQLite → email), and a one-shot **migrate**. The natural shape is one `therapy` command with subcommands.
+
+My first question is about scope:
+  - `AskUserQuestion`
+
+**Claude:** Good — and I note your confirmed preview keeps `ingest` as its own command (JSON→DB) separate from `send` (DB→email), so I'll include that. Final surface: `scrape`, `ingest`, `send`, `status`, `log`, `providers`, `migrate`.
+
+Next, a safety question. Today a bare `send_outreach.py` (no flags) immediately does a **live** run to real people:
+  - `AskUserQuestion`
+
+**Claude:** Both safety modes locked in. I have enough to design now. Let me quickly confirm the config surface and provider model so the design is precise.
+  - `Read: /Users/max/github/therapy/.env.example`
+  - `Read: /Users/max/github/therapy/outreach/models.py`
+  - `Read: /Users/max/github/therapy/outreach/ingest.py`
+
+**Claude:** I now have full context on every module. Here's my design. I'll lay it out in sections — tell me where you'd adjust.
+
+## 1. Structural approach (the one real fork)
+
+The domain logic in `outreach/` is solid and covered by ~89 tests; the only structural problem is that the **package name `outreach` no longer describes its contents** (it now also scrapes), and the two `argparse` scripts duplicate wiring. Three options:
+
+- **A — Rename `outreach/` → `therapy/`, add a thin `therapy/cli/` layer (recommended).** Domain modules stay as-is (`models`, `store`, `mailer`, `scrape`, …); a new `cli/` subpackage holds one small Click wrapper per command. Console script `therapy`. Coherent and matches the project name. Cost: mechanical import/test churn, fully caught by the suite.
+- **B — Keep `outreach/` as the core package, add `outreach/cli/`.** Zero import churn, but the package name stays misleading and `uv run therapy` importing from `outreach` reads oddly.
+- **C — Flat: one big `cli.py` with all commands.** Fewer files, but a 7-command file gets unwieldy and fights the "modular, easy to extend" goal.
+
+I recommend **A**. Proposed layout:
+
+```
+therapy/
+  __init__.py          # version
+  __main__.py          # python -m therapy
+  cli/
+    __init__.py        # the click.group() + global options, wires subcommands
+    scrape.py  ingest.py  send.py  inspect.py  migrate.py   # thin Click wrappers
+  config.py            # Config + lazy loaders (unchanged logic)
+  models.py store.py mailer.py template.py ingest.py runner.py scrape.py migrate.py
+```
+
+Each `cli/*.py` only parses options and calls the existing domain functions — no business logic moves into the CLI layer, so the tested core is untouched in behavior.
+
+## 2. Command surface & flags
+
+A single `therapy` group (`-h`/`--help` everywhere, `--version`). `scrape` needs no `.env`; everything else lazy-loads config so a missing SMTP var never blocks a scrape or `status`.
+
+| Command | Purpose | Key options |
+|---|---|---|
+| `therapy scrape` | crawl 116117 → JSON | `--lat --lon --radius --out --delay MIN MAX --dry-run --no-backup` (today's `scrape_all.py`), defaults env-overridable |
+| `therapy ingest JSON...` | merge JSON page(s) → DB (no send) | positional paths, `--db` |
+| `therapy send` | DB → email, with the confirm/dry-run guard | `--dry-run --test-email --limit --yes/-y --json` |
+| `therapy status` | counts: providers, emailable, sent, pending, failed | `--db` |
+| `therapy log` | recent contact_log rows | `--limit --status sent\|failed` |
+| `therapy providers` | list/search providers in DB | `--search TEXT --emailable/--all --limit` |
+| `therapy migrate OLD_DB` | one-shot legacy contact_log import | positional path, `--db` |
+
+`send` flow (your chosen guard): bare `send` → ingest+sync, print `N pending, M already contacted`, show dry-run preview, then `Proceed? [y/N]`. `--yes` skips prompt; `--dry-run` previews and exits; `--test-email`/`--limit` as today.
+
+## 3. Config model
+
+Keep the frozen `Config` dataclass and `.env`. Make loading **lazy + layered**: Click options use `envvar=`/defaults so a flag overrides `.env` overrides built-in default. Scrape's currently-hardcoded Leipzig centre/radius become env-overridable defaults (`SCRAPE_LAT/LON/RADIUS_KM`) so the tool isn't Leipzig-locked. SMTP/secrets stay `.env`-only and are only required by `send`.
+
+## 4. Cleanups I'll fold in
+
+- Delete `send_outreach.py` / `scrape_all.py` (replaced). I'll **not** leave shims unless you want them.
+- `pyproject.toml`: add `click`; **propose removing** now-unused `jupyter/ipykernel/pandas/openpyxl/beautifulsoup4/lxml` (CLAUDE.md says "no notebook") — but I'll verify nothing in `research/` imports them before removing, and report.
+- Update `CLAUDE.md` Commands section + `.env.example` for the new entry point.
+
+## 5. Testing (TDD)
+
+Existing domain tests move with their modules (import-path updates only). New tests for the CLI layer via Click's `CliRunner`: each command's option parsing, the `send` confirmation gate (`--yes` vs prompt vs `--dry-run`), and the three inspection commands against a temp SQLite DB. Target: suite stays green throughout, CLI layer fully covered.
+
+---
+
+Two decisions I made by default that you may want to veto:
+1. **Package rename** `outreach` → `therapy` (Approach A). OK, or prefer B (keep `outreach`)?
+2. **Removing the unused notebook deps** from `pyproject.toml` (after verifying `research/` doesn't use them).
+
+Does this design look right, and how do you want those two?
+
+**You:** everything looks good - continue
+
+**Claude:** Approved. Let me write the design doc and commit it.
+  - `Bash: ls docs/ 2>/dev/null && echo "---research imports---" && grep -rlE 'import (pandas|bs4|lxml|openpyxl)|from (pandas|bs4|lxml|openpyxl)|beautifulsoup' research/ 2`
+  - `Bash: ls research/ && echo "---" && grep -rilE 'pandas|bs4|lxml|openpyxl|jupyter|beautifulsoup|ipykernel|\.ipynb' . --include='*.py' --include='*.md' --include='*.ipy`
+
+**Claude:** Confirmed — nothing in `research/` or the codebase uses the notebook-era deps (only a stray mention in `.recall/history.md`). Safe to remove. Writing the design doc:
+  - `Write: /Users/max/github/therapy/docs/superpowers/specs/2026-06-25-therapy-cli-design.md`
+
+**Claude:** Spec self-review: no placeholders, internally consistent, single-plan scope, no ambiguous requirements. Committing.
+  - `Bash: git add docs/superpowers/specs/2026-06-25-therapy-cli-design.md && git commit -q -m "docs: design spec for unified therapy Click CLI" && echo "committed"`
+
+**Claude:** Spec written and committed to `docs/superpowers/specs/2026-06-25-therapy-cli-design.md`.
+
+Please review it and let me know if you want any changes before I move on to writing the implementation plan. If it looks good, I'll invoke the writing-plans skill to turn it into a detailed, step-by-step TDD plan.
+
+**You:** reviewed - proceed
+
+**Claude:** I'll invoke the writing-plans skill to turn the approved spec into a detailed implementation plan.
+  - `Skill: superpowers:writing-plans`
+
+**You:** Base directory for this skill: /Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/writing-plans
+
+# Writing Plans
+
+## Overview
+
+Write comprehensive implementation plans assuming the engineer has zero context for our codebase and questionable taste. Document everything they need to know: which files to touch for each task, code, testing, docs they might need to check, how to test it. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
+
+Assume they are a skilled developer, but know almost nothing about our toolset or problem domain. Assume they don't know good test design very well.
+
+**Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
+
+**Context:** If working in an isolated worktree, it should have been created via the `superpowers:using-git-worktrees` skill at execution time.
+
+**Save plans to:** `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`
+- (User preferences for plan location override this default)
+
+## Scope Check
+
+If the spec covers multiple independent subsystems, it should have been broken into sub-project specs during brainstorming. If it wasn't, suggest breaking this into separate plans — one per subsystem. Each plan should produce working, testable software on its own.
+
+## File Structure
+
+Before defining tasks, map out which files will be created or modified and what each one is responsible for. This is where decomposition decisions get locked in.
+
+- Design units with clear boundaries and well-defined interfaces. Each file should have one clear responsibility.
+- You reason best about code you can hold in context at once, and your edits are more reliable when files are focused. Prefer smaller, focused files over large ones that do too much.
+- Files that change together should live together. Split by responsibility, not by technical layer.
+- In existing codebases, follow established patterns. If the codebase uses large files, don't unilaterally restructure - but if a file you're modifying has grown unwieldy, including a split in the plan is reasonable.
+
+This structure informs the task decomposition. Each task should produce self-contained changes that make sense independently.
+
+## Task Right-Sizing
+
+A task is the smallest unit that carries its own test cycle and is worth a
+fresh reviewer's gate. When drawing task boundaries: fold setup,
+configuration, scaffolding, and documentation steps into the task whose
+deliverable needs them; split only where a reviewer could meaningfully
+reject one task while approving its neighbor. Each task ends with an
+independently testable deliverable.
+
+## Bite-Sized Task Granularity
+
+**Each step is one action (2-5 minutes):**
+- "Write the failing test" - step
+- "Run it to make sure it fails" - step
+- "Implement the minimal code to make the test pass" - step
+- "Run the tests and make sure they pass" - step
+- "Commit" - step
+
+## Plan Document Header
+
+**Every plan MUST start with this header:**
+
+```markdown
+# [Feature Name] Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** [One sentence describing what this builds]
+
+**Architecture:** [2-3 sentences about approach]
+
+**Tech Stack:** [Key technologies/libraries]
+
+## Global Constraints
+
+[The spec's project-wide requirements — version floors, dependency limits,
+naming and copy rules, platform requirements — one line each, with exact
+values copied verbatim from the spec. Every task's requirements implicitly
+include this section.]
+
+---
+```
+
+## Task Structure
+
+````markdown
+### Task N: [Component Name]
+
+**Files:**
+- Create: `exact/path/to/file.py`
+- Modify: `exact/path/to/existing.py:123-145`
+- Test: `tests/exact/path/to/test.py`
+
+**Interfaces:**
+- Consumes: [what this task uses from earlier tasks — exact signatures]
+- Produces: [what later tasks rely on — exact function names, parameter
+  and return types. A task's implementer sees only their own task; this
+  block is how they learn the names and types neighboring tasks use.]
+
+- [ ] **Step 1: Write the failing test**
+
+```python
+def test_specific_behavior():
+    result = function(input)
+    assert result == expected
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `pytest tests/path/test.py::test_name -v`
+Expected: FAIL with "function not defined"
+
+- [ ] **Step 3: Write minimal implementation**
+
+```python
+def function(input):
+    return expected
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `pytest tests/path/test.py::test_name -v`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests/path/test.py src/path/file.py
+git commit -m "feat: add specific feature"
+```
+````
+
+## No Placeholders
+
+Every step must contain the actual content an engineer needs. These are **plan failures** — never write them:
+- "TBD", "TODO", "implement later", "fill in details"
+- "Add appropriate error handling" / "add validation" / "handle edge cases"
+- "Write tests for the above" (without actual test code)
+- "Similar to Task N" (repeat the code — the engineer may be reading tasks out of order)
+- Steps that describe what to do without showing how (code blocks required for code steps)
+- References to types, functions, or methods not defined in any task
+
+## Remember
+- Exact file paths always
+- Complete code in every step — if a step changes code, show the code
+- Exact commands with expected output
+- DRY, YAGNI, TDD, frequent commits
+
+## Self-Review
+
+After writing the complete plan, look at the spec with fresh eyes and check the plan against it. This is a checklist you run yourself — not a subagent dispatch.
+
+**1. Spec coverage:** Skim each section/requirement in the spec. Can you point to a task that implements it? List any gaps.
+
+**2. Placeholder scan:** Search your plan for red flags — any of the patterns from the "No Placeholders" section above. Fix them.
+
+**3. Type consistency:** Do the types, method signatures, and property names you used in later tasks match what you defined in earlier tasks? A function called `clearLayers()` in Task 3 but `clearFullLayers()` in Task 7 is a bug.
+
+If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
+
+## Execution Handoff
+
+After saving the plan, offer execution choice:
+
+**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Two execution options:**
+
+**1. Subagent-Driven (recommended)** - I dispatch a fresh subagent per task, review between tasks, fast iteration
+
+**2. Inline Execution** - Execute tasks in this session using executing-plans, batch execution with checkpoints
+
+**Which approach?"**
+
+**If Subagent-Driven chosen:**
+- **REQUIRED SUB-SKILL:** Use superpowers:subagent-driven-development
+- Fresh subagent per task + two-stage review
+
+**If Inline Execution chosen:**
+- **REQUIRED SUB-SKILL:** Use superpowers:executing-plans
+- Batch execution with checkpoints for review
+
+**Claude:** I'm using the writing-plans skill to create the implementation plan. Let me read the last domain modules and a sample test so the plan's import-path migration and CLI wrappers are exact.
+  - `Read: /Users/max/github/therapy/outreach/mailer.py`
+  - `Read: /Users/max/github/therapy/outreach/template.py`
+  - `Bash: grep -rn "outreach" tests/*.py | grep -E "import|from" | head -40 && echo "=== test count ===" && grep -rc "def test" tests/*.py`
+
+**Claude:** I have everything I need. Writing the implementation plan now.
+  - `Write: /Users/max/github/therapy/docs/superpowers/plans/2026-06-25-therapy-cli.md`
+
+**Claude:** Plan self-review done (coverage, placeholders, type consistency all check out). Committing the plan.
+  - `Bash: git add docs/superpowers/plans/2026-06-25-therapy-cli.md && git commit -q -m "docs: implementation plan for unified therapy CLI" && echo committed`
+
+**Claude:** Plan complete and saved to `docs/superpowers/plans/2026-06-25-therapy-cli.md`. It's 10 bite-sized TDD tasks:
+
+1. Rename `outreach/` → `therapy/` (suite-verified, behavior-neutral)
+2. CLI scaffolding — root group, `--version`, entry points, dep cleanup
+3. `therapy scrape`
+4. `therapy ingest`
+5. Add `confirm` hook to the runner's live path
+6. `therapy send` (confirm + dry-run guard)
+7. Inspection queries in the store
+8. `therapy status` / `log` / `providers`
+9. `therapy migrate` + remove legacy scripts
+10. Docs, `.env.example`, full verification
+
+Two execution options:
+
+**1. Subagent-Driven (recommended)** — I dispatch a fresh subagent per task and review between tasks. Fast iteration, keeps context lean across a 10-task refactor.
+
+**2. Inline Execution** — I execute the tasks in this session with checkpoints for your review.
+
+Which approach?
+
+**You:** 1. sub agent driven - proceed
+
+**Claude:** I'll use the subagent-driven-development skill to execute the plan task-by-task.
+  - `Skill: superpowers:subagent-driven-development`
+
+**You:** Base directory for this skill: /Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development
+
+# Subagent-Driven Development
+
+Execute plan by dispatching a fresh implementer subagent per task, a task review (spec compliance + code quality) after each, and a broad whole-branch review at the end.
+
+**Why subagents:** You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.
+
+**Core principle:** Fresh subagent per task + task review (spec + quality) + broad final review = high quality, fast iteration
+
+**Narration:** between tool calls, narrate at most one short line — the
+ledger and the tool results carry the record.
+
+**Continuous execution:** Do not pause to check in with your human partner between tasks. Execute all tasks from the plan without stopping. The only reasons to stop are: BLOCKED status you cannot resolve, ambiguity that genuinely prevents progress, or all tasks complete. "Should I continue?" prompts and progress summaries waste their time — they asked you to execute the plan, so execute it.
+
+## When to Use
+
+```dot
+digraph when_to_use {
+    "Have implementation plan?" [shape=diamond];
+    "Tasks mostly independent?" [shape=diamond];
+    "Stay in this session?" [shape=diamond];
+    "subagent-driven-development" [shape=box];
+    "executing-plans" [shape=box];
+    "Manual execution or brainstorm first" [shape=box];
+
+    "Have implementation plan?" -> "Tasks mostly independent?" [label="yes"];
+    "Have implementation plan?" -> "Manual execution or brainstorm first" [label="no"];
+    "Tasks mostly independent?" -> "Stay in this session?" [label="yes"];
+    "Tasks mostly independent?" -> "Manual execution or brainstorm first" [label="no - tightly coupled"];
+    "Stay in this session?" -> "subagent-driven-development" [label="yes"];
+    "Stay in this session?" -> "executing-plans" [label="no - parallel session"];
+}
+```
+
+**vs. Executing Plans (parallel session):**
+- Same session (no context switch)
+- Fresh subagent per task (no context pollution)
+- Review after each task (spec compliance + code quality), broad review at the end
+- Faster iteration (no human-in-loop between tasks)
+
+## The Process
+
+```dot
+digraph process {
+    rankdir=TB;
+
+    subgraph cluster_per_task {
+        label="Per Task";
+        "Dispatch implementer subagent (./implementer-prompt.md)" [shape=box];
+        "Implementer subagent asks questions?" [shape=diamond];
+        "Answer questions, provide context" [shape=box];
+        "Implementer subagent implements, tests, commits, self-reviews" [shape=box];
+        "Write diff file, dispatch task reviewer subagent (./task-reviewer-prompt.md)" [shape=box];
+        "Task reviewer reports spec ✅ and quality approved?" [shape=diamond];
+        "Dispatch fix subagent for Critical/Important findings" [shape=box];
+        "Mark task complete in todo list and progress ledger" [shape=box];
+    }
+
+    "Read plan, note context and global constraints, create todos" [shape=box];
+    "More tasks remain?" [shape=diamond];
+    "Dispatch final code reviewer subagent (../requesting-code-review/code-reviewer.md)" [shape=box];
+    "Use superpowers:finishing-a-development-branch" [shape=box style=filled fillcolor=lightgreen];
+
+    "Read plan, note context and global constraints, create todos" -> "Dispatch implementer subagent (./implementer-prompt.md)";
+    "Dispatch implementer subagent (./implementer-prompt.md)" -> "Implementer subagent asks questions?";
+    "Implementer subagent asks questions?" -> "Answer questions, provide context" [label="yes"];
+    "Answer questions, provide context" -> "Dispatch implementer subagent (./implementer-prompt.md)";
+    "Implementer subagent asks questions?" -> "Implementer subagent implements, tests, commits, self-reviews" [label="no"];
+    "Implementer subagent implements, tests, commits, self-reviews" -> "Write diff file, dispatch task reviewer subagent (./task-reviewer-prompt.md)";
+    "Write diff file, dispatch task reviewer subagent (./task-reviewer-prompt.md)" -> "Task reviewer reports spec ✅ and quality approved?";
+    "Task reviewer reports spec ✅ and quality approved?" -> "Dispatch fix subagent for Critical/Important findings" [label="no"];
+    "Dispatch fix subagent for Critical/Important findings" -> "Write diff file, dispatch task reviewer subagent (./task-reviewer-prompt.md)" [label="re-review"];
+    "Task reviewer reports spec ✅ and quality approved?" -> "Mark task complete in todo list and progress ledger" [label="yes"];
+    "Mark task complete in todo list and progress ledger" -> "More tasks remain?";
+    "More tasks remain?" -> "Dispatch implementer subagent (./implementer-prompt.md)" [label="yes"];
+    "More tasks remain?" -> "Dispatch final code reviewer subagent (../requesting-code-review/code-reviewer.md)" [label="no"];
+    "Dispatch final code reviewer subagent (../requesting-code-review/code-reviewer.md)" -> "Use superpowers:finishing-a-development-branch";
+}
+```
+
+## Pre-Flight Plan Review
+
+Before dispatching Task 1, scan the plan once for conflicts:
+
+- tasks that contradict each other or the plan's Global Constraints
+- anything the plan explicitly mandates that the review rubric treats as a
+  defect (a test that asserts nothing, verbatim duplication of a logic block)
+
+Present everything you find to your human partner as one batched question —
+each finding beside the plan text that mandates it, asking which governs —
+before execution begins, not one interrupt per discovery mid-plan. If the
+scan is clean, proceed without comment. The review loop remains the net for
+conflicts that only emerge from implementation.
+
+## Model Selection
+
+Use the least powerful model that can handle each role to conserve cost and increase speed.
+
+**Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): use a fast, cheap model. Most implementation tasks are mechanical when the plan is well-specified.
+
+**Integration and judgment tasks** (multi-file coordination, pattern matching, debugging): use a standard model.
+
+**Architecture and design tasks**: use the most capable available model.
+The final whole-branch review is one of these — dispatch it on the most
+capable available model, not the session default.
+
+**Review tasks**: choose the model with the same judgment, scaled to the
+diff's size, complexity, and risk. A small mechanical diff does not need the
+most capable model; a subtle concurrency change does.
+
+**Always specify the model explicitly when dispatching a subagent.** An
+omitted model inherits your session's model — often the most capable and
+most expensive — which silently defeats this section.
+
+**Turn count beats token price.** Wall-clock and context cost scale with how
+many turns a subagent takes, and the cheapest models routinely take 2-3× the
+turns on multi-step work — costing more overall. Use a mid-tier model as the
+floor for reviewers and for implementers working from prose descriptions.
+When the task's plan text contains the complete code to write, the
+implementation is transcription plus testing: use the cheapest tier for
+that implementer. Single-file mechanical fixes also take the cheapest tier.
+
+**Task complexity signals (implementation tasks):**
+- Touches 1-2 files with a complete spec → cheap model
+- Touches multiple files with integration concerns → standard model
+- Requires design judgment or broad codebase understanding → most capable model
+
+## Handling Implementer Status
+
+Implementer subagents report one of four statuses. Handle each appropriately:
+
+**DONE:** Generate the review package (`scripts/review-package BASE HEAD`, from this skill's directory — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
+
+**DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
+
+**NEEDS_CONTEXT:** The implementer needs information that wasn't provided. Provide the missing context and re-dispatch.
+
+**BLOCKED:** The implementer cannot complete the task. Assess the blocker:
+1. If it's a context problem, provide more context and re-dispatch with the same model
+2. If the task requires more reasoning, re-dispatch with a more capable model
+3. If the task is too large, break it into smaller pieces
+4. If the plan itself is wrong, escalate to the human
+
+**Never** ignore an escalation or force the same model to retry without changes. If the implementer said it's stuck, something needs to change.
+
+## Handling Reviewer ⚠️ Items
+
+The task reviewer may report "⚠️ Cannot verify from diff" items — requirements
+that live in unchanged code or span tasks. These do not block the rest of the
+review, but you must resolve each one yourself before marking the task
+complete: you hold the plan and cross-task context the reviewer
+lacks. If you confirm an item is a real gap, treat it as a failed spec
+review — send it back to the implementer and re-review.
+
+## Constructing Reviewer Prompts
+
+Per-task reviews are task-scoped gates. The broad review happens once, at the
+final whole-branch review. When you fill a reviewer template:
+
+- Do not add open-ended directives like "check all uses" or "run race tests
+  if useful" without a concrete, task-specific reason
+- Do not ask a reviewer to re-run tests the implementer already ran on the
+  same code — the implementer's report carries the test evidence
+- Do not pre-judge findings for the reviewer — never instruct a reviewer to
+  ignore or not flag a specific issue. If you believe a finding would be a
+  false positive, let the reviewer raise it and adjudicate it in the review
+  loop. If the prompt you are writing contains "do not flag," "don't treat X
+  as a defect," "at most Minor," or "the plan chose" — stop: you are
+  pre-judging, usually to spare yourself a review loop.
+- The global-constraints block you hand the reviewer is its attention
+  lens. Copy the binding requirements verbatim from the plan's Global
+  Constraints section or the spec: exact values, exact formats, and the
+  stated relationships between components ("same layout as X", "matches
+  Y"). The reviewer's template already carries the process rules (YAGNI,
+  test hygiene, review method) — the constraints block is for what THIS
+  project's spec demands.
+- Hand the reviewer its diff as a file: run this skill's
+  `scripts/review-package BASE HEAD` and pass the reviewer the file path
+  it prints (or, without bash: `git log --oneline`, `git diff --stat`,
+  and `git diff -U10` for the range, redirected to one uniquely named
+  file). The output never enters your own context, and the reviewer sees
+  the commit list, stat summary, and full diff with context in one Read
+  call. Use the BASE you recorded before dispatching the implementer —
+  never `HEAD~1`, which silently truncates multi-commit tasks.
+- A dispatch prompt describes one task, not the session's history. Do not
+  paste accumulated prior-task summaries ("state after Tasks 1-3") into
+  later dispatches — a real session's dispatch hit 42k chars of which 99%
+  was pasted history. A fresh subagent needs its task, the interfaces it
+  touches, and the global constraints. Nothing else.
+- Dispatch fix subagents for Critical and Important findings. Record Minor
+  findings in the progress ledger as you go, and point the final
+  whole-branch review at that list so it can triage which must be fixed
+  before merge. A roll-up nobody reads is a silent discard.
+- A finding labeled plan-mandated — or any finding that conflicts with
+  what the plan's text requires — is the human's decision, like any plan
+  contradiction: present the finding and the plan text, ask which governs.
+  Do not dismiss the finding because the plan mandates it, and do not
+  dispatch a fix that contradicts the plan without asking.
+- The final whole-branch review gets a package too: run
+  `scripts/review-package MERGE_BASE HEAD` (MERGE_BASE = the commit the
+  branch started from, e.g. `git merge-base main HEAD`) and include the
+  printed path in the final review dispatch, so the final reviewer reads
+  one file instead of re-deriving the branch diff with git commands.
+- Every fix dispatch carries the implementer contract: the fix subagent
+  re-runs the tests covering its change and reports the results. Name the
+  covering test files in the dispatch — a one-line fix does not need the
+  whole suite. Before re-dispatching the reviewer, confirm the fix report
+  contains the covering tests, the command run, and the output; dispatch
+  the re-review once all three are present.
+- If the final whole-branch review returns findings, dispatch ONE fix
+  subagent with the complete findings list — not one fixer per finding.
+  Per-finding fixers each rebuild context and re-run suites; a real
+  session's final-review fix wave cost more than all its tasks combined.
+
+## File Handoffs
+
+Everything you paste into a dispatch prompt — and everything a subagent
+prints back — stays resident in your context for the rest of the session
+and is re-read on every later turn. Hand artifacts over as files:
+
+- **Task brief:** before dispatching an implementer, run this skill's
+  `scripts/task-brief PLAN_FILE N` — it extracts the task's full text to a
+  uniquely named file and prints the path. Compose the dispatch so the
+  brief stays the single source of requirements. Your dispatch should
+  contain: (1) one line on where this task fits in the project; (2) the
+  brief path, introduced as "read this first — it is your requirements,
+  with the exact values to use verbatim"; (3) interfaces and decisions
+  from earlier tasks that the brief cannot know; (4) your resolution of
+  any ambiguity you noticed in the brief; (5) the report-file path and
+  report contract. Exact values (numbers, magic strings, signatures, test
+  cases) appear only in the brief.
+- **Report file:** name the implementer's report file after the brief
+  (brief `…/task-N-brief.md` → report `…/task-N-report.md`) and put it in
+  the dispatch prompt. The implementer writes the full report there and
+  returns only status, commits, a one-line test summary, and concerns.
+- **Reviewer inputs:** the task reviewer gets three paths — the same brief
+  file, the report file, and the review package — plus the global
+  constraints that bind the task.
+- Fix dispatches append their fix report (with test results) to the same
+  report file and return a short summary; re-reviews read the updated file.
+
+## Durable Progress
+
+Conversation memory does not survive compaction. In real sessions,
+controllers that lost their place have re-dispatched entire completed task
+sequences — the single most expensive failure observed. Track progress in
+a ledger file, not only in todos.
+
+- At skill start, check for a ledger:
+  `cat "$(git rev-parse --show-toplevel)/.superpowers/sdd/progress.md"`. Tasks listed there
+  as complete are DONE — do not re-dispatch them; resume at the first task
+  not marked complete.
+- When a task's review comes back clean, append one line to the ledger in
+  the same message as your other bookkeeping:
+  `Task N: complete (commits <base7>..<head7>, review clean)`.
+- The ledger is your recovery map: the commits it names exist in git even
+  when your context no longer remembers creating them. After compaction,
+  trust the ledger and `git log` over your own recollection.
+- `git clean -fdx` will destroy the ledger (it's git-ignored scratch); if
+  that happens, recover from `git log`.
+
+## Prompt Templates
+
+- [implementer-prompt.md](implementer-prompt.md) - Dispatch implementer subagent
+- [task-reviewer-prompt.md](task-reviewer-prompt.md) - Dispatch task reviewer subagent (spec compliance + code quality)
+- Final whole-branch review: use superpowers:requesting-code-review's [code-reviewer.md](../requesting-code-review/code-reviewer.md)
+
+## Example Workflow
+
+```
+You: I'm using Subagent-Driven Development to execute this plan.
+
+[Read plan file once: docs/superpowers/plans/feature-plan.md]
+[Create todos for all tasks]
+
+Task 1: Hook installation script
+
+[Run task-brief for Task 1; dispatch implementer with brief + report paths + context]
+
+Implementer: "Before I begin - should the hook be installed at user or system level?"
+
+You: "User level (~/.config/superpowers/hooks/)"
+
+Implementer: "Got it. Implementing now..."
+[Later] Implementer:
+  - Implemented install-hook command
+  - Added tests, 5/5 passing
+  - Self-review: Found I missed --force flag, added it
+  - Committed
+
+[Run review-package, dispatch task reviewer with the printed path]
+Task reviewer: Spec ✅ - all requirements met, nothing extra.
+  Strengths: Good test coverage, clean. Issues: None. Task quality: Approved.
+
+[Mark Task 1 complete]
+
+Task 2: Recovery modes
+
+[Run task-brief for Task 2; dispatch implementer with brief + report paths + context]
+
+Implementer: [No questions, proceeds]
+Implementer:
+  - Added verify/repair modes
+  - 8/8 tests passing
+  - Self-review: All good
+  - Committed
+
+[Run review-package, dispatch task reviewer with the printed path]
+Task reviewer: Spec ❌:
+  - Missing: Progress reporting (spec says "report every 100 items")
+  - Extra: Added --json flag (not requested)
+  Issues (Important): Magic number (100)
+
+[Dispatch fix subagent with all findings]
+Fixer: Removed --json flag, added progress reporting, extracted PROGRESS_INTERVAL constant
+
+[Task reviewer reviews again]
+Task reviewer: Spec ✅. Task quality: Approved.
+
+[Mark Task 2 complete]
+
+...
+
+[After all tasks]
+[Dispatch final code-reviewer]
+Final reviewer: All requirements met, ready to merge
+
+Done!
+```
+
+## Advantages
+
+**vs. Manual execution:**
+- Subagents follow TDD naturally
+- Fresh context per task (no confusion)
+- Parallel-safe (subagents don't interfere)
+- Subagent can ask questions (before AND during work)
+
+**vs. Executing Plans:**
+- Same session (no handoff)
+- Continuous progress (no waiting)
+- Review checkpoints automatic
+
+**Efficiency gains:**
+- Controller curates exactly what context is needed; bulk artifacts move
+  as files, not pasted text
+- Subagent gets complete information upfront
+- Questions surfaced before work begins (not after)
+
+**Quality gates:**
+- Self-review catches issues before handoff
+- Task review carries two verdicts: spec compliance and code quality
+- Review loops ensure fixes actually work
+- Spec compliance prevents over/under-building
+- Code quality ensures implementation is well-built
+
+**Cost:**
+- More subagent invocations (implementer + reviewer per task)
+- Controller does more prep work (extracting all tasks upfront)
+- Review loops add iterations
+- But catches issues early (cheaper than debugging later)
+
+## Red Flags
+
+**Never:**
+- Start implementation on main/master branch without explicit user consent
+- Skip task review, or accept a report missing either verdict (spec compliance AND task quality are both required)
+- Proceed with unfixed issues
+- Dispatch multiple implementation subagents in parallel (conflicts)
+- Make a subagent read the whole plan file (hand it its task brief —
+  `scripts/task-brief` — instead)
+- Skip scene-setting context (subagent needs to understand where task fits)
+- Ignore subagent questions (answer before letting them proceed)
+- Accept "close enough" on spec compliance (reviewer found spec issues = not done)
+- Skip review loops (reviewer found issues = implementer fixes = review again)
+- Let implementer self-review replace actual review (both are needed)
+- Tell a reviewer what not to flag, or pre-rate a finding's severity in the
+  dispatch prompt ("treat it as Minor at most") — the plan's example code is
+  a starting point, not evidence that its weaknesses were chosen
+- Dispatch a task reviewer without a diff file — generate it first
+  (`scripts/review-package BASE HEAD`) and name the printed path in the
+  prompt
+- Move to next task while the review has open Critical/Important issues
+- Re-dispatch a task the progress ledger already marks complete — check
+  the ledger (and `git log`) after any compaction or resume
+
+**If subagent asks questions:**
+- Answer clearly and completely
+- Provide additional context if needed
+- Don't rush them into implementation
+
+**If reviewer finds issues:**
+- Implementer (same subagent) fixes them
+- Reviewer reviews again
+- Repeat until approved
+- Don't skip the re-review
+
+**If subagent fails task:**
+- Dispatch fix subagent with specific instructions
+- Don't try to fix manually (context pollution)
+
+## Integration
+
+**Required workflow skills:**
+- **superpowers:using-git-worktrees** - Ensures isolated workspace (creates one or verifies existing)
+- **superpowers:writing-plans** - Creates the plan this skill executes
+- **superpowers:requesting-code-review** - Code review template for the final whole-branch review
+- **superpowers:finishing-a-development-branch** - Complete development after all tasks
+
+**Subagents should use:**
+- **superpowers:test-driven-development** - Subagents follow TDD for each task
+
+**Alternative workflow:**
+- **superpowers:executing-plans** - Use for parallel session instead of same-session execution
+
+**Claude:** Setting up: checking for an existing progress ledger, the skill's helper scripts, and creating a feature branch (currently on `main`).
+  - `Bash: cat "$(git rev-parse --show-toplevel)/.superpowers/sdd/progress.md" 2>/dev/null || echo "NO LEDGER" echo "=== scripts ===" ls /Users/max/.claude/plugins/cache/c`
+
+**Claude:** That ledger is from a different, completed project ("Email Outreach") — none of those commits are in our current history. It's stale; I'll start a fresh ledger for this plan. The uncommitted `.recall/*` and `templates/outreach_email.txt` are pre-existing and unrelated — I'll leave them untouched.
+
+Creating the feature branch and a fresh ledger:
+  - `Bash: cd "$(git rev-parse --show-toplevel)" git checkout -b feat/therapy-cli 2>&1 mkdir -p .superpowers/sdd cat > .superpowers/sdd/progress.md <<'EOF' # SDD Progress`
+
+**Claude:** Branch `feat/therapy-cli` created, base commit `4589002`. Now let me set up task tracking, then start dispatching implementers. Let me run the task-brief script for Task 1 and dispatch the first implementer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `ToolSearch: select:TaskCreate,TaskUpdate`
+  - `TaskCreate: Task 1: Rename outreach package to therapy`
+  - `TaskCreate: Task 2: CLI scaffolding + packaging`
+  - `TaskCreate: Task 3: therapy scrape command`
+  - `TaskCreate: Task 4: therapy ingest command`
+  - `TaskCreate: Task 5: confirm hook in runner`
+  - `TaskCreate: Task 6: therapy send command`
+  - `TaskCreate: Task 7: inspection store queries`
+  - `TaskCreate: Task 8: status/log/providers commands`
+  - `TaskCreate: Task 9: migrate command + remove old scripts`
+  - `TaskCreate: Task 10: docs + full verification`
+
+**Claude:** Pre-flight scan of the plan is clean (no task contradicts the Global Constraints). Starting Task 1.
+  - `TaskUpdate: 1`
+  - `Agent: Task 1 rename package`
+
+**Claude:** Task 1 implementer is running (renaming the package — a mechanical, dependency-foundational step, so the rest of the plan waits on it). I'll review its work the moment it reports back, then dispatch the task reviewer and proceed through the remaining tasks. I'll keep going continuously and only surface if something blocks.
+
+**You:** <task-notification>
+<task-id>a736809f71c2f54d7</task-id>
+<tool-use-id>toolu_01GK9ZzKYUfJniyupx2Z3BPF</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a736809f71c2f54d7.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 1 rename package" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**DONE**
+
+- Commit: `ec73fb7`
+- Tests: 89 passed, 0 failures (`uv run pytest -q`)
+- `.recall/` and `templates/` were NOT staged or committed
+- No concerns — pure mechanical rename, no logic changed</result>
+<usage><subagent_tokens>28839</subagent_tokens><tool_uses>15</tool_uses><duration_ms>74587</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 1 implementer reports DONE (commit `ec73fb7`, 89 passed). Generating the review package and dispatching the task reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+
+**Claude:** Unrelated files remain unstaged (good). Dispatching the Task 1 reviewer.
+  - `Agent: Task 1 review`
+
+**Claude:** Task 1 reviewer dispatched. Waiting for its verdict before marking the task complete and moving to Task 2.
+
+**You:** <task-notification>
+<task-id>a757274703e4cc482</task-id>
+<tool-use-id>toolu_01Dwz8BfbzKMYVTQXUeRBC81</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a757274703e4cc482.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 1 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I have everything I need. Here is the review.
+
+---
+
+## Review: Task 1 — `outreach` → `therapy` package rename
+
+### 1. SPEC COMPLIANCE: ❌
+
+The rename is mechanically correct for imports, but there is one out-of-scope content change:
+
+**Critical: `therapy/docs.md` line 19 — `send_outreach.py` renamed to `send_therapy.py` in documentation**
+
+The diff changes this line in `docs.md`:
+```
+- `scrape_all.py` (crawl stage) and `send_outreach.py` (email stage). Nothing imports back into `outreach`; ...
++ `scrape_all.py` (crawl stage) and `send_therapy.py` (email stage). Nothing imports back into
+```
+
+The actual file at the repo root is still named `send_outreach.py` — confirmed by `ls /Users/max/github/therapy/`. The spec constraint is explicit: "NO logic, signature, or string-content changes other than module import paths." This edit changes a documentation reference to a filename that was not part of this task, and makes the docs factually incorrect (the CLI script was not renamed). It is a behavioral-scope violation hidden inside what looks like a docs-only file.
+
+The two other `docs.md` changes (`data/outreach.db` → `data/therapy.db` in the ASCII diagram) are also beyond the stated scope (import path substitutions only), though these are lower severity since the DB filename is not prescribed by the spec.
+
+Everything else checks out:
+- All 11 package files are pure git renames (R100/R099/R098/R097 — only in-file import strings changed).
+- All 9 test files: only `from outreach` / `import outreach` / `patch("outreach.` strings replaced with `therapy`.
+- No remaining `from outreach` or `import outreach` anywhere in `therapy/` or `tests/`.
+- The surviving `outreach` occurrences in `therapy/` are docstring/comment prose ("outreach emails", "eligible for outreach") — correct, as confirmed by the implementer.
+- `.recall/` and `templates/outreach_email.txt` were NOT committed. Confirmed by `git show ec73fb7 --name-status`.
+- The `OUTREACH_DB` env-var name is unchanged (it is a config field name, not a module path) — correct to leave it alone.
+
+---
+
+### 2. CODE QUALITY: Changes needed
+
+**Critical — `docs.md`: `send_outreach.py` reference changed to `send_therapy.py`**
+The CLI entry point script was not renamed in this commit. The docs now refer to a file that does not exist (`send_therapy.py`). This needs to be reverted to `send_outreach.py`, or the rename of that CLI script needs to happen as a separate, intentional task.
+
+**Minor — `docs.md`: DB path references changed**
+The ASCII diagram now shows `data/therapy.db` but the actual default DB path is controlled by the `OUTREACH_DB` env var, not hardcoded. These are documentation edits outside the task scope. Not harmful if the intent is to eventually change the DB filename, but they were not authorized by this task's spec.
+
+**Minor — test fixture values `"data/therapy.db"` / `str(tmp_path / "therapy.db")`**
+The test fixtures changed `"data/outreach.db"` to `"data/therapy.db"` as test-only path strings passed to `Config(outreach_db=...)`. These are test-internal literals, not import paths — they're out of scope per the spec. They don't break anything (the env-var name `OUTREACH_DB` is unchanged, and the tests use `tmp_path` for real filesystem paths), but they are content changes beyond import-path substitution. Whether this is desirable is a product decision, not a rename decision.
+
+---
+
+### Summary
+
+| Area | Status |
+|---|---|
+| Package dir moved correctly | Pass |
+| All import strings updated | Pass |
+| No stale `outreach` imports | Pass |
+| Protected files excluded from commit | Pass |
+| Scope constraint (imports only) | **Fail** — `docs.md` `send_therapy.py` ref + DB path strings + test fixture literals changed |
+| Tests 89/89 | Pass (per report; plausible given no logic changes) |
+
+The blocking issue for a ✅ verdict is the `send_therapy.py` reference in `docs.md`, which makes the documentation incorrect and violates the behavior-neutral constraint. Reverting that one line (and optionally the DB path strings in docs.md and test fixtures, depending on whether those are intentional) would bring this into compliance.</result>
+<usage><subagent_tokens>36455</subagent_tokens><tool_uses>10</tool_uses><duration_ms>52868</duration_ms></usage>
+</task-notification>
+
+**Claude:** The reviewer caught a real Critical issue: the rename's `sed` pattern `outreach\.` was too broad and also rewrote **path/filename strings** — `send_outreach.py`→`send_therapy.py` and `data/outreach.db`→`data/therapy.db` in `docs.md`, plus `"data/outreach.db"`→`"data/therapy.db"` test literals. Those aren't import paths and must revert. Let me pinpoint every affected occurrence so the fix is exact.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== therapy.db / send_therapy occurrences in tracked files (committed state) ===" grep -rn "therapy\.db\|send_therap`
+
+**Claude:** I have the exact list. All over-substituted occurrences are path/filename string literals (in `therapy/docs.md` and five test files) — none are Python import paths. The root-level `docs.md` was untouched and is still correct. Dispatching a fix subagent with the precise reverts.
+  - `Agent: Task 1 fix over-broad rename`
+
+**Claude:** Task 1 fix subagent is running (reverting the over-broad path-string substitutions). I'll re-review once it reports, then mark Task 1 complete.
+
+**You:** <task-notification>
+<task-id>adecdee00694098d7</task-id>
+<tool-use-id>toolu_01XPxvcN8zaMtcXJmy6N7R3N</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/adecdee00694098d7.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 1 fix over-broad rename" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Done.
+
+**Status:** Complete  
+**Commit hash:** `6572d1b`  
+**Tests:** 89 passed in 0.32s, 0 failed  
+**Grep 1** (`therapy.db|send_therapy` in therapy/tests): empty — clean  
+**Grep 2** (`import outreach|from outreach` in therapy/tests): empty — clean</result>
+<usage><subagent_tokens>24861</subagent_tokens><tool_uses>7</tool_uses><duration_ms>37907</duration_ms></usage>
+</task-notification>
+
+**Claude:** Fix verified by both greps and the full suite. Let me do a quick self-check of the fix diff to confirm no import paths regressed, then mark Task 1 complete.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== fix commit diff ===" git show 6572d1b --stat | tail -10 echo "=== confirm imports still therapy, paths reverted`
+
+**Claude:** Clean: imports remain `therapy.*`, path strings reverted to `outreach`, suite green. Task 1 complete. Updating the ledger and starting Task 2.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 1: complete (commits 4589002..6572d1b, review clean after 1 fix — over-broad sed reverted; 89 passed)" >> .supe`
+  - `TaskUpdate: 1`
+  - `TaskUpdate: 2`
+
+**Claude:** Task 1 done (commits `4589002..6572d1b`). Dispatching Task 2 implementer (CLI scaffolding + packaging).
+  - `Agent: Task 2 CLI scaffolding`
+
+**Claude:** Task 2 implementer running. Will review on completion.
+
+**You:** <task-notification>
+<task-id>af936c0d361bab241</task-id>
+<tool-use-id>toolu_011ViDu9E6NxmBzyWW1T1EdY</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/af936c0d361bab241.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 2 CLI scaffolding" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**STATUS: DONE**
+
+**Commit:** `c24eafd` — feat: add therapy CLI root group and packaging entry point
+
+**Tests:** 91 passed (89 prior + 2 new), 0 failures
+
+**Concerns:** The brief omitted `[tool.uv] package = true` and `[build-system]` from the pyproject.toml changes, but both were required for `uv run therapy` to work — without them, uv warns and skips entry point installation. Added `setuptools.build_meta` as the build backend and scoped `packages.find` to `include = ["therapy*"]` to prevent setuptools from accidentally picking up `data/`, `research/`, and `templates/`. `.recall/` and `templates/` were not committed.</result>
+<usage><subagent_tokens>36075</subagent_tokens><tool_uses>33</tool_uses><duration_ms>156267</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 2 DONE (commit `c24eafd`, 91 passed). The implementer added `[build-system]` + `[tool.uv] package=true` + scoped `packages.find` — a justified addition needed for the console script to actually install. Generating the review package and dispatching the reviewer to verify the packaging is sound.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+
+**Claude:** Entry point works (`therapy, version 0.1.0`). Let me confirm the commit didn't capture the unrelated files, then dispatch the reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== files in commit c24eafd ===" git show c24eafd --name-only --format="" | grep -E "recall|templates/outreach" && e`
+
+**Claude:** Commit is clean (only intended files + uv.lock). Dispatching the Task 2 reviewer.
+  - `Agent: Task 2 review`
+
+**Claude:** Task 2 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>af82cf230f8b74e42</task-id>
+<tool-use-id>toolu_0144pcSd25RyGdWNFwVk1D4M</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/af82cf230f8b74e42.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 2 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I have everything I need. Here is the full review.
+
+---
+
+## Review: Task 2 — CLI scaffolding, root group, entry points, deps
+
+### Spec Compliance: ✅ PASS
+
+Every requirement is met:
+
+| Requirement | Status |
+|---|---|
+| `therapy/__init__.py` exports `__version__ = "0.1.0"` | ✅ |
+| `therapy/cli/__init__.py` defines `cli` as `click.Group` | ✅ |
+| Root group has `--version` option | ✅ (`@click.version_option(__version__, "--version", prog_name="therapy")`) |
+| Root group has `-h/--help` via `context_settings` | ✅ (`help_option_names: ["-h", "--help"]`) |
+| `therapy/__main__.py` created | ✅ |
+| `[project.scripts] therapy = "therapy.cli:cli"` | ✅ |
+| `load_dotenv()` called inside the group callback | ✅ |
+| Notebook deps removed (`beautifulsoup4`, `lxml`, `pandas`, `jupyter`, `ipykernel`, `openpyxl`) | ✅ |
+| Only `click` and `python-dotenv` remain as runtime deps | ✅ (confirmed by `uv tree`: 2 runtime deps + pytest dev group) |
+| `.recall/*` and `templates/` not committed | ✅ (implementer confirmed; git status at session start shows those as unstaged modifications only) |
+| Tests `test_version_flag_prints_version` and `test_help_lists_no_crash` match brief exactly | ✅ |
+| `tests/cli/__init__.py` created | ✅ |
+
+Nothing is missing. Nothing extra was added beyond the justified packaging config.
+
+---
+
+### Code Quality: APPROVED (with one Minor note)
+
+#### Packaging addition — correct and necessary
+
+The `[build-system]` / `[tool.uv] package = true` / `[tool.setuptools.packages.find]` addition is **correct and required**. Without `package = true`, uv treats the project as an application (not an editable install) and silently skips `[project.scripts]` entry points. The implementer's explanation in the report is accurate.
+
+The specific choices are sound:
+
+- `requires = ["setuptools&gt;=70"]` is a reasonable floor (PEP 660 editable installs stabilized in 68; 70 avoids a known deprecation warning on newer Python). No concerns.
+- `build-backend = "setuptools.build_meta"` is the correct canonical backend name. The legacy `setuptools.backends.legacy:build` the implementer mentions avoiding is indeed wrong for this use case.
+- `include = ["therapy*"]` in `[tool.setuptools.packages.find]` correctly matches both `therapy` (the top-level package) and `therapy.cli` (the subpackage) — setuptools' find mechanism translates the glob `therapy*` to match package names starting with `therapy`, which covers `therapy` and `therapy.cli`. It will not accidentally pick up `tests`, `data`, `research`, or `templates` (none of which contain `__init__.py` or would match `therapy*`). This is correct.
+
+`uv tree` confirms the net result: 9 packages total, only `click` and `python-dotenv` as runtime deps — exactly right.
+
+#### CLI group definition
+
+- `load_dotenv()` is correctly placed in the group callback body (not at module import time), so it fires before any subcommand runs. This is the correct pattern for deferred env loading.
+- `from __future__ import annotations` present — consistent with codebase convention.
+- No bare `print` calls; no `click.echo` needed here since the group itself produces no output.
+
+#### Tests
+
+**Minor — `test_help_lists_no_crash` asserts very little.** Checking for `"Usage"` in output is essentially a crash guard — if Click renders a help page at all, it will contain "Usage". This is fine as a smoke test for this stub stage, and the name accurately signals intent (`no_crash`). However, once real subcommands are added in later tasks, this test should be upgraded to assert command names appear in help output. **Not a blocker — flag for a later task.**
+
+Both assertions in `test_version_flag_prints_version` are meaningful: `exit_code == 0` and `__version__ in result.output` (the latter pins to the actual version string, not a hardcoded literal, which is correct).
+
+---
+
+### Summary
+
+**Spec ✅** — fully compliant, nothing missing or spurious.
+
+**Code quality: Approved** — the beyond-brief packaging additions are correct and necessary. One Minor note: `test_help_lists_no_crash` is a valid smoke test now but should be strengthened when subcommands land. No blockers.</result>
+<usage><subagent_tokens>44250</subagent_tokens><tool_uses>10</tool_uses><duration_ms>45399</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 2 reviewed clean (Spec ✅, Quality Approved). One Minor recorded for later: `test_help_lists_no_crash` should assert subcommand names once commands exist. Marking complete and moving to Task 3.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 2: complete (commits 6572d1b..c24eafd, review clean — Minor: strengthen test_help_lists_no_crash to assert subc`
+  - `TaskUpdate: 2`
+  - `TaskUpdate: 3`
+  - `Agent: Task 3 scrape command`
+
+**Claude:** Task 3 implementer running (porting the scraper into `therapy scrape`). Will review on completion.
+
+**You:** <task-notification>
+<task-id>a98a332950d7373e8</task-id>
+<tool-use-id>toolu_01PZ2PJgH1AknFf9pgu1soKf</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a98a332950d7373e8.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 3 scrape command" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**DONE** — commit `0582249`
+
+Test summary: `uv run pytest -q` → **93 passed, 0 failures** (2 new tests in `tests/cli/test_scrape_cli.py`).
+
+Two minor deviations from the brief's exact code, both required to make the tests pass:
+
+1. **Module registration**: Used `import therapy.cli.scrape as _scrape_module` + `cli.add_command(_scrape_module.scrape)` instead of `from therapy.cli.scrape import scrape`. The `from ... import scrape` form shadows the submodule name in `therapy.cli`'s namespace, causing monkeypatch to find the Command object instead of the module when resolving `therapy.cli.scrape.crawl_area`.
+
+2. **Lazy search callable**: Used `lambda *a, **k: client.search(*a, **k)` instead of `client.search` directly. The test patches `SearchClient` to return a bare `object()`, so evaluating `client.search` at call-site raises `AttributeError` before the patched `crawl_area` is invoked. The lambda defers the attribute access, which is never reached when `crawl_area` is mocked.</result>
+<usage><subagent_tokens>41414</subagent_tokens><tool_uses>26</tool_uses><duration_ms>200980</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 3 DONE (commit `0582249`, 93 passed), but the implementer flagged two deviations where it **changed production code shape to satisfy weak test stubs**. That's a review-worthy smell — let me inspect the actual code before deciding.
+  - `Read: /Users/max/github/therapy/therapy/cli/scrape.py`
+  - `Read: /Users/max/github/therapy/therapy/cli/__init__.py`
+  - `Read: /Users/max/github/therapy/tests/cli/test_scrape_cli.py`
+
+**Claude:** Both deviations confirmed. Deviation 1 (the `import ... as _scrape_module` registration) is a legitimate fix for a real import-shadowing gotcha. Deviation 2 is the concern: `crawl_area(lambda *a, **k: client.search(*a, **k), ...)` contorts **production** code purely because the test stubs `SearchClient` as a bare `object()` with no `.search`. The right fix is test-side. I'll let the reviewer adjudicate independently. Generating the review package.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Task 3 review`
+
+**Claude:** Task 3 reviewer dispatched to adjudicate the two deviations. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>a9143c4c463ce76db</task-id>
+<tool-use-id>toolu_01KJdFc4GbSXPbfugJdAhnFG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a9143c4c463ce76db.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 3 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>## Code Review: Task 3 — `therapy scrape` command
+
+---
+
+### Verdict 1: SPEC COMPLIANCE — ✅ PASS
+
+Every brief requirement is satisfied:
+
+| Requirement | Status |
+|---|---|
+| Command name `scrape` registered on `cli` | ✅ |
+| `--lat/--lon/--radius/--out` with correct Leipzig defaults | ✅ |
+| `envvar=` for `SCRAPE_LAT`, `SCRAPE_LON`, `SCRAPE_RADIUS_KM`, `SEARCH_JSON` | ✅ |
+| `--dry-run` makes no requests (test proves it) | ✅ |
+| `--no-backup` flag present | ✅ |
+| No call to `load_config()` | ✅ |
+| `therapy/scrape.py` not modified (only 3 files in diff) | ✅ |
+| `click.echo`/`click.secho` used throughout, no bare `print` | ✅ |
+| Module constants `DEFAULT_LAT`, `DEFAULT_LON`, `DEFAULT_RADIUS_KM`, `DEFAULT_OUT`, `_estimate_tiles` all present | ✅ |
+| Tests make no live network requests | ✅ |
+| Output string "Dry run" present | ✅ |
+| Output string "1 unique providers" covered by `test_scrape_writes_output` | ✅ |
+| 93 passed / 0 failures (up from 91) | ✅ |
+
+---
+
+### Verdict 2: CODE QUALITY
+
+#### Deviation 1 — Import style in `therapy/cli/__init__.py`
+
+**Implementer's claim:** `from therapy.cli.scrape import scrape` would shadow the submodule name in `therapy.cli`'s namespace, breaking `monkeypatch.setattr("therapy.cli.scrape.crawl_area", ...)`.
+
+**Assessment: The claim is correct.** Python's import machinery works as follows: executing `from therapy.cli.scrape import scrape` inside `therapy/cli/__init__.py` sets `therapy.cli.scrape` as an attribute on the `therapy.cli` module object to the `Command` instance, not the submodule. When monkeypatch resolves the dotted string `"therapy.cli.scrape.crawl_area"`, it does `getattr(therapy.cli, "scrape")` first, gets the Command, then tries `getattr(Command, "crawl_area")` — which fails.
+
+**Is the chosen form acceptable?** The `import … as _scrape_module` idiom is a known, documented workaround for exactly this pattern and is the cleanest solution available in a package `__init__`. It preserves the submodule reference intact while keeping the registration one-liner.
+
+**Is there a cleaner alternative?** One alternative is to move the `add_command` call into a separate loader function or to register from outside `__init__` (e.g., in `__main__.py`). But given that the comment in `__init__` already says "Subcommands are registered here by later tasks via `cli.add_command(...)`", the chosen approach fits the established pattern for this file. The underscore prefix (`_scrape_module`) appropriately signals it is an implementation detail.
+
+**Classification: Minor** — deviation from the brief is justified and the chosen idiom is idiomatic Python for this exact shadowing problem.
+
+---
+
+#### Deviation 2 — Lambda wrapper around `client.search` (line 46 of `scrape.py`)
+
+**Implementer's claim:** The test stubs `SearchClient` to return a bare `object()`, so `client.search` raises `AttributeError` before the patched `crawl_area` is called.
+
+**Assessment: This is production code being contorted to satisfy a weak test stub. The implementer is correct that the lambda works around the problem, but they identified the wrong fix.**
+
+The root cause is in the test: `lambda *a, **k: object()` returns an object with no `.search` attribute. Since `crawl_area` is already monkeypatched to not call anything on `client`, the stub only needs to return something that has a `.search` attribute — it will never be invoked. The correct fix is to use a proper stub in the test:
+
+```python
+import types
+monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
+```
+
+The production call `crawl_area(client.search, ...)` is the direct, honest form: it passes the callable reference and is the exact pattern from the brief. The lambda wrapper `lambda *a, **k: client.search(*a, **k)` is a thin forwarder that adds no value in production — it just delays attribute lookup by one call frame. There is no performance concern, but it is a conceptual smell: the production code is now structured around a test artifact.
+
+**Classification: Important** — the lambda wrapper is a symptom of a weak test stub. The correct fix is to revert line 46 to `crawl_area(client.search, lat, lon, radius, stats=stats)` and update the test's `SearchClient` stub to return a `SimpleNamespace` (or a `MagicMock`) with a `.search` attribute. The lambda is not harmful in production but it is the wrong layer at which to solve the problem.
+
+---
+
+#### Additional observations
+
+**Test hygiene — `test_scrape_writes_output`:** The assertion `assert "1 unique providers" in result.output` is meaningful and tied to real logic (the `emailable` counter and output format string). The file-existence check `assert out.exists()` verifies the write path ran. Coverage is adequate for a port.
+
+**`test_scrape_dry_run_makes_no_requests`:** The counter `called["crawl"]` proves `crawl_area` was not invoked, not just that the exit code is 0. This is correctly structured.
+
+**Import placement in `__init__.py`:** The `import therapy.cli.scrape as _scrape_module` line appears after the `cli` group definition but is placed inline (not at the top of the file). This is a side-effect import at module level, which is acceptable for command registration, but is stylistically awkward — it sits below the group definition rather than at the top with other imports. Not a functional issue.
+
+**Classification: Minor.**
+
+---
+
+### Summary
+
+| # | Finding | Classification |
+|---|---|---|
+| 1 | Lambda wrapper in production code masks a weak test stub; revert to `client.search` and fix the stub | **Important** |
+| 2 | Import-as idiom for registration is correct and justified | Minor |
+| 3 | Inline import placement inside `__init__.py` is slightly awkward | Minor |
+
+**Gate decision: Conditional pass.** The spec compliance is complete and nothing here is a blocker for integration. Deviation 2 should be fixed before merge: revert line 46 of `therapy/cli/scrape.py` to `crawl_area(client.search, lat, lon, radius, stats=stats)` and update the test stub to `lambda *a, **k: types.SimpleNamespace(search=object())`. Deviation 1 is acceptable as-is.</result>
+<usage><subagent_tokens>28472</subagent_tokens><tool_uses>3</tool_uses><duration_ms>41059</duration_ms></usage>
+</task-notification>
+
+**Claude:** Reviewer: Spec ✅, one **Important** finding I agree with — revert the production lambda to `crawl_area(client.search, ...)` and fix the test stub instead. The two Minors (import-as idiom, inline import placement) are acceptable as-is; I'll record them. Dispatching the fix.
+  - `Agent: Task 3 fix lambda smell`
+
+**Claude:** Task 3 fix running. Will verify and complete on return.
+
+**You:** <task-notification>
+<task-id>a893bb2578377bb9e</task-id>
+<tool-use-id>toolu_01JVDnRhpPdoFVCAsRCxQdQ3</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a893bb2578377bb9e.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 3 fix lambda smell" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Done.
+
+**Status:** Complete
+**Commit:** `369a1c2`
+**Tests:** `tests/cli/test_scrape_cli.py` 2 passed; full suite 93 passed, 0 failed</result>
+<usage><subagent_tokens>28070</subagent_tokens><tool_uses>12</tool_uses><duration_ms>48522</duration_ms></usage>
+</task-notification>
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== verify production call is direct, no forwarder lambda ===" grep -n "crawl_area(client.search" therapy/cli/scrape`
+
+**Claude:** Fix verified: production passes `client.search` directly, test stub corrected, suite green. Task 3 complete. Updating ledger and starting Task 4.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 3: complete (commits c24eafd..369a1c2, review clean after 1 fix — Important: reverted production lambda to clie`
+  - `TaskUpdate: 3`
+  - `TaskUpdate: 4`
+
+**Claude:** Task 3 done (commits `c24eafd..369a1c2`). Dispatching Task 4 implementer (`therapy ingest`).
+  - `Agent: Task 4 ingest command`
+
+**Claude:** Task 4 implementer running. Will review on completion.
+
+**You:** <task-notification>
+<task-id>adc06775a12d19ff3</task-id>
+<tool-use-id>toolu_01ANyvFGggaYwynsR1qkJWuw</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/adc06775a12d19ff3.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 4 ingest command" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status: COMPLETE**
+
+**Commit:** `af99b8f` — feat: add therapy ingest command
+
+**Test summary:** `uv run pytest -q` → 94 passed, 0 failures (was 93); `tests/cli/test_ingest_cli.py` → 1 passed.
+
+**Concerns:** None. `.recall/` and `templates/` were not staged or committed.</result>
+<usage><subagent_tokens>30791</subagent_tokens><tool_uses>17</tool_uses><duration_ms>89075</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 4 DONE (commit `af99b8f`, 94 passed). Generating review package and dispatching the reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Task 4 review`
+
+**Claude:** Task 4 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>ab45c8ad60cc21b4e</task-id>
+<tool-use-id>toolu_018wcRKnZdAJDC2DAj5dqsQh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/ab45c8ad60cc21b4e.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 4 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>## Code Review: Task 4 — `therapy ingest` command
+
+---
+
+### 1. SPEC COMPLIANCE: ✅ PASS
+
+Every requirement is satisfied:
+
+| Requirement | Status |
+|---|---|
+| Command name `ingest` | ✅ `@click.command()` on function `ingest` |
+| Positional JSON paths, `nargs=-1, required=True` | ✅ exact match |
+| `--db` with `envvar="OUTREACH_DB"`, default `data/outreach.db` | ✅ exact match |
+| Calls `load_providers` | ✅ |
+| Calls `init_db` | ✅ |
+| Calls `upsert_providers` | ✅ |
+| Closes connection | ✅ (in `finally`) |
+| No `load_config()` call | ✅ not imported, not called |
+| Uses `click.echo`, not bare `print` | ✅ |
+| Registered in `__init__.py` via module-import style | ✅ `import therapy.cli.ingest as _ingest_module; cli.add_command(_ingest_module.ingest)` |
+| Domain modules not modified | ✅ diff touches only the 3 specified files |
+
+---
+
+### 2. CODE QUALITY
+
+**Connection handling — ✅ Correct**
+
+The `try/finally` wraps only `upsert_providers`, and `conn.close()` is in the `finally`. This is correct: `init_db` returns a connection, and the close is guaranteed even if `upsert_providers` raises. One subtle note: `click.echo(...)` appears *after* the `finally` block, meaning it only runs if no exception escaped — that is the right behavior (do not report success on failure).
+
+**Output assertion — Minor concern**
+
+The test asserts `"1" in result.output`. This checks that the string `"1"` appears somewhere in the output. The actual output is:
+
+```
+Ingested 1 providers from 1 file(s) into /tmp/…/out.db.
+```
+
+The assertion will pass because both `"1"` values appear in the sentence, but it is weakly specified — the string `"1"` would match almost anything. The brief specifies this exact assertion, so the implementer followed the spec faithfully, but the assertion adds minimal signal over exit-code-0 alone.
+
+**DB assertion — ✅ Meaningful**
+
+```python
+assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+```
+
+This directly verifies a row landed in the database. It is the load-bearing assertion in the test and makes the test genuinely valuable.
+
+**No `show_default=True` concern** — `show_default=True` is present in the implementation, which is a nice UX touch not required by spec but not prohibited either. Minor positive.
+
+---
+
+### Findings
+
+| Severity | Finding |
+|---|---|
+| Minor | `"1" in result.output` is a weak string match — would pass if the output contained the digit `1` for any reason. A stronger assertion would be `"Ingested 1 providers"` or a regex. This came from the brief verbatim, so it is not an implementer mistake, but worth tightening in a follow-up. |
+
+No Critical or Important findings. The implementation is minimal, correct, and matches the spec exactly. The DB-level assertion makes the test genuinely meaningful. Connection is safely closed under the `finally`. Domain modules are untouched.
+
+**Verdict: APPROVE.**</result>
+<usage><subagent_tokens>25396</subagent_tokens><tool_uses>3</tool_uses><duration_ms>23077</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 4 reviewed clean (Spec ✅, Approve). One Minor recorded (weak `"1" in output` assertion, but the DB-count assertion is load-bearing). Marking complete, on to Task 5 (the runner confirm hook).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 4: complete (commits 369a1c2..af99b8f, review clean — Minor: weak '1' in output assertion, but DB COUNT asserti`
+  - `TaskUpdate: 4`
+  - `TaskUpdate: 5`
+
+**Claude:** Task 5 touches the tested core (`runner.py`) and its test references a fixture that doesn't exist — the brief notes the implementer must mirror the existing `_run_live` test setup. Dispatching with explicit guidance on that.
+  - `Agent: Task 5 runner confirm hook`
+
+**Claude:** Task 5 implementer running. Will review on completion.
+
+**You:** <task-notification>
+<task-id>ab988d492fa96e2bd</task-id>
+<tool-use-id>toolu_01NNLzZte2PELE9uPbuyRXAi</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/ab988d492fa96e2bd.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 5 runner confirm hook" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status:** COMPLETE
+
+**Commit:** `659a696` — feat: add confirmation hook to live send path
+
+**Test:** `test_live_confirm_false_sends_nothing` — inline setup (single emailable provider in `tmp_path`, same pattern as the `config` fixture), monkeypatches `therapy.runner.connect` to raise `AssertionError` if called, then asserts `result.sent == 0` when `confirm` returns `False`. 95 passed / 0 failures across the full suite.
+
+**Concerns:** None. `.recall/` and `templates/outreach_email.txt` were not staged.</result>
+<usage><subagent_tokens>36166</subagent_tokens><tool_uses>18</tool_uses><duration_ms>103560</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 5 DONE (commit `659a696`, 95 passed). This modified the tested core, so the review must confirm the `confirm=None` path is byte-for-byte unchanged. Generating the review package.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Task 5 review`
+
+**Claude:** Task 5 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>aeaa78885a58555e8</task-id>
+<tool-use-id>toolu_01F17CqqgcAR2iRBfQDogE71</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/aeaa78885a58555e8.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 5 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Both files are in hand. Here is the full review.
+
+---
+
+## Verdict 1: SPEC COMPLIANCE — ✅
+
+Every constraint from the plan is met:
+
+| Constraint | Status |
+|---|---|
+| `run()` signature: `confirm: Callable[[list[Provider], int], bool] \| None = None` | ✅ Matches exactly (runner.py line 36) |
+| `from collections.abc import Callable` imported | ✅ Line 5 |
+| `confirm` threaded through `run` → `_run_live` | ✅ Line 59, 115 |
+| `pending` computed as `[p for p in providers if not is_sent(conn, p.email)[0]]` | ✅ Lines 123–124 |
+| `already = total - len(pending)` | ✅ Line 125 |
+| Abort prints a message and returns `result` (unchanged `RunResult()` with all zeros) | ✅ Lines 126–128 |
+| Confirm block placed after `providers`/`limit` computed and before `smtp = connect(config)` | ✅ Lines 122–129 vs. line 129 |
+
+One minor terminology note: the spec says "abort with nothing sent (`RunResult()` unchanged)" — the implementation returns the local `result` variable (which equals `RunResult()` since nothing has been incremented), not a freshly constructed `RunResult()`. These are semantically identical. No issue.
+
+---
+
+## Verdict 2: CODE QUALITY
+
+### `confirm=None` path is genuinely unchanged — ✅
+
+The entire new block is wrapped in `if confirm is not None:` (line 122). When `confirm` is `None`, the block is fully skipped: no extra DB reads, no reordered operations, no new side effects. The send loop below is byte-for-byte identical to before. The None path is a strict no-op.
+
+### Test hygiene — ✅ with one observation
+
+The test `test_live_confirm_false_sends_nothing` proves no send occurred via two independent mechanisms:
+
+1. `monkeypatch.setattr("therapy.runner.connect", lambda c: (_ for _ in ()).throw(AssertionError("connected")))` — any SMTP connection attempt raises `AssertionError`, which would propagate out and fail the test. This is the strong guard.
+2. `assert result.sent == 0`, `result.failed == 0`, `result.skipped == 0` — checks the returned result.
+
+The test cannot pass if a send occurred, because the monkeypatched `connect` would explode first. The two-layer approach is solid.
+
+**Minor observation (not blocking):** The test does not assert that the printed "Aborted — nothing sent." message was emitted (e.g., via `capsys`). This means a future refactor that silently dropped the abort message would still pass. Given that the message content isn't part of the formal spec contract (it's UX, not behavior), this is acceptable — but worth noting.
+
+### Edge case: `confirm` returns True — ✅
+
+When `confirm` returns `True` (the `if not confirm(...)` guard is False), execution falls through to `smtp = connect(config)` and enters the existing send loop unchanged. The `pending` list is computed for the hook call but is not used again — the loop re-checks `is_sent` per-provider independently (line 132). This means:
+
+- No double-counting: the loop's own `is_sent` check is the authoritative gate, same as always.
+- No skipped throttle: the sleep logic (line 156–159) is untouched and runs between sends as before.
+- The `pending` pre-computation for the hook call does add N extra `is_sent` calls (one per emailable provider) on confirmed runs. This is a slight performance cost, but these are SQLite reads and entirely negligible for this workload. Not a correctness issue.
+
+### One edge case worth noting (Minor)
+
+If `confirm=None` and the DB has previously-sent providers in the list, the existing send loop handles them via `is_sent` on line 132. When `confirm is not None`, the `pending` pre-computation at line 123 also calls `is_sent` for all providers, and then the loop calls it again per-provider at line 132. This means when `confirm` is provided and returns `True`, each provider's email is checked twice against the DB. The second check (line 132) is still the authoritative one, so behavior is correct — it's just a minor redundancy. The spec explicitly requires this formulation for `pending`, so it's inherent to the design, not an implementation defect.
+
+---
+
+## Summary
+
+**SPEC COMPLIANCE: ✅** — All constraints met exactly.
+
+**CODE QUALITY: ✅** — No behavioral regressions to the None path. The test is genuinely protective (monkeypatched connect ensures no send can silently pass). The True-return edge case runs the loop normally with correct throttling and no double-counting. One minor redundancy (double `is_sent` calls per provider on confirmed live runs) is by-design per the spec and harmless at this scale. The only cosmetic gap is no assertion on the abort print string — classify **Minor**, no action required.</result>
+<usage><subagent_tokens>29304</subagent_tokens><tool_uses>4</tool_uses><duration_ms>34887</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 5 reviewed clean (Spec ✅, Quality ✅). Both Minors are by-design/cosmetic — no action. Marking complete, on to Task 6 (the guarded `send` command — the safety-critical one).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 5: complete (commits af99b8f..659a696, review clean — confirm=None path strictly unchanged; Minors by-design: n`
+  - `TaskUpdate: 5`
+  - `TaskUpdate: 6`
+
+**Claude:** Task 6 is the safety-critical guarded `send`. Its tests monkeypatch `therapy.cli.send.run`/`load_config`, so the registration-shadowing idiom is mandatory here. Dispatching with that emphasis.
+  - `Agent: Task 6 send command`
+
+**Claude:** Task 6 implementer running (the safety-critical send command). Will review carefully on completion.
+
+**You:** <task-notification>
+<task-id>a404c9b08b33715b0</task-id>
+<tool-use-id>toolu_01YFmoXZPgo4Xd53n8b4y2x5</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a404c9b08b33715b0.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 6 send command" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status: COMPLETE**
+
+Commit: `1a8062a` — "feat: add guarded therapy send command"
+
+Tests: `uv run pytest tests/cli/test_send_cli.py -q` → 4 passed; `uv run pytest -q` → 99 passed (up from 95), 0 failures.
+
+No concerns. Used the module-import idiom (`import therapy.cli.send as _send_module; cli.add_command(_send_module.send)`) matching the existing scrape/ingest pattern — monkeypatches work correctly. `.recall/` and `templates/` files were not committed.</result>
+<usage><subagent_tokens>37219</subagent_tokens><tool_uses>21</tool_uses><duration_ms>128597</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 6 DONE (commit `1a8062a`, 99 passed). Given this command sends real email, I'll both spot-check the guard myself and dispatch a focused reviewer.
+  - `Read: /Users/max/github/therapy/therapy/cli/send.py`
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+
+**Claude:** The guard logic is correct: only a bare live send gets the prompt callback; `--dry-run`/`--test-email`/`--yes` all pass `confirm=None` and route through the appropriate runner branch. Dispatching the reviewer for an independent gate.
+  - `Agent: Task 6 review`
+
+**Claude:** Task 6 reviewer dispatched (safety focus). Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>a5cfa5b54df943664</task-id>
+<tool-use-id>toolu_01NbXFx2iAeSMkGe3qAxqbqh</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a5cfa5b54df943664.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 6 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I now have everything I need for a complete review. Here are both verdicts:
+
+---
+
+## 1. SPEC COMPLIANCE: PASS
+
+Every requirement is satisfied:
+
+**Options**
+- `--dry-run` (is_flag bool) — present
+- `--test-email` (str, metavar ADDRESS) — present
+- `--limit` (int) — present
+- `--yes / -y` with dest `assume_yes` (is_flag bool) — present, correct dest
+- `--json` with dest `json_paths` (multiple=True) — present
+
+**Guard expression** (verbatim match to spec):
+```python
+confirm = None if (dry_run or test_email or assume_yes) else _make_confirm()
+```
+
+**`_make_confirm()`**
+- Prints `N providers pending, M already contacted` — present
+- Lists salutations per provider — present
+- Catches `ValueError` for unaddressable providers — present
+- Returns `click.confirm(..., default=False)` — present
+
+**`run(...)` call**
+- All kwargs forwarded: `dry_run`, `test_email`, `limit`, `json_paths=list(json_paths) or None`, `confirm=confirm` — all present and correct
+
+**Config error handling**
+- `ValueError` caught, message printed via `click.secho(..., fg="red", err=True)`, `.env` hint printed to stderr, `SystemExit(1)` raised — matches spec exactly
+
+**Final summary + exit code**
+- Summary printed via `click.echo` — present
+- `raise SystemExit(1)` when `result.failed &gt; 0` — present
+
+**Registration idiom**
+- Uses `import therapy.cli.send as _send_module; cli.add_command(_send_module.send)` — consistent with existing pattern for scrape/ingest; preserves the submodule attribute so monkeypatching `therapy.cli.send.run` resolves correctly. The brief's `from therapy.cli.send import send` suggestion would have broken the tests; the implementer correctly deviated.
+
+No missing items. No extra items.
+
+---
+
+## 2. CODE QUALITY — SAFETY FOCUS: PASS
+
+**Can `--dry-run` or `--test-email` ever cause a live send?**
+
+No. Tracing the path:
+
+- `--dry-run` → guard sets `confirm=None`, passes `dry_run=True` to `run()`. Runner line 48: `if dry_run or test_email is not None:` branches into `_run_dry()` which does zero SMTP, zero DB writes. The `confirm` value is never consulted. Safe.
+- `--test-email addr` → guard sets `confirm=None`, passes `test_email="addr"`. Runner line 48 branches into `_run_test()` which sends only to the override address, never to providers, and never writes the DB. The `confirm` value is never consulted. Safe.
+- The live path (`_run_live`) is only reached when both `dry_run=False` and `test_email=None`. At that point, if `--yes` was not given, `confirm` is a callable; if `--yes` was given, `confirm=None` and the runner skips the prompt and sends (intended behaviour for scripted use).
+
+**"n" to the confirm prompt → zero sends?**
+
+When `confirm` is callable: `_run_live` lines 122–127 call `confirm(pending, already)`. If it returns `False`, the runner prints "Aborted — nothing sent." and returns the empty `RunResult` immediately — before `connect(config)` is ever called. Zero sends, zero DB writes. Correct.
+
+**`default=False` on confirm?**
+
+`click.confirm(f"Send to {len(pending)} recipients now?", default=False)` — confirmed. A bare Enter or EOF (e.g., redirected input) answers "N". Safe.
+
+---
+
+### Test Hygiene
+
+The four tests correctly prove the guard:
+
+| Test | What it proves |
+|---|---|
+| `test_send_dry_run_delegates` | `confirm` kwarg passed to `run` is `None` when `--dry-run`; `dry_run=True` forwarded |
+| `test_send_yes_skips_prompt` | `confirm` kwarg is `None` when `--yes` |
+| `test_send_bare_passes_confirm_callback` | `confirm` kwarg is callable on bare `send` |
+| `test_send_config_error_is_friendly` | `ValueError` from `load_config` → exit 1 + "Configuration error" in output |
+
+All four capture kwargs via `captured.update(k)` on the mocked `run`, so they test the guard directly — not just side effects. They cannot pass if the guard expression is wrong (e.g., if `assume_yes` were omitted from the guard, `test_send_yes_skips_prompt` would fail because `confirm` would be a callable instead of `None`).
+
+**One observation — not a defect, but worth noting:**
+
+`test_send_config_error_is_friendly` asserts `"Configuration error" in result.output`. The implementation writes the error to `stderr` (`err=True`), but `CliRunner` by default mixes stdout and stderr into `result.output` (`mix_stderr=True`), so the assertion works correctly as written.
+
+**Minor:** The `_make_confirm` preview uses `p.name` (the family name field). If a salutation reads naturally (e.g., `Sehr geehrte Frau Dr. Müller,`), the preview line `{p.email} ({p.name}): Sehr geehrte ...` is slightly redundant. This is cosmetic, not a safety concern.
+
+---
+
+**Summary:** No Critical or Important findings. Implementation is correct, the safety guard is airtight, all five spec requirements are present, and the tests would catch regressions to the guard. The one deviation from the brief (module-import idiom instead of name import in `__init__.py`) was the correct call and is well-documented in the report.</result>
+<usage><subagent_tokens>32489</subagent_tokens><tool_uses>7</tool_uses><duration_ms>44672</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 6 reviewed clean (Spec ✅, safety guard airtight, tests prove the guard). One cosmetic Minor only. Marking complete, on to Task 7 (inspection store queries).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 6: complete (commits 659a696..1a8062a, review clean — safety guard airtight, dry-run/test-email never send, pro`
+  - `TaskUpdate: 6`
+  - `TaskUpdate: 7`
+
+**Claude:** Task 6 done (commits `659a696..1a8062a`). Dispatching Task 7 (inspection store queries — pure additions to `store.py`).
+  - `Agent: Task 7 inspection queries`
+
+**Claude:** Task 7 implementer running. Will review on completion.
+
+**You:** <task-notification>
+<task-id>a0cfdb78c3ee22042</task-id>
+<tool-use-id>toolu_012hnivdmqumssZ4ZcfCRckz</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a0cfdb78c3ee22042.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 7 inspection queries" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status:** COMPLETE
+
+**Commit:** `081f595` — feat: add read-only inspection queries to store
+
+**Tests:** `uv run pytest -q` → 100 passed, 0 failures (was 99)
+
+**No concerns.** All four functions appended cleanly to `therapy/store.py`; `select_emailable` reused for inbox dedup in `search_providers`; `.recall/` and `templates/` files untouched.</result>
+<usage><subagent_tokens>35804</subagent_tokens><tool_uses>15</tool_uses><duration_ms>97212</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 7 DONE (commit `081f595`, 100 passed). Generating review package and dispatching reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Task 7 review`
+
+**Claude:** Task 7 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>a5b4d0419b9c3ae55</task-id>
+<tool-use-id>toolu_01H7Q9Utt4ssSfVd7Pjqd3uY</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a5b4d0419b9c3ae55.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 7 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>---
+
+## Review: Task 7 — Inspection Queries in the Store
+
+### 1. SPEC COMPLIANCE — ✅ PASS
+
+**All four functions present with exact signatures:**
+
+| Function | Required signature | Implemented | Match |
+|---|---|---|---|
+| `count_providers` | `(conn) -&gt; int` | `(conn: sqlite3.Connection) -&gt; int` | ✅ |
+| `count_contacts` | `(conn, status: str) -&gt; int` | `(conn: sqlite3.Connection, status: str) -&gt; int` | ✅ |
+| `recent_contacts` | `(conn, limit: int = 20, status: str | None = None) -&gt; list[sqlite3.Row]` | Matches exactly | ✅ |
+| `search_providers` | `(conn, search=None, emailable_only=True, limit=None) -&gt; list[Provider]` | Matches with type annotations | ✅ |
+
+**Behavioral spec checks:**
+
+- `recent_contacts` orders by `contacted_at DESC, email` — matches spec exactly. Status filter uses `WHERE status=?` guard. ✅
+- `search_providers` calls `select_emailable(providers)` on line 117 — does NOT re-implement inbox dedup. ✅
+- Substring search is case-insensitive across `name`, `vorname`, `ort` via `.lower()` on both sides. ✅
+- No existing function was modified — diff stat shows `85 insertions(+), 0 deletions(-)`, and the store.py hunk starts at line 180 (after `record()`), adding only. ✅
+- Contact log identity (email-keyed) and provider identity (`praxis_id`) untouched. ✅
+
+---
+
+### 2. CODE QUALITY
+
+**SQL safety — ✅ Clean**
+
+- `count_contacts`: uses `(status,)` tuple placeholder. No interpolation. ✅
+- `recent_contacts`: `status` and `limit` both bound via `params` list. ✅
+- `count_providers`: no user input in query. ✅
+- `search_providers`: user input (`search`) is never interpolated into SQL — the substring filtering is done in Python after a fixed `SELECT raw_json FROM providers` query. ✅
+
+**`search_providers` order of operations — ✅ Correct**
+
+The pipeline is: load all → `select_emailable` (if requested) → Python substring filter → slice limit. This is the right order: dedup first so limit applies to the already-deduped set, not the raw catalogue. Consistent with what `send` does.
+
+**Test hygiene — ✅ Meaningful assertions**
+
+The test (`test_inspection_queries`) asserts:
+- Exact count: `count_providers == 2` (not just "truthy")
+- Emailable filter: `len(search_providers(emailable_only=True)) == 1` — correct, one provider has no email
+- Case-insensitive match: `search="müll"` (lowercase, matches "Müller") returns 1 — exercises the `.lower()` path
+- Empty result: `search_providers(search="zzz", ...) == []` — exercises the miss path
+- `count_contacts` for both `"sent"` and `"failed"` individually
+- `recent_contacts` returns 2 rows total; filtering by `status="failed"` returns the right email — exercises the status filter and ordering
+
+No "no exception" smoke-only assertions.
+
+---
+
+### Minor Observations (non-blocking)
+
+**Minor — import placement in test file:** The new `from therapy.store import (count_contacts, ...)` block is appended at module level after the last test function (line ~131 in the diff), which is unconventional — module-level imports belong at the top. The existing file clearly imports `store` at the top via `import therapy.store as store`, so these new names could have been added to the top-of-file imports. This works because Python processes module-level code sequentially, but it's a style smell. No functional impact; pytest collects and runs the test correctly.
+
+**Minor — `record` imported redundantly in test:** `record` is imported in the new block but `store.record` is already accessible via the existing `import therapy.store as store` at the top of the test file. Both work; just slightly redundant.
+
+---
+
+### Summary
+
+Both verdicts:
+
+**SPEC COMPLIANCE: ✅** All four functions implemented with exact signatures, correct ordering, correct dedup reuse, correct case-insensitive search, pure additions only.
+
+**CODE QUALITY: ✅** SQL injection–safe throughout, `search_providers` pipeline order is correct, test asserts real values including the case-insensitive match and empty-result case. Two minor style issues (import placement, redundant import) that don't affect correctness or safety.
+
+No Critical or Important findings. Task is ready to merge.</result>
+<usage><subagent_tokens>26860</subagent_tokens><tool_uses>3</tool_uses><duration_ms>31285</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 7 reviewed clean (Spec ✅, Quality ✅, SQL injection-safe, meaningful tests). Two cosmetic Minors (test import placement). Marking complete, on to Task 8 (the three inspection commands).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 7: complete (commits 1a8062a..081f595, review clean — SQL-injection-safe, select_emailable reused, meaningful t`
+  - `TaskUpdate: 7`
+  - `TaskUpdate: 8`
+
+**Claude:** Task 7 done (commits `1a8062a..081f595`). Dispatching Task 8 (`status`/`log`/`providers` commands).
+  - `Agent: Task 8 inspection commands`
+
+**Claude:** Task 8 implementer running. Will review on completion.
+
+**You:** <task-notification>
+<task-id>a67f6ebe2b8fd6cd0</task-id>
+<tool-use-id>toolu_011G65ryWfaBsNMZYr6zuGtM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a67f6ebe2b8fd6cd0.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 8 inspection commands" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status: COMPLETE**
+**Commit: `bb2f3fb`**
+**Tests: 103 passed (3 new), 0 failures**
+**Concerns: none** — implementation is a straight read of existing store APIs; `.recall/` and `templates/` were never touched.</result>
+<usage><subagent_tokens>34444</subagent_tokens><tool_uses>16</tool_uses><duration_ms>104195</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 8 DONE (commit `bb2f3fb`, 103 passed). Generating review package and dispatching reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Task 8 review`
+
+**Claude:** Task 8 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>a132d7ec61f3022bc</task-id>
+<tool-use-id>toolu_012XAAyLTmv2wGpp1FN83Tb2</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a132d7ec61f3022bc.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 8 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>---
+
+## Review: Task 8 — `status`, `log`, `providers` inspection commands
+
+### 1. SPEC COMPLIANCE — ✅
+
+All requirements met:
+
+| Requirement | Status |
+|---|---|
+| `inspect.py` created | ✅ |
+| `tests/cli/test_inspect_cli.py` created | ✅ |
+| All 3 commands present (`status`, `log`, `providers`) | ✅ |
+| Registration in `__init__.py` via module-import idiom | ✅ (uses `_inspect_module` alias, consistent with existing pattern) |
+| `--db` with `envvar="OUTREACH_DB"` and `default="data/outreach.db"` on all 3 | ✅ |
+| `--status` is `click.Choice(["sent","failed"])` | ✅ |
+| `--emailable/--all` boolean flag pair | ✅ |
+| `--limit` is `int` on both `log` and `providers` | ✅ |
+| `status` pending formula matches spec | ✅ (exact match: `sum(1 for p in emailable if not is_sent(conn, p.email)[0])`) |
+| No `load_config()` / no SMTP config | ✅ |
+| `therapy/store.py` not modified | ✅ (diff adds only 3 files, all net-new or additive) |
+
+---
+
+### 2. CODE QUALITY
+
+**Connection hygiene — ✅**
+
+All three commands use `conn = init_db(db)` / `try:` / `finally: conn.close()`. In `log` and `providers`, the query happens inside the `try` block, so the connection is closed even on an exception from `recent_contacts` or `search_providers`. No issue.
+
+One subtlety worth noting: in `log` and `providers`, the `conn.close()` fires before the `for` loop over `rows`/`results`. This is fine because both store functions return fully-materialised lists, not lazy cursors. If they ever returned generators backed by the connection, this would be a bug — but as written it's safe.
+
+**Correctness — ✅**
+
+- `status` pending: formula is verbatim from spec. `count_contacts` provides `sent`/`failed` independently; `emailable_providers` is called once and its result iterated for the pending check — no redundant DB round-trips.
+- `log`: passes `status=status_filter` to `recent_contacts` — correctly threads the filter through.
+- `providers`: passes `emailable_only=emailable` to `search_providers` — correctly threads the boolean flag.
+
+**Empty-state handling — ✅**
+
+- `status` on an empty DB: `emailable_providers` returns `[]`, all counts are 0, all `click.echo` lines fire normally. No crash.
+- `log` on empty: `not rows` guard emits "No contact-log entries." cleanly.
+- `providers` on empty: `not results` guard emits "No matching providers." cleanly.
+
+**Test hygiene — Minor concern**
+
+The three tests seed a real (temp) SQLite DB and assert on meaningful output content:
+
+- `test_status_counts` asserts `"Providers" in result.output` and `"1" in result.output`. The first assertion verifies the label line exists. The second (`"1" in result.output`) is weak — `"1"` will match any digit-1 in any line (e.g., praxis_id, pending count, emailable count). It doesn't specifically confirm the sent count is 1. However, given the seeded state (1 sent, 1 pending, 2 providers, 2 emailable), all numeric fields are either 1 or 2, so the assertion is not wrong — it just doesn't pinpoint which field. **Minor, not a blocking issue.**
+
+- `test_log_filters_status` asserts `"a@b.de" in result.output` — confirms the sent record's email appears. This is meaningful content verification.
+
+- `test_providers_search` asserts `"Müller" in result.output` AND `"Behrens" not in result.output` — this is the strongest test: it verifies both a match and an explicit non-match exclusion, confirming search filtering works correctly. Well done.
+
+---
+
+### Findings Summary
+
+| Severity | Finding |
+|---|---|
+| Minor | `test_status_counts` checks `"1" in result.output` rather than specifically verifying the `Sent` or `Pending` line. Passes because both counts happen to be 1 in the seeded DB, but doesn't pinpoint the field. |
+
+No Critical or Important findings. No `⚠️ Cannot verify` items — the diff is self-contained and complete.
+
+---
+
+**Overall: APPROVE.** Implementation is clean, spec-compliant, connection hygiene is correct in all paths, empty-state handling is solid, and the core test assertions (particularly the search exclusion check) are meaningful. The weak `"1"` assertion in `test_status_counts` is cosmetic and does not affect correctness.</result>
+<usage><subagent_tokens>27844</subagent_tokens><tool_uses>3</tool_uses><duration_ms>32210</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 8 reviewed clean (Spec ✅, Approve). One Minor (weak `"1"` assertion in `test_status_counts`). Marking complete, on to Task 9 (migrate command + removing the legacy scripts).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 8: complete (commits 081f595..bb2f3fb, review clean — conn try/finally in all 3, empty-state safe, providers se`
+  - `TaskUpdate: 8`
+  - `TaskUpdate: 9`
+  - `Agent: Task 9 migrate + remove scripts`
+
+**Claude:** Task 9 implementer running (migrate command + script removal). Will review on completion.
+
+**You:** <task-notification>
+<task-id>a32be1594db49510a</task-id>
+<tool-use-id>toolu_01QyQ9qzhjGWEcVhbrQdcYw7</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a32be1594db49510a.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 9 migrate + remove scripts" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**Status: COMPLETE**
+
+**Commit:** `a15e428` — feat: add therapy migrate command and remove legacy scripts
+
+**Tests:** `uv run pytest -q` → 104 passed, 0 failures (was 103)
+
+**No concerns.** `send_outreach.py` and `scrape_all.py` are deleted, no Python imports reference them, `therapy/migrate.py` and `therapy/store.py` are untouched, and `.recall/`+`templates/` were never staged.</result>
+<usage><subagent_tokens>31179</subagent_tokens><tool_uses>19</tool_uses><duration_ms>86787</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 9 DONE (commit `a15e428`, 104 passed). Generating review package and dispatching reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+
+**Claude:** Both legacy scripts are gone. Dispatching the Task 9 reviewer.
+  - `Agent: Task 9 review`
+
+**Claude:** Task 9 reviewer dispatched. Awaiting verdict.
+
+**You:** <task-notification>
+<task-id>a5f3aedb63d9529a9</task-id>
+<tool-use-id>toolu_01TdkprdyRxnTeKdaDAyfiZM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a5f3aedb63d9529a9.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 9 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>The diff is complete and unambiguous. Here is the review.
+
+---
+
+## Verdict 1: SPEC COMPLIANCE ✅
+
+Every requirement is met:
+
+| Requirement | Status |
+|---|---|
+| `therapy/cli/migrate.py` created | ✅ |
+| Positional `OLD_DB` as `click.Path(exists=True, dir_okay=False)` | ✅ Exact match (line 282 of diff) |
+| `--db` with `envvar="OUTREACH_DB"` and `default="data/outreach.db"` | ✅ |
+| Calls `migrate_contact_log(old_db, conn)` | ✅ |
+| Connection closed in `try/finally` | ✅ — `init_db` before try, `conn.close()` in finally |
+| `click.echo` for count message, format `Migrated N contact-log row(s) from … into ….` | ✅ |
+| No `load_config` anywhere in the new file | ✅ |
+| Registration in `__init__.py` via module-import idiom (`import therapy.cli.migrate as _migrate_module`) | ✅ Consistent with existing pattern |
+| `send_outreach.py` deleted | ✅ 76 lines removed, mode `deleted file` |
+| `scrape_all.py` deleted | ✅ 107 lines removed, mode `deleted file` |
+| `therapy/migrate.py` not in diff | ✅ Unmodified |
+| `therapy/store.py` not in diff | ✅ Unmodified |
+| No broken import in `therapy/` or `tests/` pointing at deleted scripts | ✅ — the deleted scripts imported from `outreach.*`, and nothing new imports them |
+
+One observation worth noting: `scrape_all.py` imported from `outreach.scrape`, not `therapy.*`. That package is now absent from the diff but was already a separate concern; the constraint only requires the scripts themselves to be deleted, which they are.
+
+---
+
+## Verdict 2: CODE QUALITY
+
+**Test adequacy — Good.**
+
+The test (`test_migrate_imports_legacy_rows`) does exactly what the spec calls for:
+- Seeds the legacy DB with a mixed-case email `A@B.de` — a realistic legacy record.
+- Invokes `cli migrate old --db new` via `CliRunner`.
+- Asserts `exit_code == 0`.
+- **Asserts the count:** `assert "1" in result.output` — confirms the migrated-row count is echoed, not just that the command exits cleanly.
+- **Asserts lowercase normalization:** `fetchone()[0] == "a@b.de"` — directly verifies the domain-layer lowercasing behavior survives the CLI wrapper.
+
+**Idempotency — Not tested; correctly not claimed.**
+
+The test runs once and does not assert idempotency. The command's docstring calls it "idempotent" (inheriting that language from `migrate_contact_log`), but the test makes no claim about running it twice. This is fine — the underlying domain function already carries that guarantee, and the brief does not require it to be exercised here. No false claim is being made in the test.
+
+**Count assertion strength — Minor observation.**
+
+`assert "1" in result.output` is technically satisfied by any output containing the digit "1" (e.g., a path like `/tmp/old.db` if it contained a "1"). In practice the assertion is unambiguous given the fixture, and the email normalization assertion independently confirms the row was actually written. Not a blocking concern, but a more precise assertion like `assert "Migrated 1 contact-log row(s)" in result.output` would be more self-documenting. **Minor.**
+
+**Dangling references — None found.**
+
+- No import in `therapy/` or `tests/` references `send_outreach` or `scrape_all` after this commit.
+- The report confirms `grep -rn "send_outreach\|scrape_all" therapy tests` came up empty (only `therapy/docs.md` mentions them, which is a documentation file explicitly deferred to a later task — not a code concern).
+- No `[project.scripts]` entry for either deleted script appears in the diff. pyproject.toml is not in the diff at all, meaning neither script was registered as a console entry point (they were `python script.py`-style runners), so no broken entry-point.
+
+---
+
+## Summary
+
+**SPEC COMPLIANCE: ✅ — fully compliant, no gaps.**
+
+**CODE QUALITY: One minor finding.**
+
+- **Minor** — `assert "1" in result.output` would be marginally more robust as `assert "Migrated 1 contact-log row(s)" in result.output`, but is functionally unambiguous given the fixture and the accompanying email assertion.
+
+No Critical or Important findings. The implementation is clean, minimal, and consistent with the existing CLI registration pattern. Safe to merge.</result>
+<usage><subagent_tokens>28578</subagent_tokens><tool_uses>3</tool_uses><duration_ms>31416</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 9 reviewed clean (Spec ✅, one Minor — the recurring weak `"1" in output` assertion, but email-normalization assertion is load-bearing). Marking complete. On to Task 10 (docs + full verification) — the last task.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Task 9: complete (commits bb2f3fb..a15e428, review clean — scripts deleted, no dangling imports, test asserts row+lo`
+  - `TaskUpdate: 9`
+  - `TaskUpdate: 10`
+
+**Claude:** Task 9 done (commits `bb2f3fb..a15e428`). Dispatching Task 10 (docs + full verification) — folding in two cleanups this branch made due: the now-stale script references in the `docs.md` files, and strengthening the `--help` smoke test now that commands exist.
+  - `Agent: Task 10 docs + verification`
+
+**Claude:** Task 10 implementer running (docs + verification). Will review on completion, then run the final whole-branch review.
+
+**You:** <task-notification>
+<task-id>ad92cdca6c3238d64</task-id>
+<tool-use-id>toolu_01V2PvAFzUjxQWkkKoWYuQY3</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/ad92cdca6c3238d64.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 10 docs + verification" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>**STATUS: COMPLETE**
+
+**Commit:** `11b73bd` — `docs: document the unified therapy CLI`
+
+**Test suite:** 104 passed, 0 failures
+
+**Stale reference grep result:**
+```
+grep -rn "send_outreach\|scrape_all" CLAUDE.md docs.md therapy/docs.md
+```
+→ empty (no stale references remain)
+
+`.recall/` and `templates/outreach_email.txt` were not staged or committed.</result>
+<usage><subagent_tokens>39977</subagent_tokens><tool_uses>28</tool_uses><duration_ms>149898</duration_ms></usage>
+</task-notification>
+
+**Claude:** Task 10 DONE (commit `11b73bd`, 104 passed, no stale references). Generating the review package and dispatching the Task 10 reviewer.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+
+**Claude:** Only docs + the strengthened test changed, as intended. Dispatching the Task 10 reviewer.
+  - `Agent: Task 10 review`
+
+**Claude:** Task 10 reviewer dispatched. Once it's clean, I'll run the final whole-branch review.
+
+**You:** <task-notification>
+<task-id>af58a48abbba1fc0e</task-id>
+<tool-use-id>toolu_01XMoyX4A8SoxU18A1xWkh9D</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/af58a48abbba1fc0e.output</output-file>
+<status>completed</status>
+<summary>Agent "Task 10 review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I have everything I need. Here is the full review.
+
+---
+
+## Review: Task 10 — Docs, `.env.example`, and Full Verification
+
+---
+
+### 1. SPEC COMPLIANCE: ✅ with one caveat (not a blocker, flagged below)
+
+All seven required deliverables are present and correct:
+
+| Requirement | Status |
+|---|---|
+| `.env.example` gains `SCRAPE_LAT/SCRAPE_LON/SCRAPE_RADIUS_KM` with override comment | ✅ |
+| `CLAUDE.md ## Commands` documents unified `therapy` CLI | ✅ |
+| `CLAUDE.md ## Architecture` prose updated from `outreach/`+`send_outreach.py` | ✅ |
+| `docs.md` stale `scrape_all.py`/`send_outreach.py`/`outreach/` refs removed | ✅ (one minor residual — see below) |
+| `therapy/docs.md` stale refs removed | ✅ |
+| `tests/cli/test_root_cli.py` now asserts all 7 command names | ✅ |
+| Only 5 files modified (no production code touched) | ✅ |
+
+No `send_outreach` or `scrape_all` references remain in any of the three doc files.
+
+---
+
+### 2. CODE QUALITY
+
+**Critical: None.**
+
+**Important — one stale path reference in `docs.md` (line 55):**
+
+The `docs.md` Core Implementation bullet still reads:
+
+&gt; Configuration is centralised in a frozen `Config` dataclass loaded from `.env` (`@/outreach/config.py`); ...
+
+The file was updated everywhere else, but this `@/outreach/config.py` cross-reference was missed. It should read `@/therapy/config.py`. This will mislead anyone following the `@/` deep-link to the source. The stale-ref grep that was run (`send_outreach|scrape_all`) did not catch `@/outreach/config.py` because it only searched for script names, not the package path.
+
+**Minor — documented flag names are all accurate:**
+
+- `therapy log --status failed`: the CLI defines `@click.option("--status", ...)` — matches CLAUDE.md exactly.
+- `therapy send --yes` / `-y`: CLI defines both `--yes` and `-y` as aliases — matches CLAUDE.md exactly.
+- `therapy scrape --radius`: CLI defines `--radius` with `envvar="SCRAPE_RADIUS_KM"` — matches `.env.example` block exactly.
+- `.env.example` `SCRAPE_LAT/SCRAPE_LON/SCRAPE_RADIUS_KM` matches `scrape.py` `envvar=` declarations (`SCRAPE_LAT`, `SCRAPE_LON`, `SCRAPE_RADIUS_KM`). Leipzig defaults (51.3397 / 12.3731 / 25) are consistent in both.
+- `therapy send --test-email`, `--dry-run`, `--limit`, `--json`, `--yes` are all real flags in `send.py` — nothing phantom in the docs.
+- `therapy migrate OLD_DB` is a positional argument (`@click.argument("old_db")`) — the docs show it as `therapy migrate old/contact_log.db`, which correctly implies a positional, not a flag. Fine.
+- The `--status` option on `log` accepts only `sent|failed` (a `click.Choice`) — CLAUDE.md example `log --status failed` is valid.
+
+**Minor — `test_root_cli.py` strengthening is meaningful:**
+
+The new assertion iterates all 7 command names and uses an `f"Expected '{command}' in --help output"` message to identify which one fails, if any. This is materially stronger than the old `assert "Usage" in result.output`. All 7 names (`scrape`, `ingest`, `send`, `status`, `log`, `providers`, `migrate`) map directly to `cli.add_command(...)` calls in `therapy/cli/__init__.py`.
+
+**Smoke test output consistency:**
+
+The captured smoke output (`therapy scrape --dry-run --radius 5` showing centre `(51.3397, 12.3731)`) exactly matches the env-default values documented in `.env.example` and hardcoded in `scrape.py` as `DEFAULT_LAT`/`DEFAULT_LON`. Consistent throughout.
+
+---
+
+### Summary
+
+**SPEC COMPLIANCE: ✅** — all five deliverables present, all 7 command names asserted in the test, no `send_outreach`/`scrape_all` references remaining, production code untouched.
+
+**CODE QUALITY:** One **Important** finding to fix before merge:
+
+- `/Users/max/github/therapy/docs.md` line 55: `@/outreach/config.py` → `@/therapy/config.py`. The grep verification in the report used too-narrow search terms and missed this stale package path. It will point any reader to a non-existent path.
+
+Everything else — flag names, envvar names, defaults, CLI command coverage in the test — is factually accurate against the implementation.</result>
+<usage><subagent_tokens>39479</subagent_tokens><tool_uses>17</tool_uses><duration_ms>61291</duration_ms></usage>
+</task-notification>
+
+**Claude:** One Important finding: a stale `@/outreach/config.py` package-path reference in `docs.md` that the narrow grep missed. Let me check for any other missed `outreach/` package-path references across the doc files before fixing.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== package-path refs to outreach/ in doc files (excluding legit OUTREACH_DB env var and 'outreach' prose) ===" grep`
+
+**Claude:** The reviewer's narrow grep missed more package-path refs: `therapy/docs.md` lines 3 and 7 also still call it the `outreach` package. The `data/outreach.db` / `OUTREACH_DB` references are correct (the DB file genuinely is `outreach.db`) and stay. These are three surgical doc-only corrections on the final task — I'll fix them directly. Reading the exact lines.
+  - `Read: /Users/max/github/therapy/therapy/docs.md`
+  - `Read: /Users/max/github/therapy/docs.md`
+  - `Edit: /Users/max/github/therapy/docs.md`
+  - `Edit: /Users/max/github/therapy/therapy/docs.md`
+  - `Edit: /Users/max/github/therapy/therapy/docs.md`
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== verify no stale package-path refs remain (data/outreach.db + OUTREACH_DB are legit and expected) ===" grep -rn "`
+
+**Claude:** The "WARN" is a false positive from grepping `git status` (those `.recall/`/`templates` files show as *unstaged* modifications). Let me confirm the commit only contains the two doc files.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" git show 5e92938 --name-only --format=""`
+
+**Claude:** Confirmed — only the two doc files committed. The Important finding is fixed. Task 10 complete. Updating the ledger, then running the final whole-branch review.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" cat >> .superpowers/sdd/progress.md <<'EOF' Task 10: complete (commits a15e428..5e92938, review clean after 1 fix — Import`
+  - `TaskUpdate: 10`
+
+**Claude:** All 10 tasks complete, 104 passing. Now the final whole-branch review on the most capable model. Generating the branch-wide review package.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" SKILL=/Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/subagent-driven-development "$SKIL`
+  - `Agent: Final whole-branch review`
+
+**Claude:** All 10 tasks are implemented and individually reviewed clean (104 tests passing). The final whole-branch review is running on the most capable model — it triages the accumulated Minors and checks the seams (CLI coherence, the send safety guard end-to-end, the package-rename integration, packaging config). I'll report its verdict and handle any fixes when it returns.
+
+**You:** <task-notification>
+<task-id>a4ceccee4e6916f53</task-id>
+<tool-use-id>toolu_01JYm6S5aBzSV2gryEvpFeCM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a4ceccee4e6916f53.output</output-file>
+<status>completed</status>
+<summary>Agent "Final whole-branch review" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result># Whole-Branch Review: `feat/therapy-cli`
+
+Verdict up front: **READY TO MERGE.** This is mature, well-reviewed work. I found no Critical or Important issues. The two Minor items below are genuinely optional. I verified the highest-risk surfaces directly rather than trusting the per-task ledger.
+
+## What I verified (not just read)
+
+1. **Send safety (the highest-risk surface) — airtight.** I diffed `therapy/runner.py` against pre-branch `outreach/runner.py` (commit `4589002`). The ONLY changes are: the `Callable` import, threading `confirm` through `run`/`_run_live`, and one additive `if confirm is not None:` block (runner.py:122-127). When `confirm=None`, the live loop is byte-identical to pre-branch behavior — the spec's "confirm=None path unchanged" requirement is met literally.
+   - `send.py:43` gates correctly: `confirm = None if (dry_run or test_email or assume_yes) else _make_confirm()`. Dry-run/test-email route through `run()` branches (runner.py:48-57) that never open SMTP and never touch the DB. The prompt defaults to N (`click.confirm(..., default=False)`, send.py:21). A declined prompt prints "Aborted — nothing sent." and returns an empty result (runner.py:125-127). `--yes` is the only non-interactive live path. No live send can occur on dry-run/test-email/declined.
+
+2. **Coherence — all 7 commands consistent.** Verified `cli.commands` registers exactly `{ingest, log, migrate, providers, scrape, send, status}`. `-h` works at root and every subcommand (group `context_settings` propagates). `--db`/`envvar="OUTREACH_DB"` pattern uniform across ingest/inspect/migrate. Lazy config confirmed: only `send.py:35` calls `load_config()`; scrape/ingest/inspect/migrate never import it, so they run without SMTP credentials.
+
+3. **Seams — clean.** No `from outreach`/`import outreach`/`outreach.&lt;module&gt;` references remain anywhere in `therapy/` or `tests/`; `outreach/` is deleted. `SCRAPE_LAT/LON/RADIUS_KM` names match exactly across `.env.example`, `scrape.py` envvars. Packaging (`include = ["therapy*"]` + `[build-system]` setuptools + `[tool.uv] package=true`) ships `therapy` and `therapy.cli`; `python -c "from therapy.cli import cli"` and the console-script entry both resolve.
+
+4. **Spec coverage — complete.** Every deliverable in the command-surface table is present with the specified options. Notebook-era deps removed, `click` added, scripts deleted with no shims, docs updated.
+
+## Findings
+
+### Critical
+None.
+
+### Important
+None.
+
+### Minor (optional — none block merge)
+
+- **M1 — `sys.exit(1)` vs `raise SystemExit(1)` inconsistency.** `therapy/cli/scrape.py:49` uses `sys.exit(1)` while `therapy/cli/send.py:39,60` uses `raise SystemExit(1)`. Both work identically under Click; purely cosmetic. Fix (if desired): make scrape use `raise SystemExit(1)` and drop the `import sys` (the only `sys` use), or standardize on `click.Abort`/`ctx.exit`. Not worth a blocking change.
+
+- **M2 — recurring weak `"1" in result.output` assertions** (`tests/cli/test_ingest_cli.py:22`, `test_inspect_cli.py:26`, `test_migrate_cli.py:29`). Acceptable as-is — each sits **alongside a load-bearing assertion**: ingest asserts `SELECT COUNT(*) FROM providers == 1`; migrate asserts the email was lower-cased to `a@b.de`; status's neighbors assert `"Providers"` present and the search test asserts both match (`Müller`) and exclusion (`Behrens` absent). The behavior is really verified; only the count substring is loose. Tightening to exact strings (e.g. `"Ingested 1 providers"`) would be a small quality win but is not required for correctness.
+
+## Triage of accumulated Minors (from progress.md)
+
+| Ledger item | Decision |
+|---|---|
+| Weak `"1" in output` assertions (ingest/status/migrate) | **Acceptable.** Load-bearing assertions exist alongside each (verified above). Optional tightening, not fix-before-merge. |
+| cli/__init__ inline import placement / module-import registration idiom | **Acceptable by design.** Idiom is intentional (avoids monkeypatch shadowing); verified all 7 register. |
+| No capsys assertion on "Aborted — nothing sent."; double `is_sent` on confirmed runs | **Acceptable.** The abort string exists (runner.py:126) and the kwarg-level tests prove the callback wiring. Double `is_sent` is by-design per spec and harmless (read-only, idempotent). |
+| confirm-preview repeats name alongside salutation (send.py:20) | **Acceptable.** Cosmetic; arguably helpful for the operator reviewing recipients. |
+| Test imports at bottom of test_store.py + redundant `record` import | **Acceptable.** Cosmetic. |
+
+None of the accumulated Minors are fix-before-merge.
+
+## Final verdict
+
+**READY TO MERGE.** Spec fully covered, CLI genuinely coherent, the send guard's safety invariant holds end-to-end and the `confirm=None` path is provably unchanged from pre-branch. M1 and M2 are optional polish that can land in a follow-up or be skipped.
+
+Relevant files: `/Users/max/github/therapy/therapy/runner.py`, `/Users/max/github/therapy/therapy/cli/send.py`, `/Users/max/github/therapy/therapy/cli/scrape.py` (M1 at line 49), `/Users/max/github/therapy/pyproject.toml`.</result>
+<usage><subagent_tokens>68506</subagent_tokens><tool_uses>33</tool_uses><duration_ms>117447</duration_ms></usage>
+</task-notification>
+
+**Claude:** Final review verdict: **READY TO MERGE** — no Critical/Important findings, the send-safety invariant holds end-to-end, and the `confirm=None` path is provably unchanged. Two optional Minors remain: M1 (`sys.exit` vs `raise SystemExit` inconsistency) and M2 (loose `"1" in output` assertions). Since coherence/consistency was your explicit goal, I'll apply both as quick polish via one fix subagent before merging.
+  - `Agent: Final polish M1+M2`
+
+**Claude:** Final polish fix running. Once it lands, the branch is ready to merge — I'll use the finishing-a-development-branch skill to present integration options.
+
+**You:** <task-notification>
+<task-id>a973e62b08dc3a466</task-id>
+<tool-use-id>toolu_01UTLBGhVpPwJSEGvphw7hFo</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy/24ef266f-cc38-4172-bba1-ae94835d7c75/tasks/a973e62b08dc3a466.output</output-file>
+<status>completed</status>
+<summary>Agent "Final polish M1+M2" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Done.
+
+**Status: complete**
+
+**Commit:** `3d04189`
+
+**Test summary:** 7/7 targeted CLI tests passed; full suite 104 passed, 0 failed.
+
+**Exact Sent-line assertion used:**
+```python
+assert "Sent      : 1" in result.output
+```
+(6 spaces between "Sent" and ":", copied verbatim from `inspect.py` line 30: `f"Sent      : {sent}"`)</result>
+<usage><subagent_tokens>32410</subagent_tokens><tool_uses>18</tool_uses><duration_ms>69802</duration_ms></usage>
+</task-notification>
+
+**Claude:** Polish landed (commit `3d04189`, 104 passed). Quick verification of both fixes, then I'll finish the branch.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== M1: scrape uses raise SystemExit, no import sys ===" grep -n "import sys\|sys\.exit\|raise SystemExit" therapy/c`
+
+**Claude:** Both fixes verified, suite green (104 passed). The branch is complete and fully reviewed. Updating the ledger and invoking the finishing-a-development-branch skill to present integration options.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "Final review: READY TO MERGE (opus). Applied optional polish 5e92938..3d04189 (M1: scrape raise SystemExit + drop im`
+  - `Skill: superpowers:finishing-a-development-branch`
+
+**You:** Base directory for this skill: /Users/max/.claude/plugins/cache/claude-plugins-official/superpowers/6.0.3/skills/finishing-a-development-branch
+
+# Finishing a Development Branch
+
+## Overview
+
+Guide completion of development work by presenting clear options and handling chosen workflow.
+
+**Core principle:** Verify tests → Detect environment → Present options → Execute choice → Clean up.
+
+**Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
+
+## The Process
+
+### Step 1: Verify Tests
+
+**Before presenting options, verify tests pass:**
+
+```bash
+# Run project's test suite
+npm test / cargo test / pytest / go test ./...
+```
+
+**If tests fail:**
+```
+Tests failing (<N> failures). Must fix before completing:
+
+[Show failures]
+
+Cannot proceed with merge/PR until tests pass.
+```
+
+Stop. Don't proceed to Step 2.
+
+**If tests pass:** Continue to Step 2.
+
+### Step 2: Detect Environment
+
+**Determine workspace state before presenting options:**
+
+```bash
+GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
+GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+```
+
+This determines which menu to show and how cleanup works:
+
+| State | Menu | Cleanup |
+|-------|------|---------|
+| `GIT_DIR == GIT_COMMON` (normal repo) | Standard 4 options | No worktree to clean up |
+| `GIT_DIR != GIT_COMMON`, named branch | Standard 4 options | Provenance-based (see Step 6) |
+| `GIT_DIR != GIT_COMMON`, detached HEAD | Reduced 3 options (no merge) | No cleanup (externally managed) |
+
+### Step 3: Determine Base Branch
+
+```bash
+# Try common base branches
+git merge-base HEAD main 2>/dev/null || git merge-base HEAD master 2>/dev/null
+```
+
+Or ask: "This branch split from main - is that correct?"
+
+### Step 4: Present Options
+
+**Normal repo and named-branch worktree — present exactly these 4 options:**
+
+```
+Implementation complete. What would you like to do?
+
+1. Merge back to <base-branch> locally
+2. Push and create a Pull Request
+3. Keep the branch as-is (I'll handle it later)
+4. Discard this work
+
+Which option?
+```
+
+**Detached HEAD — present exactly these 3 options:**
+
+```
+Implementation complete. You're on a detached HEAD (externally managed workspace).
+
+1. Push as new branch and create a Pull Request
+2. Keep as-is (I'll handle it later)
+3. Discard this work
+
+Which option?
+```
+
+**Don't add explanation** - keep options concise.
+
+### Step 5: Execute Choice
+
+#### Option 1: Merge Locally
+
+```bash
+# Get main repo root for CWD safety
+MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
+cd "$MAIN_ROOT"
+
+# Merge first — verify success before removing anything
+git checkout <base-branch>
+git pull
+git merge <feature-branch>
+
+# Verify tests on merged result
+<test command>
+
+# Only after merge succeeds: cleanup worktree (Step 6), then delete branch
+```
+
+Then: Cleanup worktree (Step 6), then delete branch:
+
+```bash
+git branch -d <feature-branch>
+```
+
+#### Option 2: Push and Create PR
+
+```bash
+# Push branch
+git push -u origin <feature-branch>
+```
+
+**Do NOT clean up worktree** — user needs it alive to iterate on PR feedback.
+
+#### Option 3: Keep As-Is
+
+Report: "Keeping branch <name>. Worktree preserved at <path>."
+
+**Don't cleanup worktree.**
+
+#### Option 4: Discard
+
+**Confirm first:**
+```
+This will permanently delete:
+- Branch <name>
+- All commits: <commit-list>
+- Worktree at <path>
+
+Type 'discard' to confirm.
+```
+
+Wait for exact confirmation.
+
+If confirmed:
+```bash
+MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
+cd "$MAIN_ROOT"
+```
+
+Then: Cleanup worktree (Step 6), then force-delete branch:
+```bash
+git branch -D <feature-branch>
+```
+
+### Step 6: Cleanup Workspace
+
+**Only runs for Options 1 and 4.** Options 2 and 3 always preserve the worktree.
+
+```bash
+GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
+GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+WORKTREE_PATH=$(git rev-parse --show-toplevel)
+```
+
+**If `GIT_DIR == GIT_COMMON`:** Normal repo, no worktree to clean up. Done.
+
+**If worktree path is under `.worktrees/` or `worktrees/`:** Superpowers created this worktree — we own cleanup.
+
+```bash
+MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
+cd "$MAIN_ROOT"
+git worktree remove "$WORKTREE_PATH"
+git worktree prune  # Self-healing: clean up any stale registrations
+```
+
+**Otherwise:** The host environment (harness) owns this workspace. Do NOT remove it. If your platform provides a workspace-exit tool, use it. Otherwise, leave the workspace in place.
+
+## Quick Reference
+
+| Option | Merge | Push | Keep Worktree | Cleanup Branch |
+|--------|-------|------|---------------|----------------|
+| 1. Merge locally | yes | - | - | yes |
+| 2. Create PR | - | yes | yes | - |
+| 3. Keep as-is | - | - | yes | - |
+| 4. Discard | - | - | - | yes (force) |
+
+## Common Mistakes
+
+**Skipping test verification**
+- **Problem:** Merge broken code, create failing PR
+- **Fix:** Always verify tests before offering options
+
+**Open-ended questions**
+- **Problem:** "What should I do next?" is ambiguous
+- **Fix:** Present exactly 4 structured options (or 3 for detached HEAD)
+
+**Cleaning up worktree for Option 2**
+- **Problem:** Remove worktree user needs for PR iteration
+- **Fix:** Only cleanup for Options 1 and 4
+
+**Deleting branch before removing worktree**
+- **Problem:** `git branch -d` fails because worktree still references the branch
+- **Fix:** Merge first, remove worktree, then delete branch
+
+**Running git worktree remove from inside the worktree**
+- **Problem:** Command fails silently when CWD is inside the worktree being removed
+- **Fix:** Always `cd` to main repo root before `git worktree remove`
+
+**Cleaning up harness-owned worktrees**
+- **Problem:** Removing a worktree the harness created causes phantom state
+- **Fix:** Only clean up worktrees under `.worktrees/` or `worktrees/`
+
+**No confirmation for discard**
+- **Problem:** Accidentally delete work
+- **Fix:** Require typed "discard" confirmation
+
+## Red Flags
+
+**Never:**
+- Proceed with failing tests
+- Merge without verifying tests on result
+- Delete work without confirmation
+- Force-push without explicit request
+- Remove a worktree before confirming merge success
+- Clean up worktrees you didn't create (provenance check)
+- Run `git worktree remove` from inside the worktree
+
+**Always:**
+- Verify tests before offering options
+- Detect environment before presenting menu
+- Present exactly 4 options (or 3 for detached HEAD)
+- Get typed confirmation for Option 4
+- Clean up worktree for Options 1 & 4 only
+- `cd` to main repo root before worktree removal
+- Run `git worktree prune` after removal
+
+**Claude:** I'm using the finishing-a-development-branch skill to complete this work. Tests already verified green (104 passed). Detecting the environment and base branch.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P) GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/de`
+
+**Claude:** Normal repo, branch `feat/therapy-cli` split cleanly from `main` (`4589002`, which is also current `main` HEAD — no divergence). All 14 commits are reviewed and the suite is green.
+
+The branch is complete: 10 tasks, the `outreach`→`therapy` rename, a unified 7-command Click CLI (`scrape`/`ingest`/`send`/`status`/`log`/`providers`/`migrate`), the guarded send, legacy scripts removed, docs updated, and 104 tests passing. The final whole-branch review (on Opus) returned **READY TO MERGE** with no Critical/Important findings.
+
+Implementation complete. What would you like to do?
+
+1. Merge back to `main` locally
+2. Push and create a Pull Request
+3. Keep the branch as-is (I'll handle it later)
+4. Discard this work
+
+Which option?
+
+**You:** - Commit all of your work that has not already been commited. Use informative and best practice commit messages
+- if not on default branch -> create pull request into remote default branch
+- push to remote and switch to default branch locally.
+- merge pull request
+- pull latest remote (now merged)
+- cleanup stale local branch/worktree if applicable
+- print "🏁 All clear!"
+
+**Claude:** Before committing, let me inspect exactly what's uncommitted — most of it (`.recall/`, `templates/`, `.claude/`) is pre-existing or session noise that I deliberately kept out of the feature commits, so I need to handle it deliberately rather than sweep it into the PR.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== full status (incl untracked) ===" git status --porcelain echo "=== is .superpowers / .claude gitignored? ===" gi`
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== .gitignore ===" cat .gitignore echo "=== check-ignore real scratch file ===" git check-ignore -v .superpowers/sd`
+
+**Claude:** Important finding before I commit anything: **none of the uncommitted files are part of this feature.**
+
+- `.superpowers/sdd/` — gitignored scratch (my ledger/briefs). Won't pollute.
+- `.claude/agent-memory/` — subagent scratch memory from this session. Not feature work.
+- `.recall/*` — Recall session-log churn (this repo commits those separately as chores).
+- `templates/outreach_email.txt` — a **pre-existing** 1-line edit to your personal outreach email (PTV-11 wording), already modified before this session started. It's your own content edit, unrelated to the CLI refactor.
+
+All my actual work is in the 14 reviewed commits. Folding your personal email edit + session logs into a "feat: CLI" PR would be poor hygiene — I'll leave those uncommitted for you to handle separately. Let me verify the remote and `gh` auth, then push and open the PR.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== remotes ===" git remote -v echo "=== gh auth ===" gh auth status 2>&1 | head -5 echo "=== default branch on remo`
+
+**Claude:** Remote `origin` exists, `gh` authenticated, default branch is `main`, 14 commits ahead. Pushing the branch and opening the PR.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" git push -u origin feat/therapy-cli 2>&1 | tail -5`
+  - `Bash: cd "$(git rev-parse --show-toplevel)" gh pr create --base main --head feat/therapy-cli --title "feat: unify scrape/send/migrate into a coherent therapy Click CL`
+
+**Claude:** PR #5 created. Now merging it, switching to `main`, pulling, and cleaning up the local branch.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== merge PR #5 (merge commit, matching repo convention) ===" gh pr merge 5 --merge 2>&1 | tail -5 echo "=== switch`
+
+**Claude:** The merge commit `da9fc93` is present and `therapy/cli/` is on main — but I saw an "ahead by 2 commits" note that I need to verify. Let me confirm local `main` matches `origin/main` and the PR is actually merged.
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== local vs remote main ===" git rev-parse --short HEAD git rev-parse --short origin/main git status -sb | head -1`
+
+**Claude:** Confirmed: local `main` == `origin/main` == `da9fc93`, PR #5 **MERGED**, fully in sync. The "ahead by 2" was a transient pre-pull message. Now cleaning up the feature branch (local + remote).
+  - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== delete local feature branch ===" git branch -d feat/therapy-cli 2>&1 echo "=== delete remote feature branch (if`
