@@ -76,38 +76,42 @@ def check(
     for folder in reader.folders():
         if limit is not None and result.scanned >= limit:
             break
-        for msg in reader.search_since(folder, since):
-            if limit is not None and result.scanned >= limit:
-                break
-            result.scanned += 1
-            matched = match_message(msg, sent_index, contacted)
-            if matched is None:
-                continue
-            contact_row, via = matched
-            contacted_at = store._parse_sqlite_utc(contact_row["contacted_at"])
-            if msg.internaldate <= contacted_at:
-                result.skipped_before_send += 1
-                continue
-            result.matched += 1
-            echo(f"  MATCH [{via}] {msg.folder}: {msg.from_addr} -> "
-                 f"{contact_row['email']} ({msg.subject})")
-            if dry_run:
-                continue
-            inserted = store.record_response(
-                conn,
-                contact_email=contact_row["email"],
-                reply_message_id=_reply_key(msg),
-                folder=msg.folder,
-                from_addr=msg.from_addr,
-                subject=msg.subject,
-                received_at=msg.internaldate,
-                body_text=msg.body_text,
-                matched_via=via,
-            )
-            if inserted:
-                result.new += 1
-            if limit is not None:
-                store.mark_response_found(conn, contact_row["email"])
+        try:
+            for msg in reader.search_since(folder, since):
+                if limit is not None and result.scanned >= limit:
+                    break
+                result.scanned += 1
+                matched = match_message(msg, sent_index, contacted)
+                if matched is None:
+                    continue
+                contact_row, via = matched
+                contacted_at = store._parse_sqlite_utc(contact_row["contacted_at"])
+                if msg.internaldate <= contacted_at:
+                    result.skipped_before_send += 1
+                    continue
+                result.matched += 1
+                echo(f"  MATCH [{via}] {msg.folder}: {msg.from_addr} -> "
+                     f"{contact_row['email']} ({msg.subject})")
+                if dry_run:
+                    continue
+                inserted = store.record_response(
+                    conn,
+                    contact_email=contact_row["email"],
+                    reply_message_id=_reply_key(msg),
+                    folder=msg.folder,
+                    from_addr=msg.from_addr,
+                    subject=msg.subject,
+                    received_at=msg.internaldate,
+                    body_text=msg.body_text,
+                    matched_via=via,
+                )
+                if inserted:
+                    result.new += 1
+                if limit is not None:
+                    store.mark_response_found(conn, contact_row["email"])
+        except Exception as e:
+            echo(f"  WARN: skipped folder {folder}: {e}")
+            continue
 
     if not dry_run and limit is None:
         store.recompute_response_statuses(conn)
