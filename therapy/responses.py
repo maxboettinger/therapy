@@ -1,12 +1,29 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from therapy import store
 from therapy.imap_reader import FetchedMessage, ImapReader
+
+
+def _reply_key(msg: FetchedMessage) -> str:
+    """Stable idempotency key for a reply. Uses the Message-ID when present; otherwise
+    a deterministic synthetic id derived from sender, receive time, subject, and body so
+    re-running CHECK never stores the same header-less reply twice."""
+    if msg.message_id:
+        return msg.message_id
+    raw = "\x00".join([
+        msg.from_addr,
+        msg.internaldate.isoformat(),
+        msg.subject or "",
+        msg.body_text,
+    ])
+    digest = hashlib.sha1(raw.encode("utf-8", errors="replace")).hexdigest()
+    return f"<synthetic-{digest}@therapy.local>"
 
 
 @dataclass
@@ -79,7 +96,7 @@ def check(
             inserted = store.record_response(
                 conn,
                 contact_email=contact_row["email"],
-                reply_message_id=msg.message_id,
+                reply_message_id=_reply_key(msg),
                 folder=msg.folder,
                 from_addr=msg.from_addr,
                 subject=msg.subject,

@@ -85,6 +85,28 @@ def test_check_stores_match_and_gates_old_mail(conn):
     assert dict(store.contacted_index(conn))["praxis@x.de"]["response_status"] == "response_found"
 
 
+def test_reply_key_returns_message_id_when_present():
+    msg = _msg(message_id="<real@example.de>")
+    assert responses._reply_key(msg) == "<real@example.de>"
+
+
+def test_headerless_reply_dedupes_across_check_runs(conn):
+    _seed_sent(conn, "praxis@x.de", 1)
+    msg = _msg(
+        message_id=None,
+        from_addr="praxis@x.de",
+        internaldate=dt.datetime(2026, 6, 27, 9, 0, tzinfo=dt.timezone.utc),
+    )
+    reader = FakeReader({"INBOX": [msg]})
+    echo = lambda *a, **k: None
+
+    responses.check(conn, reader, echo=echo)
+    assert len(store.search_responses(conn)) == 1
+
+    responses.check(conn, reader, echo=echo)
+    assert len(store.search_responses(conn)) == 1
+
+
 def test_check_dry_run_writes_nothing(conn):
     _seed_sent(conn, "praxis@x.de", 1, message_id="<our-1@test.de>")
     msg = _msg(message_id="<after@x.de>", in_reply_to="<our-1@test.de>")
