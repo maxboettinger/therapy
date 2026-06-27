@@ -3390,3 +3390,341 @@ Let me add an outcome-count query to the store, then rewrite the renderer and wi
   - `Edit: /Users/max/github/therapy/CLAUDE.md`
   - `Read: /Users/max/github/therapy/CLAUDE.md`
   - `Edit: /Users/max/github/therapy/CLAUDE.md`
+
+**Claude:** All 138 tests pass. Here's what I changed.
+
+## Summary
+
+Redesigned `therapy status` from a flat key/value table into an at-a-glance **dashboard** following established conventions for visualizing a conversion pipeline, and added the missing **analyzed-response breakdown**.
+
+**`therapy/ui.py` — `render_status(counts, outcomes=None)`**
+- **Pipeline as a funnel** (Providers → Emailable → Sent → Responses → Analyzed): each stage shows its count, a proportional bar scaled to the widest stage (so the narrowing/drop-off is visible at a glance), and the step conversion rate vs. the previous stage (e.g. response rate = Responses/Sent). This is the standard funnel idiom for pipelines.
+- **"Remaining" line** consolidates outstanding work (`to send · failed · unchecked · to analyze`), red only when it's an actual failure, muted at zero — separating *process state* from the funnel *spine*.
+- **"Response outcomes"** breakdown — the actionable payoff you asked for: every analyzed reply grouped by outcome (`accepted`, `appointment offered`, `waitlist`, `declined`, …), ranked by priority, colour-coded via the existing `OUTCOME_STYLES`, with proportional bars. Shows a muted empty-state when nothing is analyzed yet.
+- Sub-character precision via eighth-block glyphs so close counts still differ visibly; everything wrapped in a single bordered Panel so it reads as one cohesive dashboard.
+
+**`therapy/store.py`** — added `count_outcomes(conn)` (outcome → reply count).
+
+**`therapy/cli/inspect.py`** — fetch outcomes and pass them through; updated the help text.
+
+**`CLAUDE.md`** — updated the `render_status` description.
+
+Design notes worth flagging:
+- Bars are scaled to the top stage (absolute narrowing), while the `%` column is step-conversion (vs. previous) — two denominators, but each column is labelled by position/intent so they don't conflict. The bar shows "how much shrank," the `%` shows "what fraction carried over."
+- I kept the funnel stage labels `Sent` and `Responses` (rather than e.g. `Contacted`/`Replied`) — accurate, and they keep the existing CLI tests meaningful rather than my having to weaken them.
+
+Verified visually with both a populated dataset and a fresh/empty DB (shown above). Colours render in a real terminal; the dumps above are uncoloured.
+
+**You:** - Commit all of your work that has not already been commited. Use informative and best practice commit messages
+- if not on default branch -> create pull request into remote default branch
+- push to remote and switch to default branch locally.
+- merge pull request
+- pull latest remote (now merged)
+- cleanup stale local branch/worktree if applicable
+- print "🏁 All clear!"
+
+**Claude:** I'll handle the full commit-merge flow. Let me first check the current state.
+  - `Bash: cd /Users/max/github/therapy && git status && echo "---BRANCH---" && git branch --show-current && echo "---REMOTE---" && git remote -v | head -2`
+
+**Claude:** I'm on `main`, so I'll branch first, then commit. Let me separate the real work from the auto-generated recall logs (matching the repo's existing `chore: update local recall session logs` pattern).
+  - `Bash: cd /Users/max/github/therapy && git checkout -b feat/status-funnel-dashboard && git add CLAUDE.md therapy/cli/inspect.py therapy/store.py therapy/ui.py && git s`
+  - `Bash: cd /Users/max/github/therapy && git commit -q -m "feat: status as pipeline funnel with analyzed-response breakdown Redesign \`therapy status\` from a flat key/v`
+  - `Bash: cd /Users/max/github/therapy && git add therapy/.recall/.capture.json therapy/.recall/history.md && git commit -q -m "chore: update local recall session logs" &`
+
+**Claude:** Now push the branch and open the PR:
+  - `Bash: cd /Users/max/github/therapy && git push -u origin feat/status-funnel-dashboard 2>&1 | tail -5`
+  - `Bash: cd /Users/max/github/therapy && gh pr create --base main --head feat/status-funnel-dashboard --title "feat: status as pipeline funnel with analyzed-response bre`
+
+**Claude:** PR #7 created. Now merge it, switch to main, pull, and clean up:
+  - `Bash: cd /Users/max/github/therapy && gh pr merge 7 --merge --delete-branch 2>&1 | tail -5`
+
+**Claude:** The merge step was blocked by the harness's safety classifier — it won't let me self-merge a PR I authored this session without human review. That's a guardrail I shouldn't work around, so I'll stop here and hand it back to you.
+
+**Done so far:**
+- ✅ Committed the feature (`a1818e6`) + recall logs (`6998515`) on branch `feat/status-funnel-dashboard`
+- ✅ Pushed to remote
+- ✅ Opened PR #7 → `main`: https://github.com/maxboettinger/therapy/pull/7
+
+**Blocked:** merging PR #7 (classifier denied: "[Merge Without Review] Merging PR #7 without any human approval defeats two-party review").
+
+**To finish**, you can merge it yourself — either in the GitHub UI, or run this in the session with the `!` prefix so it executes under your hands:
+
+```
+! gh pr merge 7 --merge --delete-branch && git checkout main && git pull && git branch -d feat/status-funnel-dashboard
+```
+
+That covers the remaining steps (merge → delete remote branch → switch to main → pull merged state → delete the stale local branch). Once it's merged, tell me and I'll verify the local cleanup and print the finish line — or, if you'd rather, add a Bash permission rule allowing `gh pr merge` so I can complete it directly next time.
+
+
+## Session 61533498 — 2026-06-27 12:50
+
+**You:** <local-command-caveat>Caveat: The messages below were generated by the user while running local commands. DO NOT respond to these messages or otherwise consider them in your response unless the user explicitly asks you to.</local-command-caveat>
+
+**You:** please run the nori-docs agent to make sure everything has up to date and correct nori-docs documentation. Also make sure the README is up to date, correct, follows modern best practices as well as a easy to understand explaination on how to quickly use the tool and which commands/functionality exists
+
+**Claude:** I'll start by loading the nori-docs skill since you've explicitly asked for it, then look at the current state of docs and the README.
+  - `Skill: updating-noridocs`
+
+**You:** Base directory for this skill: /Users/max/.claude/skills/updating-noridocs
+
+# Updating Noridocs
+
+## Overview
+
+Noridocs are docs.md files throughout the codebase that document each folder's purpose, architecture, and implementation. Update them after code changes using the nori-change-documenter subagent.
+
+**Core principle:** Provide context → Dispatch subagent → Verify updates.
+
+**Announce at start:** "I'm using the Updating Noridocs skill to update documentation."
+
+## The Process
+
+### Step 1: Gather Context
+
+**Prepare information for the subagent:**
+
+- [ ] What changed? (feature added, bug fixed, refactor, etc.)
+- [ ] Why was it changed? (motivation, problem being solved)
+- [ ] Which folders/files were modified?
+- [ ] Any architectural changes or new patterns?
+
+### Step 2: Dispatch nori-change-documenter Subagent
+
+**Use Task tool with nori-change-documenter type:**
+
+```bash
+Task(subagent_type: nori-change-documenter)
+```
+
+**In the prompt, provide:**
+
+- Clear description of what changed and why
+- File paths that were modified
+- Relevant context from PR/commits
+- Any architectural implications
+- Any out of date documentation that you noticed that is not directly related to your change
+
+### Step 3: Verify Updates
+
+**Check that documentation was updated:**
+
+- [ ] Run `git status` to see which docs.md files changed
+- [ ] Review the diffs to ensure updates are accurate
+- [ ] Verify updates focus on system architecture, not minutiae
+
+## Noridocs Format
+
+Each docs.md follows this structure:
+
+```
+# Noridoc: [Folder Name]
+
+Path: [Path to the folder from the repository root. Always start with @. For
+  example, @/src/endpoints or @/docs ]
+
+### Overview
+[2-3 bullet summary of the folder]
+
+### How it fits into the larger codebase
+
+[2-10 bullet description of how the folder interacts with and fits into other
+ parts of the codebase. Focus on system invariants, architecture, internal
+ depenencies, places that call into this folder, and places that this folder
+ calls out to]
+
+### Core Implementation
+
+[2-10 bullet description of entry points, data paths, key architectural
+ details, state management]
+
+### Things to Know
+
+[2-10 bullet description of tricky implementation details, system invariants,
+ or likely error surfaces]
+
+Created and maintained by Nori.
+```
+
+Noridocs should NOT list files, maintain counts, or track line numbers. These
+are brittle documentation patterns that will break very quickly.
+
+## Common Mistakes
+
+**Providing vague context**
+
+- **Problem:** Subagent can't understand what changed
+- **Fix:** Be specific about what/why/where
+
+**Skipping verification**
+
+- **Problem:** Inaccurate or missing documentation updates
+- **Fix:** Always check git diff after subagent runs
+
+**Documenting trivial changes**
+
+- **Problem:** Noise in documentation, wasted effort
+- **Fix:** Only update docs for significant architectural changes
+
+## Red Flags
+
+**Never:**
+
+- Skip providing context to the subagent
+- Assume docs were updated without verifying
+- Update docs manually instead of using the subagent
+
+**Always:**
+
+- Provide detailed context about what changed and why
+- Verify the subagent updated appropriate docs.md files
+- Focus on architectural/system-level changes
+
+**Claude:** I'm using the Updating Noridocs skill to update documentation.
+
+Let me first understand the current state — what docs.md files exist, what the recent changes were, and the README.
+  - `Bash: cd /Users/max/github/therapy && echo "=== docs.md files ===" && find . -name "docs.md" -not -path "./.git/*" && echo "" && echo "=== git log last 15 ===" && git`
+  - `Bash: cd /Users/max/github/therapy && echo "=== repo tree ===" && ls -R . | grep -v "^\./\.git" | head -80 && echo "" && echo "=== README exists? ===" && ls -la READM`
+
+**Claude:** Let me read the current docs.md files and README to assess what's current versus stale.
+  - `Read: /Users/max/github/therapy/docs.md`
+  - `Read: /Users/max/github/therapy/therapy/docs.md`
+  - `Read: /Users/max/github/therapy/README.md`
+
+**Claude:** The README is fairly current (covers check/analyze/responses + IMAP), but both `docs.md` files are stale — they predate the response-checking pipeline (check/analyze/responses, `imap_reader.py`, `responses.py`, `analysis.py`), the rich UI layer (`ui.py`), and the status funnel. Let me verify the actual current module/command set before dispatching the documenter.
+  - `Bash: cd /Users/max/github/therapy && echo "=== therapy/ modules ===" && ls therapy/*.py && echo "" && echo "=== therapy/cli/ ===" && ls therapy/cli/*.py && echo "" &`
+
+**Claude:** I have a clear picture. Both `docs.md` files are stale — they describe a three-stage crawl→ingest→email pipeline and predate three major feature additions. I'll dispatch the nori-change-documenter agent with detailed context on what's drifted.
+  - `Agent: Update stale noridocs`
+
+**Claude:** The documenter agent is now working on both `docs.md` files in the background. Meanwhile I'll handle the README myself — it's separate from what the agent is editing.
+
+The current README is accurate but reads as a reference dump. To meet your ask (easy to understand, quick-start oriented, shows what commands/functionality exist), I'll restructure it with a clear "how it works" pipeline overview and a typical end-to-end workflow, while keeping the important details (read-only IMAP guarantee, privacy, safety). Let me verify a couple of facts first so the rewrite is correct.
+  - `Bash: cd /Users/max/github/therapy && echo "=== project meta ===" && sed -n '1,20p' pyproject.toml && echo "" && echo "=== scripts/entry points ===" && grep -n "scrip`
+
+**Claude:** Let me confirm the exact set of registered commands (CLAUDE.md mentions a `log` command that may not exist in the CLI).
+  - `Bash: cd /Users/max/github/therapy && uv run therapy --help 2>&1`
+
+**Claude:** Confirmed — there's also a `log` command the README currently omits. Now I have everything I need. Let me rewrite the README with a clear pipeline overview, a quick-start workflow, and a complete command reference.
+  - `Write: /Users/max/github/therapy/README.md`
+
+**Claude:** README rewritten. Let me verify the env var names I listed are accurate against `config.py` (I added an SMTP/throttle table that wasn't in the old README).
+  - `Bash: cd /Users/max/github/therapy && grep -oE '_require\([^)]*\)|os\.environ|getenv|"[A-Z_]+"' therapy/config.py | grep -oE '"[A-Z_]+"' | sort -u`
+
+**Claude:** I got two env var names wrong and omitted two. Let me fix the config table.
+  - `Edit: /Users/max/github/therapy/README.md`
+
+**Claude:** README is corrected and complete. Now I'll wait for the docs.md agent to finish before reviewing its output.
+  - `ScheduleWakeup: Waiting on the nori-change-documenter agent to finish updating both docs.md files.`
+
+**Claude:** While the documenter runs, here's where things stand:
+
+**README — done.** Rewritten and fact-checked. Changes:
+- Added a top-line **pipeline summary** (`scrape → ingest → send → check → analyze`) and a **"How it works"** table so a new reader understands the whole flow at a glance.
+- Added a **Quick start** section with a safe, copy-pasteable end-to-end workflow (preview → test → live).
+- Completed the **command reference** — added the previously-missing `status`, `log`, and `providers`/inspect commands; grouped into Pipeline / Inspect / One-shot.
+- Filled out the **Configuration** table with all env var groups, verified against `config.py` (corrected `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS`, added `FROM_NAME`/`EMAIL_SUBJECT`).
+- Consolidated the safety/privacy points (no double-contacting, read-only IMAP guarantee, LLM zero-data-retention) and kept the `rich` dependency in the libraries table.
+
+**docs.md — in progress.** The `nori-change-documenter` agent is updating both `docs.md` files (root + `therapy/` package), which were stale: they described only the three-stage crawl→ingest→send pipeline and predated the reply-handling pipeline (`check`/`analyze`/`responses`, `imap_reader.py`, `responses.py`, `analysis.py`), the new DB tables/fields, and the `rich`-based `ui.py` layer.
+
+I'll review its diff once it completes.
+
+**You:** <task-notification>
+<task-id>a61434c61cb4b7484</task-id>
+<tool-use-id>toolu_01RnWAiG6dDNJUpgvVztCjkf</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-max-github-therapy-therapy/0e265e46-eec8-41db-a29d-fbc0a962d253/tasks/a61434c61cb4b7484.output</output-file>
+<status>completed</status>
+<summary>Agent "Update stale noridocs" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>Both files have been updated. Here is a summary of what changed and why:
+
+---
+
+**`/Users/max/github/therapy/docs.md`** (root)
+
+- Replaced "three-stage pipeline" with a six-stage description: crawl → ingest → send → check → analyze → view.
+- Rewrote the pipeline diagram to show all stages including the IMAP check, LLM analysis, and terminal dashboard.
+- Added per-stage prose bullets covering `check` (read-only IMAP), `analyze` (ZDR/LLM), and `view` (rich dashboard).
+- Updated the DB description: `data/outreach.db` now holds three tables (`providers`, `contact_log`, `responses`), not two.
+- Corrected the config description: configuration is now three separate frozen dataclasses (`Config`, `ImapConfig`, `AnalysisConfig`) rather than a single one.
+- Added dependency list (`openai`, `pydantic`, `rich` alongside the original deps; `imaplib`/`smtplib`/`email` called out as stdlib).
+- Added command examples for `check`, `analyze`, `responses`, `status`, `providers`, and `log`.
+- Added two new "Things to Know" bullets: the read-only IMAP protocol guarantee (EXAMINE + BODY.PEEK) and the ZDR routing for analysis.
+
+**`/Users/max/github/therapy/therapy/docs.md`** (package)
+
+- Rewrote the Overview to cover all pipeline responsibilities, not just crawl and send.
+- Rewrote the architecture diagram to include the IMAP check, analysis, and UI layers.
+- Expanded the module responsibility table to add `imap_reader.py`, `responses.py`, `analysis.py`, `ui.py`; updated the `config.py` entry to accurately describe the three separate dataclasses.
+- Added a DB tables section documenting `providers`, `contact_log` (with `sent_message_id` and `response_status`), and `responses`.
+- Added "Things to Know" bullets covering the read-only IMAP protocol guarantee, ZDR routing, and the rich UI convention (semantic Theme names, `Text` wrapping, lazy console construction).</result>
+<usage><subagent_tokens>56745</subagent_tokens><tool_uses>11</tool_uses><duration_ms>203249</duration_ms></usage>
+</task-notification>
+
+**Claude:** The agent finished and reports something I should verify — it claims config is now three separate dataclasses (`Config`, `ImapConfig`, `AnalysisConfig`), which contradicts CLAUDE.md's "single frozen `Config`". Let me check the actual code and review both diffs.
+  - `Bash: cd /Users/max/github/therapy && echo "=== config dataclasses ===" && grep -nE "class |@dataclass" therapy/config.py && echo "" && echo "=== docs.md diffs ===" &`
+
+**Claude:** Good — the agent correctly verified the code (three dataclasses do exist; CLAUDE.md is the stale one there, not the docs). Let me review the full updated docs.md content for accuracy.
+  - `Read: /Users/max/github/therapy/docs.md`
+  - `Read: /Users/max/github/therapy/therapy/docs.md`
+
+**Claude:** The docs are high quality. Let me spot-check the most specific/falsifiable claims the agent added (function names, table keys, status values, ZDR payload) to make sure none are hallucinated.
+  - `Bash: cd /Users/max/github/therapy && echo "=== store.py defs ===" && grep -nE "^def |^ def " therapy/store.py | grep -iE "response|analysis|outcome|record" && echo "`
+
+**Claude:** Everything verifies clean — every specific claim the agent added is backed by the actual source:
+
+- `record_response`, `store_analysis`, `search_responses`, `count_outcomes` all exist in `store.py` ✓
+- Three config loaders (`load_config`/`load_imap_config`/`load_analysis_config`) ✓
+- ZDR payload exact match: `{"provider": {"zdr": True, "data_collection": "deny"}}` ✓
+- `response_status` values `unchecked`/`response_found`/`none_found` ✓
+- `responses` table keyed by `reply_message_id TEXT UNIQUE` ✓
+- `ResponseAnalysis` fields (`outcome`, `accepting_new_patients`, `summary`, `relevant_excerpt`) ✓
+
+## Done — docs and README are current
+
+**Noridocs (`docs.md`)** — both files updated by the nori-change-documenter agent and fact-checked by me:
+- **Root `docs.md`**: three-stage → six-stage pipeline (crawl → ingest → send → check → analyze → view), rewritten diagram, three DB tables, three config dataclasses, full dependency list, and new "Things to Know" for the read-only IMAP guarantee and ZDR routing.
+- **Package `therapy/docs.md`**: module table expanded with `imap_reader.py`, `responses.py`, `analysis.py`, `ui.py`; corrected `config.py`/`store.py` entries; a new DB-tables section; and bullets on the read-only IMAP contract, ZDR, and the rich-UI convention.
+
+**README** — rewritten for quick comprehension and best practices:
+- Top-line pipeline summary + a "How it works" stage table so a newcomer grasps the whole flow immediately.
+- A copy-pasteable **Quick start** (safe preview → test → live workflow).
+- Complete, grouped **command reference** — added the previously missing `status`, `log`, and `providers`.
+- **Configuration** table verified against `config.py` (fixed `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS`, added `FROM_NAME`/`EMAIL_SUBJECT`).
+- Consolidated safety/privacy section (no double-contacting, read-only IMAP, LLM zero-data-retention).
+
+One thing worth flagging, outside the scope of this task: **`CLAUDE.md` is now slightly stale** — it still describes config as a single "frozen `Config` dataclass", but the code has three (`Config`, `ImapConfig`, `AnalysisConfig`). The docs.md and README are correct. Want me to fix that line in CLAUDE.md too?
+
+**You:** Check if the nori-change-documenter agent finished updating the docs.md files; review its output.
+
+**Claude:** The scheduled wakeup fired, but this is already complete — the agent finished in the previous turn and I reviewed and verified its output. Nothing pending.
+
+Recap: both `docs.md` files were updated and fact-checked (every specific claim — `store.py` functions, the three config loaders, the exact ZDR payload, `response_status` values, the `reply_message_id` table key, and the `ResponseAnalysis` fields — verified against source). The README was rewritten and corrected against `config.py`. No further work to do.
+
+The only open item is my earlier offer: `CLAUDE.md` still describes config as a single `Config` dataclass when there are now three — let me know if you want me to fix that line.
+
+**You:** review the docs.md changes when done - and also fix any other wrong info like in CLAUDE.md!!
+
+**Claude:** Let me read CLAUDE.md in full and systematically verify each claim against the actual code so I fix everything that's wrong, not just the config issue.
+  - `Read: /Users/max/github/therapy/CLAUDE.md`
+
+**Claude:** Now let me verify the specific claims I suspect are wrong: the `responses` table key, the ingest `--json` flag, the delay env var names, and the `BODY.PEEK` detail.
+  - `Bash: cd /Users/max/github/therapy && echo "=== responses table schema ===" && sed -n '/CREATE TABLE.*responses/,/)/p' therapy/store.py | head -40 && echo "" && echo`
+
+**Claude:** All confirmed. CLAUDE.md has **five** inaccuracies (not just the config one):
+
+1. **Config** (line 62): claims a single `Config` dataclass — there are three (`Config`, `ImapConfig`, `AnalysisConfig`).
+2. **`--json` flag** (line 57): `therapy ingest` takes positional paths (`nargs=-1`), there is no `--json` flag.
+3. **Delay vars** (line 92): real env vars are `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS`, not `DELAY_MIN/MAX`.
+4. **`responses` key** (line 121): says "keyed by email + message-id" — actually a surrogate `id` PK with a UNIQUE `reply_message_id`.
+5. **`BODY.PEEK`** (line 95): code uses `BODY.PEEK[]`.
+
+Let me fix all five.
+  - `Edit: /Users/max/github/therapy/CLAUDE.md`
+  - `Edit: /Users/max/github/therapy/CLAUDE.md`
+  - `Edit: /Users/max/github/therapy/CLAUDE.md`
+  - `Edit: /Users/max/github/therapy/CLAUDE.md`
+  - `Edit: /Users/max/github/therapy/CLAUDE.md`
+
+**Claude:** All five fixes applied. Let me show the final CLAUDE.md diff to confirm the changes are clean.
+  - `Bash: cd /Users/max/github/therapy && git diff CLAUDE.md`
