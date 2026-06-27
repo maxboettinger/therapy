@@ -40,7 +40,10 @@ class FakeIMAP:
             b'(\\Drafts \\HasNoChildren) "/" "Drafts"',
         ])
 
-    def examine(self, folder):
+    def select(self, folder, readonly=False):
+        # imaplib.IMAP4 has no examine(); read-only access is select(..., readonly=True),
+        # which sends EXAMINE on the wire. A writable SELECT would risk mutation.
+        assert readonly, "must open folders read-only (readonly=True / EXAMINE)"
         self.examined.append(folder)
         return ("OK", [b"1"])
 
@@ -62,7 +65,6 @@ class FakeIMAP:
     def copy(self, *a, **k): raise AssertionError("COPY called")
     def expunge(self, *a, **k): raise AssertionError("EXPUNGE called")
     def append(self, *a, **k): raise AssertionError("APPEND called")
-    def select(self, *a, **k): raise AssertionError("SELECT (writable) called")
     def delete(self, *a, **k): raise AssertionError("DELETE called")
 
 

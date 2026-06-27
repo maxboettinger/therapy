@@ -89,8 +89,11 @@ Each has a single responsibility:
   branch on mode. `--dry-run` and `--test-email` work in memory and never touch the DB; only
   a normal run syncs the catalogue, records sends gated by `is_sent`, and throttles with a
   randomised `DELAY_MIN/MAX` sleep between (not after) messages.
-- `imap_reader.py` — read-only IMAP client. Uses `EXAMINE` (not `SELECT`) and `BODY.PEEK`
-  so the server never sees mutation verbs; no mail is marked read or moved.
+- `imap_reader.py` — read-only IMAP client built on the **standard-library `imaplib`** (no
+  third-party IMAP dependency). Opens folders with `select(folder, readonly=True)` — which
+  issues `EXAMINE` (not a writable `SELECT`) on the wire — and fetches with `BODY.PEEK`, so
+  the server never sees mutation verbs; no mail is marked read or moved. Note: `imaplib` has
+  no `examine()` method; read-only access is `select(..., readonly=True)`.
 - `responses.py` — reply matching and the CHECK orchestration. Matches incoming mail first
   by the `Message-ID` stored in `contact_log.sent_message_id`, then falls back to
   sender-address lookup. INTERNALDATE is gated against `contacted_at` so only post-send

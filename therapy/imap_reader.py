@@ -70,7 +70,7 @@ class ImapReader:
         return names
 
     def search_since(self, folder: str, since: dt.date) -> list[FetchedMessage]:
-        typ, _ = self._imap.examine(folder)  # read-only SELECT
+        typ, _ = self._imap.select(folder, readonly=True)  # read-only SELECT -> EXAMINE on the wire
         if typ != "OK":
             return []
         since_str = since.strftime("%d-%b-%Y")
