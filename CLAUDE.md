@@ -36,6 +36,7 @@ uv run therapy check                       # store matched replies, update respo
 uv run therapy analyze --dry-run           # LLM-analyze pending replies, print only
 uv run therapy analyze                     # write structured analysis to the DB
 uv run therapy responses --outcome declined # view/filter analyzed replies
+uv run therapy responses --detail          # full per-reply analysis as panels
 ```
 
 ## Architecture
@@ -102,12 +103,27 @@ Each has a single responsibility:
 - `analysis.py` — OpenRouter structured extraction into a Pydantic `ResponseAnalysis` model.
   Uses strict `json_schema` response format. Routed via ZDR with `data_collection: deny`
   for privacy; never sends PII to a training pipeline.
+- `ui.py` — the single presentation layer (built on **rich**). Owns one themed `console`
+  (stdout) + `err_console` (stderr) constructed with no `file=` so rich reads the streams
+  lazily (correct capture under Click's `CliRunner`, plain output when piped). Defines the
+  semantic `Theme` (colour = meaning: green good / red failure / yellow pending) and every
+  shared renderer: `render_status` (grouped table), `render_contact_log` / `render_providers`
+  / `render_responses` (tables; `--detail` switches responses to per-reply Panels via
+  `_response_panel`/`_facts`), `print_error` (red Panel), and the `make_progress` /
+  `make_send_progress` factories. CLI commands and `runner.py` import `ui` and never touch
+  raw `click.echo`/`print` for user-facing output. Dynamic data is wrapped in `rich.text.Text`
+  so a stray `[` in a name/email can't be parsed as markup. `runner._run_live` drives a
+  determinate send Progress bar; `check`/`scrape` use an indeterminate `console.status`
+  spinner; `analyze` uses a determinate Progress over pending rows.
 
 New DB additions: `responses` table (one row per matched reply, keyed by email + message-id);
 `contact_log.sent_message_id` (stores the `Message-ID` header of each outbound email);
 `contact_log.response_status` (tracks whether a reply has been found and analyzed).
 
 ### Conventions
+- All user-facing output goes through `therapy/ui.py` (rich) — tables for tabular data,
+  Panels for a single detailed record, Progress/Status for long-running work. Don't add bare
+  `print`/`click.echo` for display; reference Theme style names, not raw colours.
 - Modules use `from __future__ import annotations` and modern type hints (`X | None`).
 - The DB (`data/outreach.db`) and `.env` are gitignored — never commit them.
 - This is real outreach to real people. Default to `--dry-run` / `--test-email` when

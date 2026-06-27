@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import click
 
+from therapy import ui
 from therapy.store import (
     count_analyzed,
     count_contacts,
@@ -25,20 +26,20 @@ def status(db: str) -> None:
     conn = init_db(db)
     try:
         emailable = emailable_providers(conn)
-        sent = count_contacts(conn, "sent")
-        failed = count_contacts(conn, "failed")
-        pending = sum(1 for p in emailable if not is_sent(conn, p.email)[0])
-        click.echo(f"Providers : {count_providers(conn)}")
-        click.echo(f"Emailable : {len(emailable)}")
-        click.echo(f"Sent      : {sent}")
-        click.echo(f"Pending   : {pending}")
-        click.echo(f"Failed    : {failed}")
-        responded = count_response_status(conn, "response_found")
-        unchecked = count_response_status(conn, "unchecked")
-        click.echo(f"Responses : {responded} found, {unchecked} unchecked")
-        click.echo(f"Analyzed  : {count_analyzed(conn)} ({count_unanalyzed(conn)} pending)")
+        counts = {
+            "providers": count_providers(conn),
+            "emailable": len(emailable),
+            "sent": count_contacts(conn, "sent"),
+            "failed": count_contacts(conn, "failed"),
+            "pending": sum(1 for p in emailable if not is_sent(conn, p.email)[0]),
+            "responded": count_response_status(conn, "response_found"),
+            "unchecked": count_response_status(conn, "unchecked"),
+            "analyzed": count_analyzed(conn),
+            "unanalyzed": count_unanalyzed(conn),
+        }
     finally:
         conn.close()
+    ui.render_status(counts)
 
 
 @click.command()
@@ -53,13 +54,9 @@ def log(db: str, limit: int, status_filter: str | None) -> None:
     finally:
         conn.close()
     if not rows:
-        click.echo("No contact-log entries.")
+        ui.info("No contact-log entries.")
         return
-    for r in rows:
-        line = f"{r['contacted_at']}  {r['status']:<6}  {r['email']}  ({r['name']})"
-        if r["error_msg"]:
-            line += f"  — {r['error_msg']}"
-        click.echo(line)
+    ui.render_contact_log(rows)
 
 
 @click.command()
@@ -75,8 +72,6 @@ def providers(db: str, search: str | None, emailable: bool, limit: int | None) -
     finally:
         conn.close()
     if not results:
-        click.echo("No matching providers.")
+        ui.info("No matching providers.")
         return
-    for p in results:
-        loc = f"{p.plz} {p.ort}".strip()
-        click.echo(f"[{p.praxis_id}] {p.full_last_name}, {p.vorname}  {p.email or '(no email)'}  {loc}")
+    ui.render_providers(results)
