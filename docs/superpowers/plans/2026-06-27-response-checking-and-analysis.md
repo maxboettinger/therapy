@@ -292,13 +292,14 @@ def test_store_analysis_and_search(conn):
         contact_method=None, phone_number=None, phone_call_times=None, waitlist=True,
         waitlist_estimate="ca. 3 Monate", decline_reason="keine Kapazitaet",
         requires_action=False, next_step=None, language="de",
-        summary="Absage mit Warteliste", relevant_excerpt="Kein Platz", confidence="high",
+        summary="Absage, kein freier Termin", relevant_excerpt="Kein Platz", confidence="high",
     )
     assert store.unanalyzed_responses(conn) == []
     assert store.count_analyzed(conn) == 1
     declined = store.search_responses(conn, outcome="declined")
     assert len(declined) == 1
-    assert store.search_responses(conn, search="warteliste") == []  # searches metadata, not body
+    # body_text contains "Warteliste" but search covers metadata only (summary/from/subject/outcome).
+    assert store.search_responses(conn, search="warteliste") == []  # not found: body not searched
     assert len(store.search_responses(conn, search="absage")) == 1  # summary match
 ```
 
@@ -982,9 +983,11 @@ def _parse_internaldate(meta: bytes) -> dt.datetime | None:
     match = _INTERNALDATE_RE.search(meta)
     if not match:
         return None
-    return dt.datetime.strptime(match.group(1).decode(), "%d-%b-%Y %H:%M:%S %z").astimezone(
-        dt.timezone.utc
-    )
+    try:
+        parsed = dt.datetime.strptime(match.group(1).decode(), "%d-%b-%Y %H:%M:%S %z")
+    except ValueError:
+        return None  # malformed date: skip the message rather than crash the run
+    return parsed.astimezone(dt.timezone.utc)
 
 
 def _clean(value: str | None) -> str | None:
@@ -1192,6 +1195,7 @@ Create `therapy/responses.py`:
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -1206,6 +1210,18 @@ class CheckResult:
     matched: int = 0
     new: int = 0
     skipped_before_send: int = 0
+
+
+def _reply_key(msg: FetchedMessage) -> str:
+    """Stable idempotency key for a reply. Uses the Message-ID when present; otherwise a
+    deterministic synthetic id derived from sender, receive time, subject, and body (folder
+    excluded so the same physical message in two folders dedupes), so re-running CHECK never
+    stores the same header-less reply twice."""
+    if msg.message_id:
+        return msg.message_id
+    raw = "\x00".join([msg.from_addr, msg.internaldate.isoformat(), msg.subject or "", msg.body_text])
+    digest = hashlib.sha1(raw.encode("utf-8", errors="replace")).hexdigest()
+    return f"<synthetic-{digest}@therapy.local>"
 
 
 def match_message(
@@ -1250,7 +1266,12 @@ def check(
     for folder in reader.folders():
         if limit is not None and result.scanned >= limit:
             break
-        for msg in reader.search_since(folder, since):
+        try:
+            messages = reader.search_since(folder, since)
+        except Exception as e:  # one bad folder must not sink the whole scan
+            echo(f"  WARN: skipped folder {folder}: {e}")
+            continue
+        for msg in messages:
             if limit is not None and result.scanned >= limit:
                 break
             result.scanned += 1
@@ -1270,7 +1291,7 @@ def check(
             inserted = store.record_response(
                 conn,
                 contact_email=contact_row["email"],
-                reply_message_id=msg.message_id,
+                reply_message_id=_reply_key(msg),
                 folder=msg.folder,
                 from_addr=msg.from_addr,
                 subject=msg.subject,
