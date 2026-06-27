@@ -87,7 +87,7 @@ def _run_test(
     smtp = connect(config)
     try:
         body = render(template, provider.salutation)
-        smtp = send_with_retry(smtp, config, test_email, body)
+        smtp, _ = send_with_retry(smtp, config, test_email, body)
         print(f"[TEST] Sent to {test_email} using provider: {provider.name}")
         result.sent = 1
     except Exception as e:
@@ -140,9 +140,10 @@ def _run_live(
                     # salutation + render inside the try so an unaddressable provider is
                     # recorded as a per-provider failure rather than aborting the batch.
                     body = render(template, provider.salutation)
-                    smtp = send_with_retry(smtp, config, provider.email, body)
+                    smtp, message_id = send_with_retry(smtp, config, provider.email, body)
                     elapsed = time.monotonic() - t0
-                    record(conn, provider.email, provider.name, provider.praxis_id, "sent")
+                    record(conn, provider.email, provider.name, provider.praxis_id,
+                           "sent", sent_message_id=message_id)
                     print(f"[{i:03d}/{total:03d}] Sending → {provider.email} "
                           f"({provider.name}) ... OK ({elapsed:.1f}s)")
                     result.sent += 1
