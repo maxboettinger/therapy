@@ -46,3 +46,7 @@ cli.add_command(_check_module.check)
 import therapy.cli.analyze as _analyze_module
 
 cli.add_command(_analyze_module.analyze)
+
+import therapy.cli.responses as _responses_module
+
+cli.add_command(_responses_module.responses)
