@@ -8389,3 +8389,25 @@ All my actual work is in the 14 reviewed commits. Folding your personal email ed
 
 **Claude:** Confirmed: local `main` == `origin/main` == `da9fc93`, PR #5 **MERGED**, fully in sync. The "ahead by 2" was a transient pre-pull message. Now cleaning up the feature branch (local + remote).
   - `Bash: cd "$(git rev-parse --show-toplevel)" echo "=== delete local feature branch ===" git branch -d feat/therapy-cli 2>&1 echo "=== delete remote feature branch (if`
+
+**Claude:** Everything is merged, in sync, and verified working on `main`.
+
+## Summary
+
+**PR [#5](https://github.com/maxboettinger/therapy/pull/5)** — *feat: unify scrape/send/migrate into a coherent therapy Click CLI* — **merged** into `main` (`da9fc93`), feature branch deleted locally and remotely, working tree on `main` in sync with origin. The `therapy` console script works on merged main (`therapy, version 0.1.0`).
+
+**What shipped** (14 commits, 10 TDD tasks, 104 tests passing):
+- `outreach/` → `therapy/` package rename + a thin `therapy/cli/` layer
+- 7-command CLI: `scrape` · `ingest` · `send` · `status` · `log` · `providers` · `migrate`
+- Guarded `send` (preview + `[y/N]` defaulting to No; `--yes` the only non-interactive live path; `--dry-run`/`--test-email` never send)
+- Lazy config (only `send` needs SMTP), env-overridable scrape defaults, uniform `--db`/`--help`/output conventions
+- Notebook-era deps removed, console entry point added, legacy scripts deleted, docs + `.env.example` updated
+
+Each task passed a per-task spec+quality review; the final whole-branch review (Opus) returned **ready to merge** with no Critical/Important findings.
+
+**Left untouched, as flagged** (not part of this feature, still uncommitted in your working tree for you to handle):
+- `templates/outreach_email.txt` — your pre-existing PTV-11 wording edit
+- `.recall/*` — session-log churn (this repo commits those as separate chores)
+- `.claude/agent-memory/` — subagent scratch from this session
+
+🏁 All clear!
