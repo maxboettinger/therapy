@@ -79,9 +79,10 @@ Each has a single responsibility:
 - `template.py` — `render()` substitutes a ready-made `{anrede}` salutation; pure string
   replacement, no parsing.
 - `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on a dropped connection
-  (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns the (possibly
-  new) connection — callers must reassign `smtp = send_with_retry(...)`. Note
-  `smtplib.SMTPException` subclasses `OSError`, so application-level errors like
+  (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns
+  `(connection, message_id)` — callers must reassign `smtp, message_id = send_with_retry(...)`
+  (the `Message-ID` is persisted to `contact_log.sent_message_id` for later reply matching).
+  Note `smtplib.SMTPException` subclasses `OSError`, so application-level errors like
   `SMTPRecipientsRefused` are deliberately *not* caught here and propagate to be recorded as
   `failed`.
 - `runner.py` — orchestrates: ingest JSON → (live) upsert providers → select emailable →
