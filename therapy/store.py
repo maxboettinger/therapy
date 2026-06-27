@@ -465,3 +465,12 @@ def count_analyzed(conn: sqlite3.Connection) -> int:
     return conn.execute(
         "SELECT COUNT(*) FROM responses WHERE analyzed_at IS NOT NULL"
     ).fetchone()[0]
+
+
+def count_outcomes(conn: sqlite3.Connection) -> dict[str, int]:
+    """Map each analyzed ``outcome`` to its reply count (rows with a non-null outcome)."""
+    rows = conn.execute(
+        "SELECT outcome, COUNT(*) FROM responses "
+        "WHERE outcome IS NOT NULL AND outcome <> '' GROUP BY outcome"
+    ).fetchall()
+    return {row[0]: row[1] for row in rows}

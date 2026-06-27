@@ -122,36 +122,117 @@ def print_error(message: str, hint: str | None = None, *, title: str = "Error") 
 
 
 # --- status -----------------------------------------------------------------
-def render_status(counts: Mapping[str, int]) -> None:
-    """Compact, grouped pipeline overview — three sections, colour by meaning."""
-    table = Table(
-        box=box.ROUNDED,
-        title="pipeline status",
-        title_style="table.title",
-        show_header=False,
-        pad_edge=False,
-        expand=False,
+# Eighth-block glyphs give the funnel/outcome bars sub-character precision so two
+# close counts still render as visibly different bar lengths.
+_BAR_BLOCKS = " ▏▎▍▌▋▊▉█"
+
+
+def _bar(fraction: float, width: int, style: str) -> Text:
+    """A fixed-width proportional bar (space-padded so grid columns stay aligned)."""
+    fraction = 0.0 if width <= 0 else max(0.0, min(1.0, fraction))
+    units = fraction * width
+    whole = int(units)
+    bar = "█" * whole
+    if whole < width:
+        eighths = round((units - whole) * 8)
+        if eighths:
+            bar += _BAR_BLOCKS[eighths]
+    return Text(bar.ljust(width), style=style)
+
+
+def _pct(part: int, whole: int) -> Text:
+    """Step conversion rate (part of the previous funnel stage), blank at the top."""
+    if whole <= 0:
+        return Text("", style="muted")
+    return Text(f"{round(100 * part / whole)}%", style="muted")
+
+
+def _heading(label: str) -> Text:
+    return Text(label, style="heading")
+
+
+def render_status(counts: Mapping[str, int], outcomes: Mapping[str, int] | None = None) -> None:
+    """The outreach pipeline as a funnel (counts, proportional bars, step conversion)
+    plus the breakdown of analyzed replies — a single at-a-glance dashboard.
+
+    Best-practice choices: a funnel makes drop-off between stages legible; bars are
+    scaled to the widest stage so the narrowing is visible; each stage is annotated with
+    its conversion from the previous stage; the outcome breakdown surfaces the actionable
+    result (who can take a patient) rather than just process counts.
+    """
+    providers = counts.get("providers", 0)
+    emailable = counts.get("emailable", 0)
+    sent = counts.get("sent", 0)
+    responded = counts.get("responded", 0)
+    analyzed = counts.get("analyzed", 0)
+
+    # (label, value, conversion-denominator, count-style)
+    stages = [
+        ("Providers", providers, 0, "value"),
+        ("Emailable", emailable, providers, "value"),
+        ("Sent", sent, emailable, "status.sent"),
+        ("Responses", responded, sent, "info"),
+        ("Analyzed", analyzed, responded, "accent"),
+    ]
+    scale = providers or 1  # bars are proportional to the widest (top) stage
+
+    funnel = Table.grid(padding=(0, 2))
+    funnel.add_column(style="label", no_wrap=True)             # stage
+    funnel.add_column(justify="right", no_wrap=True)           # count
+    funnel.add_column(no_wrap=True)                            # bar
+    funnel.add_column(justify="right", no_wrap=True, min_width=4)  # conversion
+    for label, value, denom, count_style in stages:
+        funnel.add_row(
+            label,
+            Text(f"{value:,}", style=count_style if value else "muted"),
+            _bar(value / scale, 22, "info"),
+            _pct(value, denom),
+        )
+
+    # In-flight / outstanding work — what still needs doing, red only when it's a failure.
+    def chip(value: int, noun: str, active: str) -> Text:
+        return Text(f"{value} {noun}", style=active if value else "muted")
+
+    remaining = (
+        chip(counts.get("pending", 0), "to send", "warning")
+        + Text("  ·  ", "muted")
+        + chip(counts.get("failed", 0), "failed", "error")
+        + Text("  ·  ", "muted")
+        + chip(counts.get("unchecked", 0), "unchecked", "warning")
+        + Text("  ·  ", "muted")
+        + chip(counts.get("unanalyzed", 0), "to analyze", "warning")
     )
-    table.add_column("metric", style="label", no_wrap=True)
-    table.add_column("value", justify="right")
 
-    def metric(label: str, value: int, style: str = "value", *, dim_zero: bool = False) -> None:
-        cell_style = "muted" if (dim_zero and not value) else style
-        table.add_row(label, Text(str(value), style=cell_style))
+    parts: list[Any] = [_heading("Pipeline"), funnel, Text(""), Text("Remaining  ", "muted") + remaining]
 
-    metric("Providers", counts.get("providers", 0))
-    metric("Emailable", counts.get("emailable", 0))
-    table.add_section()
-    metric("Sent", counts.get("sent", 0), "status.sent")
-    metric("Pending", counts.get("pending", 0), "status.pending", dim_zero=True)
-    metric("Failed", counts.get("failed", 0), "status.failed", dim_zero=True)
-    table.add_section()
-    metric("Responses", counts.get("responded", 0), "info")
-    metric("Unchecked", counts.get("unchecked", 0), "muted")
-    metric("Analyzed", counts.get("analyzed", 0), "info")
-    metric("Pending analysis", counts.get("unanalyzed", 0), "muted")
+    # Response outcomes — the payoff. Only shown once at least one reply is analyzed.
+    outcomes = dict(outcomes or {})
+    parts += [Text(""), _heading("Response outcomes")]
+    if outcomes:
+        top = max(outcomes.values())
+        ranked = sorted(
+            outcomes.items(),
+            key=lambda kv: (list(OUTCOME_STYLES).index(kv[0]) if kv[0] in OUTCOME_STYLES else 99, -kv[1]),
+        )
+        grid = Table.grid(padding=(0, 2))
+        grid.add_column(no_wrap=True)                  # outcome
+        grid.add_column(justify="right", no_wrap=True)  # count
+        grid.add_column(no_wrap=True)                  # bar
+        for outcome, n in ranked:
+            style = OUTCOME_STYLES.get(outcome, "info")
+            grid.add_row(
+                Text(outcome.replace("_", " "), style=style),
+                Text(f"{n:,}", style=style),
+                _bar(n / top, 18, style),
+            )
+        parts.append(grid)
+    else:
+        parts.append(Text("No replies analyzed yet.", "muted"))
 
-    console.print(table)
+    console.print(
+        Panel(Group(*parts), title="pipeline status", title_align="left",
+              border_style="table.title", box=box.ROUNDED, expand=False, padding=(1, 2))
+    )
 
 
 # --- contact log ------------------------------------------------------------
