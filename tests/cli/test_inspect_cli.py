@@ -23,7 +23,9 @@ def test_status_counts(tmp_path):
     result = CliRunner().invoke(cli, ["status", "--db", str(db)])
     assert result.exit_code == 0, result.output
     assert "Providers" in result.output
-    assert "Sent      : 1" in result.output
+    # Status is rendered as a table; assert the Sent row carries the count of 1.
+    sent_rows = [line for line in result.output.splitlines() if "Sent" in line]
+    assert sent_rows and "1" in sent_rows[0], result.output
 
 
 def test_log_filters_status(tmp_path):

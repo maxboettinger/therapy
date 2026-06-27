@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import click
 
+from therapy import ui
 from therapy.migrate import migrate_contact_log
 from therapy.store import init_db
 
@@ -16,4 +17,4 @@ def migrate(old_db: str, db: str) -> None:
         inserted = migrate_contact_log(old_db, conn)
     finally:
         conn.close()
-    click.echo(f"Migrated {inserted} contact-log row(s) from {old_db} into {db}.")
+    ui.success(f"Migrated {inserted} contact-log row(s) from {old_db} into {db}.")

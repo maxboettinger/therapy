@@ -1,0 +1,318 @@
+"""Central presentation layer: one Console, one Theme, and the renderers every CLI
+command shares so the whole tool looks and reads consistently.
+
+Design rules followed here (and why):
+- A single themed ``console`` (stdout) and ``err_console`` (stderr). Constructing them
+  with no ``file=`` means rich reads ``sys.stdout``/``sys.stderr`` lazily on every write,
+  so output is correctly captured under Click's ``CliRunner`` and degrades to plain,
+  un-animated text when piped (non-TTY).
+- Dynamic data (emails, names, subjects) is wrapped in ``rich.text.Text`` rather than
+  interpolated into markup, so a stray ``[`` in real-world data can never be mis-parsed as
+  a style tag or crash rendering.
+- Tables for tabular data, Panels for a single detailed record, Progress/Status for
+  long-running work. Colour carries meaning (green = good, red = failure, yellow = pending)
+  and is defined once in the Theme so it stays coherent across commands.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from rich import box
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TaskProgressColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
+from rich.table import Table
+from rich.text import Text
+from rich.theme import Theme
+
+# --- Theme -----------------------------------------------------------------
+# Semantic styles: commands reference these names, never raw colours, so the
+# palette can change in one place.
+THEME = Theme(
+    {
+        "success": "bold green",
+        "error": "bold red3",
+        "warning": "yellow",
+        "info": "cyan",
+        "muted": "dim",
+        "accent": "magenta",
+        "heading": "bold cyan",
+        "label": "bold",
+        "value": "default",
+        # contact-log / send outcomes
+        "status.sent": "green",
+        "status.failed": "bold red3",
+        "status.pending": "yellow",
+        "status.skip": "dim",
+        # table chrome
+        "table.title": "bold cyan",
+        "table.caption": "dim",
+    }
+)
+
+console = Console(theme=THEME, highlight=False)
+err_console = Console(theme=THEME, stderr=True, highlight=False)
+
+# Outcome -> style, shared by the responses table and the detail panel.
+OUTCOME_STYLES: dict[str, str] = {
+    "accepted": "bold green",
+    "appointment_offered": "green",
+    "waitlist": "yellow",
+    "info_requested": "yellow",
+    "phone_only": "cyan",
+    "declined": "red3",
+    "auto_reply": "dim",
+    "unclear": "dim",
+}
+
+
+# --- small helpers ----------------------------------------------------------
+def _txt(value: Any, style: str | None = None) -> Text:
+    """Wrap untrusted data as literal Text (never parsed as markup)."""
+    return Text("" if value is None else str(value), style=style or "")
+
+
+def _get(row: Any, key: str) -> Any:
+    """Read a key from a sqlite3.Row/Mapping, tolerating absent columns."""
+    try:
+        keys = row.keys()
+    except AttributeError:
+        return row.get(key) if isinstance(row, Mapping) else None
+    return row[key] if key in keys else None
+
+
+def _short_dt(value: Any) -> str:
+    """Trim an ISO timestamp to minute precision for compact tables."""
+    s = "" if value is None else str(value)
+    return s[:16].replace("T", " ")
+
+
+def _outcome_text(outcome: str | None) -> Text:
+    if not outcome:
+        return Text("unanalyzed", style="muted")
+    return Text(outcome, style=OUTCOME_STYLES.get(outcome, "info"))
+
+
+# --- generic message helpers ------------------------------------------------
+def success(message: str) -> None:
+    console.print(Text("✓ ", style="success") + _txt(message))
+
+
+def info(message: str) -> None:
+    console.print(_txt(message, "info"))
+
+
+def print_error(message: str, hint: str | None = None, *, title: str = "Error") -> None:
+    """Render a failure as a bordered panel on stderr (keeps the phrase verbatim)."""
+    body: Any = _txt(message, "error")
+    if hint:
+        body = Group(body, Text(""), _txt(hint, "muted"))
+    err_console.print(Panel(body, title=title, border_style="error", box=box.ROUNDED, expand=False))
+
+
+# --- status -----------------------------------------------------------------
+def render_status(counts: Mapping[str, int]) -> None:
+    """Compact, grouped pipeline overview — three sections, colour by meaning."""
+    table = Table(
+        box=box.ROUNDED,
+        title="pipeline status",
+        title_style="table.title",
+        show_header=False,
+        pad_edge=False,
+        expand=False,
+    )
+    table.add_column("metric", style="label", no_wrap=True)
+    table.add_column("value", justify="right")
+
+    def metric(label: str, value: int, style: str = "value", *, dim_zero: bool = False) -> None:
+        cell_style = "muted" if (dim_zero and not value) else style
+        table.add_row(label, Text(str(value), style=cell_style))
+
+    metric("Providers", counts.get("providers", 0))
+    metric("Emailable", counts.get("emailable", 0))
+    table.add_section()
+    metric("Sent", counts.get("sent", 0), "status.sent")
+    metric("Pending", counts.get("pending", 0), "status.pending", dim_zero=True)
+    metric("Failed", counts.get("failed", 0), "status.failed", dim_zero=True)
+    table.add_section()
+    metric("Responses", counts.get("responded", 0), "info")
+    metric("Unchecked", counts.get("unchecked", 0), "muted")
+    metric("Analyzed", counts.get("analyzed", 0), "info")
+    metric("Pending analysis", counts.get("unanalyzed", 0), "muted")
+
+    console.print(table)
+
+
+# --- contact log ------------------------------------------------------------
+def render_contact_log(rows: Iterable[Mapping[str, Any]]) -> None:
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
+    table.add_column("When", style="muted", no_wrap=True)
+    table.add_column("Status", no_wrap=True)
+    table.add_column("Email", no_wrap=True, overflow="ellipsis", max_width=34)
+    table.add_column("Name", no_wrap=True, overflow="ellipsis", max_width=24)
+    # Only failed rows carry an error; let it absorb the slack and wrap so it stays readable.
+    table.add_column("Error", style="error", overflow="fold", ratio=1)
+
+    n = 0
+    for r in rows:
+        n += 1
+        status = (r["status"] or "").strip()
+        style = {"sent": "status.sent", "failed": "status.failed"}.get(status, "value")
+        table.add_row(
+            _short_dt(r["contacted_at"]),
+            Text(status, style=style),
+            _txt(r["email"]),
+            _txt(r["name"]),
+            _txt(r["error_msg"] or ""),
+        )
+    table.caption = f"{n} contact log entr{'y' if n == 1 else 'ies'}"
+    console.print(table)
+
+
+# --- providers --------------------------------------------------------------
+def render_providers(providers: Iterable[Any]) -> None:
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
+    table.add_column("ID", style="muted", justify="right", no_wrap=True)
+    table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
+    table.add_column("Email", no_wrap=True, overflow="ellipsis", ratio=2)
+    table.add_column("Location", style="muted", no_wrap=True, overflow="ellipsis", ratio=1)
+
+    n = 0
+    for p in providers:
+        n += 1
+        name = ", ".join(part for part in (p.full_last_name, p.vorname) if part)
+        location = " ".join(part for part in (str(p.plz or "").strip(), p.ort or "") if part).strip()
+        email = _txt(p.email) if p.email else Text("(no email)", style="muted")
+        table.add_row(str(p.praxis_id), _txt(name), email, _txt(location))
+    table.caption = f"{n} provider{'' if n == 1 else 's'}"
+    console.print(table)
+
+
+# --- responses (list + detail) ---------------------------------------------
+def render_responses(rows: list[Mapping[str, Any]], *, detail: bool = False) -> None:
+    if detail:
+        console.print(Group(*(_response_panel(r) for r in rows)))
+        return
+
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
+    # Sized-to-content columns (no ratio) on the left; Subject/Summary absorb the slack via
+    # ratio and stay single-line (no_wrap + ellipsis) so each reply is one scannable row.
+    table.add_column("When", style="muted", no_wrap=True)
+    table.add_column("Outcome", no_wrap=True)
+    table.add_column("From", no_wrap=True, overflow="ellipsis", max_width=36)
+    table.add_column("Subject", no_wrap=True, overflow="ellipsis", ratio=2)
+    table.add_column("Summary", no_wrap=True, overflow="ellipsis", ratio=3)
+
+    for r in rows:
+        table.add_row(
+            _short_dt(_get(r, "received_at")),
+            _outcome_text(_get(r, "outcome")),
+            _txt(_get(r, "from_addr")),
+            _txt(_get(r, "subject") or ""),
+            Text(str(_get(r, "summary") or ""), style="muted"),
+        )
+    table.caption = f"{len(rows)} repl{'y' if len(rows) == 1 else 'ies'} · use --detail for the full breakdown"
+    console.print(table)
+
+
+def _facts(row: Mapping[str, Any]) -> Table:
+    """Key/value grid of only the fields the LLM actually populated (no nulls).
+
+    SQLite stores booleans as 0/1 ints, so boolean columns are flagged explicitly and
+    rendered as a coloured yes/no rather than a bare digit.
+    """
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="label", justify="right", no_wrap=True)
+    grid.add_column()
+    # (label, column, is_bool)
+    fields = [
+        ("Accepting new", "accepting_new_patients", True),
+        ("Appointment", "appointment_offered", True),
+        ("Contact via", "contact_method", False),
+        ("Phone", "phone_number", False),
+        ("Call times", "phone_call_times", False),
+        ("Waitlist", "waitlist", True),
+        ("Waitlist est.", "waitlist_estimate", False),
+        ("Decline reason", "decline_reason", False),
+        ("Requires action", "requires_action", True),
+        ("Next step", "next_step", False),
+        ("Confidence", "confidence", False),
+    ]
+    for label, column, is_bool in fields:
+        value = _get(row, column)
+        if value is None or value == "":
+            continue
+        if is_bool:
+            grid.add_row(label, Text("yes", "success") if value else Text("no", "muted"))
+        else:
+            grid.add_row(label, _txt(value))
+    return grid
+
+
+def _response_panel(row: Mapping[str, Any]) -> Panel:
+    outcome = _get(row, "outcome")
+    border = OUTCOME_STYLES.get(outcome or "", "info")
+    header = Table.grid(expand=True)
+    header.add_column()
+    header.add_column(justify="right")
+    header.add_row(_txt(_get(row, "from_addr"), "label"), _outcome_text(outcome))
+    subject = _get(row, "subject")
+
+    parts: list[Any] = [header]
+    if subject:
+        parts.append(_txt(subject, "muted"))
+    summary = _get(row, "summary")
+    if summary:
+        parts += [Text(""), _txt(summary)]
+    facts = _facts(row)
+    if facts.row_count:
+        parts += [Text(""), facts]
+    excerpt = _get(row, "relevant_excerpt")
+    if excerpt:
+        parts += [Text(""), Panel(_txt(excerpt), title="excerpt", border_style="muted", box=box.MINIMAL)]
+
+    title = Text(_short_dt(_get(row, "received_at")), style="muted")
+    folder = _get(row, "folder")
+    subtitle = Text(folder, style="muted") if folder else None
+    return Panel(Group(*parts), title=title, subtitle=subtitle, border_style=border, box=box.ROUNDED)
+
+
+# --- progress / status factories -------------------------------------------
+def make_progress(*, transient: bool = False) -> Progress:
+    """Determinate work bar (known total): spinner · desc · bar · n/m · % · ETA."""
+    return Progress(
+        SpinnerColumn(),
+        TextColumn("[label]{task.description}"),
+        BarColumn(bar_width=None),
+        MofNCompleteColumn(),
+        TaskProgressColumn(),
+        TimeRemainingColumn(),
+        console=console,
+        transient=transient,
+        expand=True,
+    )
+
+
+def make_send_progress() -> Progress:
+    """Send bar: like make_progress but elapsed (not ETA) since sends are throttled."""
+    return Progress(
+        SpinnerColumn(),
+        TextColumn("[label]{task.description}"),
+        BarColumn(bar_width=None),
+        MofNCompleteColumn(),
+        TaskProgressColumn(),
+        TimeElapsedColumn(),
+        console=console,
+        expand=True,
+    )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import click
 
+from therapy import ui
 from therapy.ingest import load_providers
 from therapy.store import init_db, upsert_providers
 
@@ -17,4 +18,4 @@ def ingest(json_paths: tuple[str, ...], db: str) -> None:
         upsert_providers(conn, providers)
     finally:
         conn.close()
-    click.echo(f"Ingested {len(providers)} providers from {len(json_paths)} file(s) into {db}.")
+    ui.success(f"Ingested {len(providers)} providers from {len(json_paths)} file(s) into {db}.")

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import click
+from rich.text import Text
+
+from therapy import ui
 
 # Aliased: the Click command below is named `analyze`, so the analysis function is
 # imported under a distinct name to avoid the command shadowing it at call time.
@@ -18,35 +19,45 @@ def analyze_pending(
     *,
     limit: int | None,
     dry_run: bool,
-    echo: Callable[..., None],
 ) -> tuple[int, int]:
     """Analyze unanalyzed responses. Returns (analyzed, failed). Per-row errors don't abort."""
     rows = unanalyzed_responses(conn, limit=limit)
     if not rows:
-        echo("No unanalyzed responses.")
+        ui.info("No unanalyzed responses.")
         return 0, 0
     analyzed = failed = 0
-    for row in rows:
-        try:
-            res: ResponseAnalysis = analyze_one(client, model, row["body_text"])
-        except Exception as e:  # network/validation — record nothing, continue
-            echo(f"  FAILED  id={row['id']} ({row['from_addr']}): {e}")
-            failed += 1
-            continue
-        echo(f"  [{res.outcome}] {row['from_addr']}: {res.summary}")
-        if not dry_run:
-            store_analysis(
-                conn, row["id"], model=model,
-                analysis_json=res.model_dump_json(),
-                outcome=res.outcome, accepting_new_patients=res.accepting_new_patients,
-                appointment_offered=res.appointment_offered, contact_method=res.contact_method,
-                phone_number=res.phone_number, phone_call_times=res.phone_call_times,
-                waitlist=res.waitlist, waitlist_estimate=res.waitlist_estimate,
-                decline_reason=res.decline_reason, requires_action=res.requires_action,
-                next_step=res.next_step, language=res.language, summary=res.summary,
-                relevant_excerpt=res.relevant_excerpt, confidence=res.confidence,
-            )
-        analyzed += 1
+    progress = ui.make_progress()
+    with progress:
+        task = progress.add_task("Analyzing replies", total=len(rows))
+        for row in rows:
+            try:
+                res: ResponseAnalysis = analyze_one(client, model, row["body_text"])
+            except Exception as e:  # network/validation — record nothing, continue
+                progress.console.print(
+                    Text(f"  ✗ id={row['id']} ({row['from_addr']}): {e}", style="error")
+                )
+                failed += 1
+                progress.advance(task)
+                continue
+            line = Text("  ")
+            line.append(f"{res.outcome:<20}", style=ui.OUTCOME_STYLES.get(res.outcome, "info"))
+            line.append(f"{row['from_addr']}  ", style="label")
+            line.append(res.summary, style="muted")
+            progress.console.print(line)
+            progress.advance(task)
+            if not dry_run:
+                store_analysis(
+                    conn, row["id"], model=model,
+                    analysis_json=res.model_dump_json(),
+                    outcome=res.outcome, accepting_new_patients=res.accepting_new_patients,
+                    appointment_offered=res.appointment_offered, contact_method=res.contact_method,
+                    phone_number=res.phone_number, phone_call_times=res.phone_call_times,
+                    waitlist=res.waitlist, waitlist_estimate=res.waitlist_estimate,
+                    decline_reason=res.decline_reason, requires_action=res.requires_action,
+                    next_step=res.next_step, language=res.language, summary=res.summary,
+                    relevant_excerpt=res.relevant_excerpt, confidence=res.confidence,
+                )
+            analyzed += 1
     return analyzed, failed
 
 
@@ -62,20 +73,23 @@ def analyze(db: str, limit: int | None, dry_run: bool) -> None:  # noqa: F811 - 
     try:
         config = load_analysis_config()
     except ValueError as e:
-        click.secho(f"Configuration error: {e}", fg="red", err=True)
-        click.echo("Did you set OPENROUTER_API_KEY and OPENROUTER_MODEL in your .env?", err=True)
+        ui.print_error(
+            f"Configuration error: {e}",
+            "Did you set OPENROUTER_API_KEY and OPENROUTER_MODEL in your .env?",
+        )
         raise SystemExit(1)
 
     conn = init_db(db)
     try:
         client = build_client(config)
         analyzed, failed = analyze_pending(
-            conn, client, config.openrouter_model, limit=limit, dry_run=dry_run, echo=click.echo
+            conn, client, config.openrouter_model, limit=limit, dry_run=dry_run
         )
     finally:
         conn.close()
 
-    mode = "DRY RUN — " if dry_run else ""
-    click.echo(f"\n{mode}Analysis complete: {analyzed} analyzed, {failed} failed")
+    mode = "DRY RUN · " if dry_run else ""
+    style = "warning" if failed else "success"
+    ui.console.print(Text(f"{mode}Analysis complete: {analyzed} analyzed, {failed} failed", style=style))
     if failed > 0 and analyzed == 0:
         raise SystemExit(1)

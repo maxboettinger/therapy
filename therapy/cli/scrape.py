@@ -6,6 +6,7 @@ from pathlib import Path
 
 import click
 
+from therapy import ui
 from therapy.scrape import CrawlStats, SearchClient, crawl_area, finalize
 
 DEFAULT_LAT = 51.3397
@@ -30,21 +31,29 @@ def _estimate_tiles(radius_km: float) -> int:
 @click.option("--no-backup", is_flag=True, help="Do not back up an existing output file before overwriting.")
 def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, float], dry_run: bool, no_backup: bool) -> None:
     """Crawl the full 116117 therapist search for an area, defeating the 120-result cap."""
-    click.echo(
-        f"Crawl plan: centre ({lat}, {lon}), radius {radius} km -> {out}\n"
-        f"Worst-case requests (all tiles split to floor): ~{_estimate_tiles(radius)} "
-        f"(dense areas split, sparse areas stay coarse, so the real count is far lower)."
-    )
+    plan = ui.Table.grid(padding=(0, 2))
+    plan.add_column(style="label", justify="right")
+    plan.add_column()
+    plan.add_row("Centre", f"{lat}, {lon}")
+    plan.add_row("Radius", f"{radius} km")
+    plan.add_row("Output", str(out))
+    plan.add_row("Worst-case requests", f"~{_estimate_tiles(radius)}")
+    ui.console.print(ui.Panel(plan, title="crawl plan", border_style="info", box=ui.box.ROUNDED, expand=False))
+    ui.console.print(ui.Text(
+        "dense areas split, sparse stay coarse — the real request count is far lower",
+        style="muted",
+    ))
     if dry_run:
-        click.echo("Dry run: no requests made.")
+        ui.info("Dry run: no requests made.")
         return
 
     client = SearchClient(delay_range=tuple(delay))
     stats = CrawlStats()
     try:
-        records = crawl_area(client.search, lat, lon, radius, stats=stats)
+        with ui.console.status("[label]Crawling 116117…", spinner="dots"):
+            records = crawl_area(client.search, lat, lon, radius, stats=stats)
     except Exception as e:  # noqa: BLE001 — surface any network/parse failure plainly
-        click.secho(f"Crawl failed after {stats.requests} requests: {e}", fg="red", err=True)
+        ui.print_error(f"Crawl failed after {stats.requests} requests: {e}")
         raise SystemExit(1)
 
     payload = finalize(records, lat, lon)
@@ -54,13 +63,15 @@ def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, 
     if out_path.exists() and not no_backup:
         backup = out_path.with_suffix(out_path.suffix + ".backup")
         backup.write_bytes(out_path.read_bytes())
-        click.echo(f"Backed up existing {out_path} -> {backup}")
+        ui.info(f"Backed up existing {out_path} -> {backup}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
     emailable = sum(1 for r in payload["arztPraxisDatas"] if (r.get("email") or "").strip())
-    click.echo(
-        f"\nDone: {stats.requests} requests "
-        f"({stats.leaves} leaf tiles, {stats.splits} splits) -> "
-        f"{n} unique providers ({emailable} with email) written to {out_path}."
-    )
+    summary = ui.Table.grid(padding=(0, 2))
+    summary.add_column(style="label", justify="right")
+    summary.add_column()
+    summary.add_row("Requests", f"{stats.requests} ({stats.leaves} leaf tiles, {stats.splits} splits)")
+    summary.add_row("Providers", f"{n} unique providers ({emailable} with email)")
+    summary.add_row("Written to", str(out_path))
+    ui.console.print(ui.Panel(summary, title="crawl complete", border_style="success", box=ui.box.ROUNDED, expand=False))
