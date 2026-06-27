@@ -1,23 +1,36 @@
 from __future__ import annotations
 
 import click
+from rich.text import Text
 
+from therapy import ui
 from therapy.config import load_config
 from therapy.models import Provider
 from therapy.runner import run
 
 
 def _make_confirm():
-    """Build a confirm callback: print a summary + preview, then ask y/N."""
+    """Build a confirm callback: show a preview table, then ask y/N."""
 
     def confirm(pending: list[Provider], already: int) -> bool:
-        click.echo(f"{len(pending)} providers pending, {already} already contacted.")
+        table = ui.Table(
+            box=ui.box.SIMPLE_HEAVY,
+            header_style="heading",
+            title=f"{len(pending)} pending · {already} already contacted",
+            title_style="table.title",
+            expand=True,
+            caption_style="table.caption",
+        )
+        table.add_column("Email", no_wrap=True, overflow="ellipsis", max_width=34)
+        table.add_column("Name", no_wrap=True, overflow="ellipsis", max_width=24)
+        table.add_column("Salutation", ratio=1)
         for p in pending:
             try:
-                anrede = p.salutation
+                anrede = Text(p.salutation)
             except ValueError:
-                anrede = "(unaddressable — will be recorded as failed)"
-            click.echo(f"  - {p.email} ({p.name}): {anrede}")
+                anrede = Text("(unaddressable — will be recorded as failed)", style="warning")
+            table.add_row(Text(p.email), Text(p.name), anrede)
+        ui.console.print(table)
         return click.confirm(f"Send to {len(pending)} recipients now?", default=False)
 
     return confirm
@@ -34,8 +47,10 @@ def send(dry_run: bool, test_email: str | None, limit: int | None, assume_yes: b
     try:
         config = load_config()
     except ValueError as e:
-        click.secho(f"Configuration error: {e}", fg="red", err=True)
-        click.echo("Did you copy .env.example to .env and fill in your credentials?", err=True)
+        ui.print_error(
+            f"Configuration error: {e}",
+            "Did you copy .env.example to .env and fill in your credentials?",
+        )
         raise SystemExit(1)
 
     # A live, unattended-or-attended send gets a confirm callback unless --yes.
@@ -51,10 +66,12 @@ def send(dry_run: bool, test_email: str | None, limit: int | None, assume_yes: b
         confirm=confirm,
     )
 
-    mode = "DRY RUN — " if dry_run else ""
-    click.echo(
-        f"\n{mode}Run complete: "
-        f"{result.sent} sent, {result.failed} failed, {result.skipped} skipped (already sent)"
-    )
+    mode = "DRY RUN · " if dry_run else ""
+    style = "error" if result.failed else "success"
+    ui.console.print(Text(
+        f"{mode}Run complete: "
+        f"{result.sent} sent, {result.failed} failed, {result.skipped} skipped (already sent)",
+        style=style,
+    ))
     if result.failed > 0:
         raise SystemExit(1)
