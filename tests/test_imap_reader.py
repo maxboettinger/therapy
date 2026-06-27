@@ -63,6 +63,7 @@ class FakeIMAP:
     def expunge(self, *a, **k): raise AssertionError("EXPUNGE called")
     def append(self, *a, **k): raise AssertionError("APPEND called")
     def select(self, *a, **k): raise AssertionError("SELECT (writable) called")
+    def delete(self, *a, **k): raise AssertionError("DELETE called")
 
 
 def test_folders_excludes_sent_and_drafts(config):
@@ -92,3 +93,16 @@ def test_search_since_parses_message(config):
 def test_search_empty_folder_returns_nothing(config):
     with ImapReader(config, imap=FakeIMAP()) as reader:
         assert reader.search_since("Spam", dt.date(2026, 6, 1)) == []
+
+
+class MalformedDateIMAP(FakeIMAP):
+    def fetch(self, num, spec):
+        return ("OK", [
+            (b'1 (INTERNALDATE "not-a-date" BODY[] {%d}' % len(RAW), RAW),
+            b")",
+        ])
+
+
+def test_malformed_internaldate_is_skipped(config):
+    with ImapReader(config, imap=MalformedDateIMAP()) as reader:
+        assert reader.search_since("INBOX", dt.date(2026, 6, 1)) == []

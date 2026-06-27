@@ -125,9 +125,11 @@ def _parse_internaldate(meta: bytes) -> dt.datetime | None:
     match = _INTERNALDATE_RE.search(meta)
     if not match:
         return None
-    return dt.datetime.strptime(match.group(1).decode(), "%d-%b-%Y %H:%M:%S %z").astimezone(
-        dt.timezone.utc
-    )
+    try:
+        parsed = dt.datetime.strptime(match.group(1).decode(), "%d-%b-%Y %H:%M:%S %z")
+    except ValueError:
+        return None
+    return parsed.astimezone(dt.timezone.utc)
 
 
 def _clean(value: str | None) -> str | None:
