@@ -30,6 +30,12 @@ uv run therapy send --test-email you@x.de # one real send to your address
 uv run therapy send                       # guarded live run (preview + y/N prompt)
 uv run therapy send --yes                 # live run, no prompt (scripts/cron)
 uv run therapy migrate old/contact_log.db # one-shot legacy import
+
+uv run therapy check --dry-run             # read-only IMAP scan, print matched replies
+uv run therapy check                       # store matched replies, update response_status
+uv run therapy analyze --dry-run           # LLM-analyze pending replies, print only
+uv run therapy analyze                     # write structured analysis to the DB
+uv run therapy responses --outcome declined # view/filter analyzed replies
 ```
 
 ## Architecture
@@ -82,6 +88,20 @@ Each has a single responsibility:
   branch on mode. `--dry-run` and `--test-email` work in memory and never touch the DB; only
   a normal run syncs the catalogue, records sends gated by `is_sent`, and throttles with a
   randomised `DELAY_MIN/MAX` sleep between (not after) messages.
+- `imap_reader.py` — read-only IMAP client. Uses `EXAMINE` (not `SELECT`) and `BODY.PEEK`
+  so the server never sees mutation verbs; no mail is marked read or moved.
+- `responses.py` — reply matching and the CHECK orchestration. Matches incoming mail first
+  by the `Message-ID` stored in `contact_log.sent_message_id`, then falls back to
+  sender-address lookup. INTERNALDATE is gated against `contacted_at` so only post-send
+  messages are considered. Writes matches to the `responses` table and updates
+  `contact_log.response_status`; idempotent across re-runs.
+- `analysis.py` — OpenRouter structured extraction into a Pydantic `ResponseAnalysis` model.
+  Uses strict `json_schema` response format. Routed via ZDR with `data_collection: deny`
+  for privacy; never sends PII to a training pipeline.
+
+New DB additions: `responses` table (one row per matched reply, keyed by email + message-id);
+`contact_log.sent_message_id` (stores the `Message-ID` header of each outbound email);
+`contact_log.response_status` (tracks whether a reply has been found and analyzed).
 
 ### Conventions
 - Modules use `from __future__ import annotations` and modern type hints (`X | None`).
