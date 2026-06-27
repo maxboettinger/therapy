@@ -74,3 +74,33 @@ def load_config() -> Config:
         raise ValueError("DELAY_MIN_SECONDS must not exceed DELAY_MAX_SECONDS")
 
     return config
+
+
+@dataclass(frozen=True)
+class ImapConfig:
+    imap_host: str
+    imap_port: int
+    imap_user: str
+    imap_password: str
+
+
+def load_imap_config() -> ImapConfig:
+    return ImapConfig(
+        imap_host=_require("IMAP_HOST"),
+        imap_port=_require_int("IMAP_PORT"),
+        imap_user=_require("IMAP_USER"),
+        imap_password=_require("IMAP_PASSWORD"),
+    )
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    openrouter_api_key: str
+    openrouter_model: str
+
+
+def load_analysis_config() -> AnalysisConfig:
+    return AnalysisConfig(
+        openrouter_api_key=_require("OPENROUTER_API_KEY"),
+        openrouter_model=_require("OPENROUTER_MODEL"),
+    )
