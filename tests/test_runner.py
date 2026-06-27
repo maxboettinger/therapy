@@ -109,6 +109,18 @@ def test_run_sends_to_all_emailable(config):
     assert mock_smtp.send_message.call_count == 2
 
 
+def test_live_run_persists_sent_message_id(config):
+    mock_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("therapy.runner.connect", return_value=mock_smtp):
+        run(config, limit=1)
+    conn = store.init_db(config.outreach_db)
+    try:
+        row = conn.execute("SELECT sent_message_id FROM contact_log WHERE status='sent'").fetchone()
+        assert row["sent_message_id"] is not None
+    finally:
+        conn.close()
+
+
 def test_run_populates_providers_table(config):
     mock_smtp = MagicMock(spec=smtplib.SMTP)
     with patch("therapy.runner.connect", return_value=mock_smtp):

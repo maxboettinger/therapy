@@ -3,8 +3,11 @@ from __future__ import annotations
 import click
 
 from therapy.store import (
+    count_analyzed,
     count_contacts,
     count_providers,
+    count_response_status,
+    count_unanalyzed,
     emailable_providers,
     init_db,
     is_sent,
@@ -30,6 +33,10 @@ def status(db: str) -> None:
         click.echo(f"Sent      : {sent}")
         click.echo(f"Pending   : {pending}")
         click.echo(f"Failed    : {failed}")
+        responded = count_response_status(conn, "response_found")
+        unchecked = count_response_status(conn, "unchecked")
+        click.echo(f"Responses : {responded} found, {unchecked} unchecked")
+        click.echo(f"Analyzed  : {count_analyzed(conn)} ({count_unanalyzed(conn)} pending)")
     finally:
         conn.close()
 

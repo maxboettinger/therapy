@@ -49,7 +49,7 @@ def test_build_message_unique_message_ids(config):
 
 def test_send_with_retry_sends_message(config):
     smtp = MagicMock(spec=smtplib.SMTP)
-    result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
+    result, _message_id = send_with_retry(smtp, config, "recipient@test.de", "Hello")
     smtp.send_message.assert_called_once()
     assert result is smtp
 
@@ -61,7 +61,7 @@ def test_send_with_retry_reconnects_on_disconnect(config):
     new_smtp = MagicMock(spec=smtplib.SMTP)
 
     with patch("therapy.mailer.connect", return_value=new_smtp) as mock_connect:
-        result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
+        result, _message_id = send_with_retry(smtp, config, "recipient@test.de", "Hello")
 
     mock_connect.assert_called_once_with(config)
     assert new_smtp.send_message.call_count == 1
@@ -76,6 +76,15 @@ def test_send_with_retry_propagates_smtp_recipients_refused(config):
         send_with_retry(smtp, config, "bad@email", "body")
 
 
+def test_send_with_retry_returns_message_id(config):
+    smtp = MagicMock()
+    returned, message_id = send_with_retry(smtp, config, "to@test.de", "body")
+    assert returned is smtp
+    assert message_id.startswith("<") and "@" in message_id
+    sent_msg = smtp.send_message.call_args[0][0]
+    assert sent_msg["Message-ID"] == message_id
+
+
 @pytest.mark.parametrize("dropped", [BrokenPipeError(), ConnectionResetError(), TimeoutError()])
 def test_send_with_retry_reconnects_on_dropped_socket(config, dropped):
     # A silently-closed idle connection surfaces as a raw socket error, not just
@@ -85,7 +94,7 @@ def test_send_with_retry_reconnects_on_dropped_socket(config, dropped):
     new_smtp = MagicMock(spec=smtplib.SMTP)
 
     with patch("therapy.mailer.connect", return_value=new_smtp) as mock_connect:
-        result = send_with_retry(smtp, config, "recipient@test.de", "Hello")
+        result, _message_id = send_with_retry(smtp, config, "recipient@test.de", "Hello")
 
     mock_connect.assert_called_once_with(config)
     assert new_smtp.send_message.call_count == 1
