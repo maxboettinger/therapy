@@ -53,15 +53,18 @@ into `anrede/titel/vorname/name/namezusatz`, contact fields (`email/tel/fax/hand
 address + `lat`/`lon`, `distance` (metres), and nested `fg` (Fachgebiete) / `psy` (methods) /
 `tsz` (Sprechzeiten). **`id` is positional, not stable** — it renumbers whenever the result
 set changes, so it must never be used as a cross-scrape key (see the contact log below).
-`moreResults: true` means the page is truncated; capture further pages and pass them all to
-`--json` to merge them.
+`moreResults: true` means the page is truncated; capture further pages and pass them all as
+positional arguments to `therapy ingest` to merge them.
 
 ### Modules (`therapy/`)
 Each has a single responsibility:
 
-- `config.py` — frozen `Config` dataclass loaded from `.env` via `_require()`; missing vars
-  raise `ValueError` (surfaced as a friendly message by `therapy send`). Path vars are
-  `SEARCH_JSON`, `OUTREACH_DB`, `EMAIL_TEMPLATE`.
+- `config.py` — three frozen config dataclasses loaded from `.env` via `_require()`, each
+  raising `ValueError` on a missing/empty var (surfaced as a friendly message by the CLI):
+  `Config` (SMTP, paths, and the `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS` throttle, via
+  `load_config()`), `ImapConfig` (IMAP credentials, `load_imap_config()`), and
+  `AnalysisConfig` (OpenRouter, `load_analysis_config()`). Path vars are `SEARCH_JSON`,
+  `OUTREACH_DB`, `EMAIL_TEMPLATE`.
 - `models.py` — frozen `Provider` dataclass + `Provider.from_json()`. Builds the salutation
   (`Sehr geehrte Frau Dr. …,`) directly from the structured `anrede/titel/name` fields;
   raises `ValueError` if `anrede` is neither `Frau` nor `Herr`. Retains the full original
@@ -89,10 +92,10 @@ Each has a single responsibility:
 - `runner.py` — orchestrates: ingest JSON → (live) upsert providers → select emailable →
   branch on mode. `--dry-run` and `--test-email` work in memory and never touch the DB; only
   a normal run syncs the catalogue, records sends gated by `is_sent`, and throttles with a
-  randomised `DELAY_MIN/MAX` sleep between (not after) messages.
+  randomised `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS` sleep between (not after) messages.
 - `imap_reader.py` — read-only IMAP client built on the **standard-library `imaplib`** (no
   third-party IMAP dependency). Opens folders with `select(folder, readonly=True)` — which
-  issues `EXAMINE` (not a writable `SELECT`) on the wire — and fetches with `BODY.PEEK`, so
+  issues `EXAMINE` (not a writable `SELECT`) on the wire — and fetches with `BODY.PEEK[]`, so
   the server never sees mutation verbs; no mail is marked read or moved. Note: `imaplib` has
   no `examine()` method; read-only access is `select(..., readonly=True)`.
 - `responses.py` — reply matching and the CHECK orchestration. Matches incoming mail first
@@ -118,7 +121,8 @@ Each has a single responsibility:
   determinate send Progress bar; `check`/`scrape` use an indeterminate `console.status`
   spinner; `analyze` uses a determinate Progress over pending rows.
 
-New DB additions: `responses` table (one row per matched reply, keyed by email + message-id);
+New DB additions: `responses` table (one row per matched reply; surrogate `id` PK, deduped by
+a UNIQUE `reply_message_id`, with `contact_email` linking back to `contact_log`);
 `contact_log.sent_message_id` (stores the `Message-ID` header of each outbound email);
 `contact_log.response_status` (tracks whether a reply has been found and analyzed).
 
