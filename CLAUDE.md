@@ -107,7 +107,9 @@ Each has a single responsibility:
   (stdout) + `err_console` (stderr) constructed with no `file=` so rich reads the streams
   lazily (correct capture under Click's `CliRunner`, plain output when piped). Defines the
   semantic `Theme` (colour = meaning: green good / red failure / yellow pending) and every
-  shared renderer: `render_status` (grouped table), `render_contact_log` / `render_providers`
+  shared renderer: `render_status` (pipeline funnel — counts, proportional bars and step
+  conversion — plus a ranked breakdown of analyzed reply outcomes),
+  `render_contact_log` / `render_providers`
   / `render_responses` (tables; `--detail` switches responses to per-reply Panels via
   `_response_panel`/`_facts`), `print_error` (red Panel), and the `make_progress` /
   `make_send_progress` factories. CLI commands and `runner.py` import `ui` and never touch
