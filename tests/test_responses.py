@@ -115,3 +115,17 @@ def test_check_dry_run_writes_nothing(conn):
     assert result.matched == 1
     assert store.search_responses(conn) == []
     assert store.contacted_index(conn)["praxis@x.de"]["response_status"] == "unchecked"
+
+
+def test_check_limit_promotes_match_but_does_not_downgrade_others(conn):
+    _seed_sent(conn, "praxis@x.de", 1, message_id="<our-1@test.de>")
+    _seed_sent(conn, "other@x.de", 2)  # contacted, no reply
+    msg = _msg(message_id="<after@x.de>", in_reply_to="<our-1@test.de>",
+               internaldate=dt.datetime(2026, 6, 26, tzinfo=dt.timezone.utc))
+    reader = FakeReader({"INBOX": [msg]})
+    result = responses.check(conn, reader, limit=5, echo=lambda *a, **k: None)
+    assert result.new == 1
+    contacted = store.contacted_index(conn)
+    statuses = {email: row["response_status"] for email, row in contacted.items()}
+    assert statuses["praxis@x.de"] == "response_found"   # promoted on match
+    assert statuses["other@x.de"] == "unchecked"          # NOT downgraded under capped run
