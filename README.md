@@ -1,19 +1,39 @@
 # therapy
 
-Personal CLI for finding a psychotherapy placement in the German healthcare system via
-data mining and outreach automation. One pipeline: a saved 116117 search response is
-ingested into SQLite, an outreach sender emails providers, and a read-only IMAP scanner
-detects + LLM-analyzes their replies.
+A personal CLI for finding a psychotherapy placement in the German healthcare system,
+built around one data-mining-and-outreach pipeline:
 
-> The data in `data/` and `research/` is private to the repo owner. This README covers
-> setup and the tooling only.
+> **scrape → ingest → send → check → analyze**
+>
+> Crawl the 116117 therapist search, store providers in SQLite, email those with a
+> known address, then scan your mailbox (read-only) for replies and have an LLM
+> classify each one.
+
+> ⚠️ The data in `data/` and `research/` is private to the repo owner. This README
+> covers setup and the tooling only.
+
+## How it works
+
+Each stage hands off to the next through two files — a JSON snapshot and a SQLite DB —
+so any stage can be re-run independently and the whole pipeline is resumable.
+
+| Stage | Command | What it does |
+| --- | --- | --- |
+| **1. Scrape** | `therapy scrape` | Crawls the 116117 search API for an area (defeats its 120-result cap) → `data/search_results.json`. |
+| **2. Ingest** | `therapy ingest` | Merges JSON page(s) into the `providers` table in `data/outreach.db`. |
+| **3. Send** | `therapy send` | Emails providers that have an address, with a personalised German salutation. Logged so nobody is contacted twice. |
+| **4. Check** | `therapy check` | Read-only IMAP scan of your mailbox for replies, matched back to who you contacted. |
+| **5. Analyze** | `therapy analyze` | Sends pending replies to an LLM (via OpenRouter) for structured classification (e.g. accepted / declined / waitlist). |
+
+Inspect at any time with `therapy status` (pipeline funnel), `therapy providers`
+(catalogue), `therapy log` (contact log), and `therapy responses` (analyzed replies).
 
 ## Requirements
 
 - **Python 3.14** (see `requires-python` in `pyproject.toml`)
 - **[uv](https://docs.astral.sh/uv/)** — manages the venv and dependencies
 
-Always run commands through `uv run` so the project venv resolves correctly.
+## Setup
 
 ```bash
 uv sync          # install/refresh all dependencies into the project venv
@@ -21,55 +41,99 @@ uv run pytest    # run the test suite (138 tests)
 uv run therapy --help
 ```
 
-## Libraries
-
-You do **not** need to install anything by hand — `uv sync` pulls everything from
-`pyproject.toml`. For the record:
-
-| Concern | Library | Install |
-| --- | --- | --- |
-| **IMAP reply checking** | `imaplib` | **Standard library — ships with Python 3.14, nothing to install.** |
-| Email parsing | `email` | Standard library. |
-| SMTP outreach | `smtplib` | Standard library. |
-| CLI | `click` | via `uv sync` |
-| `.env` loading | `python-dotenv` | via `uv sync` |
-| LLM reply analysis | `openai` (OpenRouter-compatible) + `pydantic` | via `uv sync` |
-
-**On the IMAP library specifically:** mailbox access uses Python's built-in `imaplib`,
-not a third-party package. This is deliberate — it is dependency-free and lets us hold the
-read-only / no-data-loss guarantee directly: folders are opened with
-`select(folder, readonly=True)` (which sends `EXAMINE`, never a writable `SELECT`) and
-messages are fetched with `BODY.PEEK[]`, so no mail is ever marked read, moved, flagged, or
-deleted. Note `imaplib` has **no `examine()` method** — read-only access is
-`select(..., readonly=True)`. If you ever swap in a higher-level client (e.g. `IMAPClient`),
-preserve that read-only contract.
+Always run commands through `uv run` so the project venv resolves correctly. You do
+**not** need to install anything by hand — `uv sync` pulls everything from
+`pyproject.toml`.
 
 ## Configuration
 
-Copy the required variables into a `.env` file (gitignored, never committed). `therapy send`
-prints a friendly message naming any missing variable. Path vars: `SEARCH_JSON`,
-`OUTREACH_DB`, `EMAIL_TEMPLATE`. IMAP vars: `IMAP_HOST`, `IMAP_PORT`, `IMAP_USER`,
-`IMAP_PASSWORD`. Analysis vars: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`.
+Copy the required variables into a `.env` file (gitignored, never committed). `therapy
+send` prints a friendly message naming any missing variable.
+
+| Group | Variables |
+| --- | --- |
+| Paths | `SEARCH_JSON`, `OUTREACH_DB`, `EMAIL_TEMPLATE` |
+| SMTP (sending) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL`, `FROM_NAME`, `EMAIL_SUBJECT` |
+| Throttle | `DELAY_MIN_SECONDS`, `DELAY_MAX_SECONDS` |
+| IMAP (reply check) | `IMAP_HOST`, `IMAP_PORT`, `IMAP_USER`, `IMAP_PASSWORD` |
+| LLM analysis | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` |
+
+## Quick start
+
+A typical end-to-end run, with safe previews first:
+
+```bash
+# 1. Crawl the area and load the results
+uv run therapy scrape --radius 10
+uv run therapy ingest data/search_results.json
+uv run therapy status                       # see what's in the pipeline
+
+# 2. Send outreach — preview, then a real test, then go live
+uv run therapy send --dry-run               # preview only: no SMTP, no DB write
+uv run therapy send --test-email you@x.de   # one real email, to yourself
+uv run therapy send                         # guarded live run (preview + y/N prompt)
+
+# 3. Later, collect and classify replies (both reads are read-only)
+uv run therapy check                        # find replies in your mailbox
+uv run therapy analyze                      # LLM-classify the new replies
+uv run therapy responses --detail          # read what came back
+```
+
+> **This is real outreach to real people.** Default to `--dry-run` / `--test-email`
+> when verifying changes, and only do a live `send` when you mean it.
 
 ## Commands
 
 ```bash
-uv run therapy scrape --radius 10          # crawl 116117 -> data/search_results.json
-uv run therapy ingest data/page1.json      # merge JSON page(s) into the DB
-uv run therapy status                      # pipeline counts
-uv run therapy providers --search müller   # search the catalogue
+# Pipeline
+uv run therapy scrape --radius 10            # crawl 116117 -> data/search_results.json
+uv run therapy ingest data/page1.json        # merge JSON page(s) into the DB
+uv run therapy send --dry-run                # preview, no SMTP, no DB write
+uv run therapy send --test-email you@x.de    # one real send to your address
+uv run therapy send                          # guarded live run (preview + y/N prompt)
+uv run therapy send --yes                    # live run, no prompt (scripts/cron)
+uv run therapy check --dry-run               # read-only IMAP scan, print matched replies
+uv run therapy check                         # store matched replies, update status
+uv run therapy analyze --dry-run             # LLM-analyze pending replies, print only
+uv run therapy analyze                       # write structured analysis to the DB
 
-uv run therapy send --dry-run              # preview, no SMTP, no DB write
-uv run therapy send --test-email you@x.de  # one real send to your address
-uv run therapy send                        # guarded live run (preview + y/N prompt)
+# Inspect
+uv run therapy status                        # pipeline funnel + reply-outcome breakdown
+uv run therapy providers --search müller     # search the catalogue
+uv run therapy log --status failed           # recent contact-log rows
+uv run therapy responses --outcome declined  # view/filter analyzed replies
 
-uv run therapy check --dry-run             # read-only IMAP scan, print matched replies
-uv run therapy check                       # store matched replies, update response_status
-uv run therapy analyze --dry-run           # LLM-analyze pending replies, print only
-uv run therapy analyze                     # write structured analysis to the DB
-uv run therapy responses --outcome declined # view/filter analyzed replies
+# One-shot
+uv run therapy migrate old/contact_log.db    # import a legacy contact_log.db
 ```
 
-This is real outreach to real people: default to `--dry-run` / `--test-email` when
-verifying changes, and only do a live send when you mean it. The `check`/`analyze` reads
-are always read-only.
+Run any command with `--help` for its full options.
+
+## Safety & privacy notes
+
+- **No double-contacting.** The contact log is keyed by email address — the only
+  identifier stable across re-scrapes — so re-running `send` never emails anyone twice.
+  Runs are idempotent and resumable.
+- **Read-only mailbox access.** Reply checking uses Python's built-in `imaplib`, not a
+  third-party package — deliberately, so the no-data-loss guarantee is held directly.
+  Folders are opened with `select(folder, readonly=True)` (which sends `EXAMINE`, never
+  a writable `SELECT`) and messages are fetched with `BODY.PEEK[]`, so **no mail is
+  ever marked read, moved, flagged, or deleted.** (Note: `imaplib` has no `examine()`
+  method; read-only access is `select(..., readonly=True)`. If you ever swap in a
+  higher-level client such as `IMAPClient`, preserve that read-only contract.)
+- **LLM privacy.** Reply analysis is routed through OpenRouter with zero-data-retention
+  and `data_collection: deny`, so reply contents are never sent to a training pipeline.
+
+## Libraries
+
+Everything is pulled by `uv sync`. The mail stack is all standard library:
+
+| Concern | Library | Source |
+| --- | --- | --- |
+| IMAP reply checking | `imaplib` | Standard library |
+| Email parsing | `email` | Standard library |
+| SMTP outreach | `smtplib` | Standard library |
+| CLI | `click` | `uv sync` |
+| `.env` loading | `python-dotenv` | `uv sync` |
+| Terminal UI (tables, panels, progress) | `rich` | `uv sync` |
+| LLM reply analysis | `openai` (OpenRouter-compatible) + `pydantic` | `uv sync` |
