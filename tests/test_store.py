@@ -239,7 +239,7 @@ def test_store_analysis_and_search(conn):
         contact_method=None, phone_number=None, phone_call_times=None, waitlist=True,
         waitlist_estimate="ca. 3 Monate", decline_reason="keine Kapazitaet",
         requires_action=False, next_step=None, language="de",
-        summary="Absage mit Warteliste", relevant_excerpt="Kein Platz", confidence="high",
+        summary="Absage, kein freier Termin", relevant_excerpt="Kein Platz", confidence="high",
     )
     assert store.unanalyzed_responses(conn) == []
     assert store.count_analyzed(conn) == 1
