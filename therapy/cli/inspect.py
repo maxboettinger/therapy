@@ -6,6 +6,7 @@ from therapy import ui
 from therapy.store import (
     count_analyzed,
     count_contacts,
+    count_outcomes,
     count_providers,
     count_response_status,
     count_unanalyzed,
@@ -22,7 +23,7 @@ _DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, 
 @click.command()
 @click.option("--db", **_DB)
 def status(db: str) -> None:
-    """Show pipeline counts: providers, emailable, sent, pending, failed."""
+    """Show the outreach pipeline as a funnel plus the breakdown of analyzed replies."""
     conn = init_db(db)
     try:
         emailable = emailable_providers(conn)
@@ -37,9 +38,10 @@ def status(db: str) -> None:
             "analyzed": count_analyzed(conn),
             "unanalyzed": count_unanalyzed(conn),
         }
+        outcomes = count_outcomes(conn)
     finally:
         conn.close()
-    ui.render_status(counts)
+    ui.render_status(counts, outcomes)
 
 
 @click.command()
