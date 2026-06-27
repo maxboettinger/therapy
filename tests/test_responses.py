@@ -117,6 +117,33 @@ def test_check_dry_run_writes_nothing(conn):
     assert store.contacted_index(conn)["praxis@x.de"]["response_status"] == "unchecked"
 
 
+def test_check_skips_bad_folder_and_stores_good_match(conn):
+    """A folder whose search_since raises must be skipped; the next folder is still processed."""
+    _seed_sent(conn, "praxis@x.de", 1, message_id="<our-1@test.de>")
+    good_msg = _msg(
+        folder="Sent",
+        message_id="<after@x.de>",
+        in_reply_to="<our-1@test.de>",
+        internaldate=dt.datetime(2026, 6, 26, tzinfo=dt.timezone.utc),
+    )
+
+    class FaultingReader:
+        def folders(self):
+            return ["BROKEN", "Sent"]
+
+        def search_since(self, folder, since):
+            if folder == "BROKEN":
+                raise Exception("IMAP examine failed")
+            return [good_msg]
+
+    warnings = []
+    result = responses.check(conn, FaultingReader(), echo=lambda *a, **k: warnings.append(a[0]))
+    assert result.new == 1
+    rows = store.search_responses(conn)
+    assert len(rows) == 1
+    assert any("WARN" in w and "BROKEN" in w for w in warnings)
+
+
 def test_check_limit_promotes_match_but_does_not_downgrade_others(conn):
     _seed_sent(conn, "praxis@x.de", 1, message_id="<our-1@test.de>")
     _seed_sent(conn, "other@x.de", 2)  # contacted, no reply
