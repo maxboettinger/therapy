@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import json
 import sqlite3
 
@@ -45,12 +46,47 @@ CREATE TABLE IF NOT EXISTS providers (
 # `providers`: a 'sent' row survives even when that practice leaves the dataset.
 _CREATE_CONTACT_LOG = """
 CREATE TABLE IF NOT EXISTS contact_log (
-    email        TEXT PRIMARY KEY,
-    praxis_id    INTEGER,
-    name         TEXT NOT NULL,
-    status       TEXT NOT NULL,
-    error_msg    TEXT,
-    contacted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    email           TEXT PRIMARY KEY,
+    praxis_id       INTEGER,
+    name            TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    error_msg       TEXT,
+    sent_message_id TEXT,
+    response_status TEXT NOT NULL DEFAULT 'unchecked',
+    contacted_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
+_CREATE_RESPONSES = """
+CREATE TABLE IF NOT EXISTS responses (
+    id               INTEGER PRIMARY KEY,
+    contact_email    TEXT NOT NULL,
+    reply_message_id TEXT UNIQUE,
+    folder           TEXT NOT NULL,
+    from_addr        TEXT NOT NULL,
+    subject          TEXT,
+    received_at      TEXT NOT NULL,
+    body_text        TEXT NOT NULL,
+    matched_via      TEXT NOT NULL,
+    checked_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    analyzed_at      DATETIME,
+    model            TEXT,
+    analysis_json    TEXT,
+    outcome          TEXT,
+    accepting_new_patients INTEGER,
+    appointment_offered    INTEGER,
+    contact_method   TEXT,
+    phone_number     TEXT,
+    phone_call_times TEXT,
+    waitlist         INTEGER,
+    waitlist_estimate TEXT,
+    decline_reason   TEXT,
+    requires_action  INTEGER,
+    next_step        TEXT,
+    language         TEXT,
+    summary          TEXT,
+    relevant_excerpt TEXT,
+    confidence       TEXT
 );
 """
 
@@ -60,8 +96,20 @@ def init_db(db_path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute(_CREATE_PROVIDERS)
     conn.execute(_CREATE_CONTACT_LOG)
+    conn.execute(_CREATE_RESPONSES)
+    _add_column_if_missing(conn, "contact_log", "sent_message_id", "sent_message_id TEXT")
+    _add_column_if_missing(
+        conn, "contact_log", "response_status",
+        "response_status TEXT NOT NULL DEFAULT 'unchecked'",
+    )
     conn.commit()
     return conn
+
+
+def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
+    existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
 
 
 def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> None:
@@ -179,12 +227,18 @@ def record(
     praxis_id: int,
     status: str,
     error_msg: str | None = None,
+    sent_message_id: str | None = None,
 ) -> None:
     conn.execute(
-        """INSERT OR REPLACE INTO contact_log
-           (email, praxis_id, name, status, error_msg, contacted_at)
-           VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
-        (normalize_email(email), praxis_id, name, status, error_msg),
+        """INSERT INTO contact_log
+           (email, praxis_id, name, status, error_msg, sent_message_id, contacted_at)
+           VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT(email) DO UPDATE SET
+             praxis_id=excluded.praxis_id, name=excluded.name, status=excluded.status,
+             error_msg=excluded.error_msg,
+             sent_message_id=COALESCE(excluded.sent_message_id, contact_log.sent_message_id),
+             contacted_at=CURRENT_TIMESTAMP""",
+        (normalize_email(email), praxis_id, name, status, error_msg, sent_message_id),
     )
     conn.commit()
 
@@ -237,3 +291,177 @@ def search_providers(
     if limit is not None:
         providers = providers[:limit]
     return providers
+
+
+def _parse_sqlite_utc(value: str) -> dt.datetime:
+    """Parse a SQLite CURRENT_TIMESTAMP ('YYYY-MM-DD HH:MM:SS', UTC) as aware UTC."""
+    return dt.datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
+
+
+def sent_message_index(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
+    rows = conn.execute(
+        "SELECT * FROM contact_log WHERE sent_message_id IS NOT NULL"
+    ).fetchall()
+    return {r["sent_message_id"].strip().lower(): r for r in rows}
+
+
+def contacted_index(conn: sqlite3.Connection) -> dict[str, sqlite3.Row]:
+    rows = conn.execute("SELECT * FROM contact_log").fetchall()
+    return {r["email"]: r for r in rows}
+
+
+def earliest_contacted_at(conn: sqlite3.Connection) -> dt.datetime | None:
+    row = conn.execute("SELECT MIN(contacted_at) AS m FROM contact_log").fetchone()
+    if row is None or row["m"] is None:
+        return None
+    return _parse_sqlite_utc(row["m"])
+
+
+def record_response(
+    conn: sqlite3.Connection,
+    *,
+    contact_email: str,
+    reply_message_id: str | None,
+    folder: str,
+    from_addr: str,
+    subject: str | None,
+    received_at: dt.datetime,
+    body_text: str,
+    matched_via: str,
+) -> bool:
+    cur = conn.execute(
+        """INSERT OR IGNORE INTO responses
+           (contact_email, reply_message_id, folder, from_addr, subject,
+            received_at, body_text, matched_via)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            normalize_email(contact_email), reply_message_id, folder, from_addr,
+            subject, received_at.isoformat(), body_text, matched_via,
+        ),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def recompute_response_statuses(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """UPDATE contact_log SET response_status = CASE
+             WHEN EXISTS (SELECT 1 FROM responses r WHERE r.contact_email = contact_log.email)
+             THEN 'response_found' ELSE 'none_found' END"""
+    )
+    conn.commit()
+
+
+def mark_response_found(conn: sqlite3.Connection, email: str) -> None:
+    conn.execute(
+        "UPDATE contact_log SET response_status='response_found' WHERE email=?",
+        (normalize_email(email),),
+    )
+    conn.commit()
+
+
+def unanalyzed_responses(
+    conn: sqlite3.Connection, limit: int | None = None
+) -> list[sqlite3.Row]:
+    sql = "SELECT * FROM responses WHERE analyzed_at IS NULL ORDER BY received_at ASC, id ASC"
+    params: list[object] = []
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
+def store_analysis(
+    conn: sqlite3.Connection,
+    response_id: int,
+    *,
+    model: str,
+    analysis_json: str,
+    outcome: str,
+    accepting_new_patients: bool | None,
+    appointment_offered: bool,
+    contact_method: str | None,
+    phone_number: str | None,
+    phone_call_times: str | None,
+    waitlist: bool,
+    waitlist_estimate: str | None,
+    decline_reason: str | None,
+    requires_action: bool,
+    next_step: str | None,
+    language: str,
+    summary: str,
+    relevant_excerpt: str,
+    confidence: str,
+) -> None:
+    conn.execute(
+        """UPDATE responses SET
+             analyzed_at=CURRENT_TIMESTAMP, model=?, analysis_json=?, outcome=?,
+             accepting_new_patients=?, appointment_offered=?, contact_method=?,
+             phone_number=?, phone_call_times=?, waitlist=?, waitlist_estimate=?,
+             decline_reason=?, requires_action=?, next_step=?, language=?,
+             summary=?, relevant_excerpt=?, confidence=?
+           WHERE id=?""",
+        (
+            model, analysis_json, outcome,
+            _as_int(accepting_new_patients), int(appointment_offered), contact_method,
+            phone_number, phone_call_times, int(waitlist), waitlist_estimate,
+            decline_reason, int(requires_action), next_step, language,
+            summary, relevant_excerpt, confidence, response_id,
+        ),
+    )
+    conn.commit()
+
+
+def _as_int(value: bool | None) -> int | None:
+    return None if value is None else int(value)
+
+
+def search_responses(
+    conn: sqlite3.Connection,
+    *,
+    outcome: str | None = None,
+    search: str | None = None,
+    unanalyzed: bool = False,
+    limit: int | None = None,
+) -> list[sqlite3.Row]:
+    """Stored replies, newest first. ``search`` matches from_addr/subject/summary/outcome."""
+    sql = "SELECT * FROM responses"
+    clauses: list[str] = []
+    params: list[object] = []
+    if outcome is not None:
+        clauses.append("outcome = ?")
+        params.append(outcome)
+    if unanalyzed:
+        clauses.append("analyzed_at IS NULL")
+    if search:
+        needle = f"%{search.lower()}%"
+        clauses.append(
+            "(LOWER(from_addr) LIKE ? OR LOWER(IFNULL(subject,'')) LIKE ? "
+            "OR LOWER(IFNULL(summary,'')) LIKE ? OR LOWER(IFNULL(outcome,'')) LIKE ?)"
+        )
+        params.extend([needle, needle, needle, needle])
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY received_at DESC, id DESC"
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
+def count_response_status(conn: sqlite3.Connection, status: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM contact_log WHERE response_status=?", (status,)
+    ).fetchone()[0]
+
+
+def count_unanalyzed(conn: sqlite3.Connection) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM responses WHERE analyzed_at IS NULL"
+    ).fetchone()[0]
+
+
+def count_analyzed(conn: sqlite3.Connection) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM responses WHERE analyzed_at IS NOT NULL"
+    ).fetchone()[0]

@@ -1,6 +1,13 @@
 import os
 import pytest
-from therapy.config import Config, load_config
+from therapy.config import (
+    Config,
+    load_config,
+    ImapConfig,
+    AnalysisConfig,
+    load_imap_config,
+    load_analysis_config,
+)
 
 
 def test_load_config_from_env(monkeypatch):
@@ -76,3 +83,41 @@ def test_load_config_rejects_negative_delay(monkeypatch):
     _full_env(monkeypatch, DELAY_MIN_SECONDS="-1", DELAY_MAX_SECONDS="10")
     with pytest.raises(ValueError, match="non-negative"):
         load_config()
+
+
+def test_load_imap_config_from_env(monkeypatch):
+    monkeypatch.setenv("IMAP_HOST", "imap.test.de")
+    monkeypatch.setenv("IMAP_PORT", "993")
+    monkeypatch.setenv("IMAP_USER", "user@test.de")
+    monkeypatch.setenv("IMAP_PASSWORD", "secret")
+    cfg = load_imap_config()
+    assert cfg == ImapConfig(
+        imap_host="imap.test.de",
+        imap_port=993,
+        imap_user="user@test.de",
+        imap_password="secret",
+    )
+
+
+def test_load_imap_config_missing_var(monkeypatch):
+    for key in ["IMAP_HOST", "IMAP_PORT", "IMAP_USER", "IMAP_PASSWORD"]:
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ValueError, match="IMAP_HOST"):
+        load_imap_config()
+
+
+def test_load_analysis_config_from_env(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-xxx")
+    monkeypatch.setenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+    cfg = load_analysis_config()
+    assert cfg == AnalysisConfig(
+        openrouter_api_key="sk-or-xxx",
+        openrouter_model="openai/gpt-4o-mini",
+    )
+
+
+def test_load_analysis_config_missing_var(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        load_analysis_config()

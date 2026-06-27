@@ -16,5 +16,5 @@ def test_help_lists_commands():
     result = CliRunner().invoke(cli, ["--help"])
     assert result.exit_code == 0
     assert "Usage" in result.output
-    for command in ("scrape", "ingest", "send", "status", "log", "providers", "migrate"):
+    for command in ("scrape", "ingest", "send", "status", "log", "providers", "migrate", "check", "analyze", "responses"):
         assert command in result.output, f"Expected '{command}' in --help output"

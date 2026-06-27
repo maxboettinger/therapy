@@ -173,3 +173,77 @@ def test_inspection_queries(tmp_path):
     assert len(rows) == 2
     assert recent_contacts(conn, status="failed")[0]["email"] == "x@y.de"
     conn.close()
+
+
+import datetime as _dt
+
+
+def _aware(year, month, day, hour=12):
+    return _dt.datetime(year, month, day, hour, tzinfo=_dt.timezone.utc)
+
+
+def test_init_db_adds_response_columns_and_table(conn):
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(contact_log)")}
+    assert "sent_message_id" in cols
+    assert "response_status" in cols
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "responses" in tables
+
+
+def test_record_persists_sent_message_id(conn):
+    store.record(conn, "a@b.de", "Name", 1, "sent", sent_message_id="<mid-1@x.de>")
+    row = conn.execute("SELECT sent_message_id, response_status FROM contact_log WHERE email='a@b.de'").fetchone()
+    assert row["sent_message_id"] == "<mid-1@x.de>"
+    assert row["response_status"] == "unchecked"
+
+
+def test_record_response_is_idempotent(conn):
+    store.record(conn, "a@b.de", "Name", 1, "sent")
+    kwargs = dict(
+        contact_email="a@b.de", reply_message_id="<r1@x.de>", folder="INBOX",
+        from_addr="a@b.de", subject="Re: Anfrage", received_at=_aware(2026, 6, 27),
+        body_text="Wir haben leider keinen Platz.", matched_via="address",
+    )
+    assert store.record_response(conn, **kwargs) is True
+    assert store.record_response(conn, **kwargs) is False
+    count = conn.execute("SELECT COUNT(*) FROM responses").fetchone()[0]
+    assert count == 1
+
+
+def test_recompute_response_statuses(conn):
+    store.record(conn, "has@b.de", "H", 1, "sent")
+    store.record(conn, "none@b.de", "N", 2, "sent")
+    store.record_response(
+        conn, contact_email="has@b.de", reply_message_id="<r@x.de>", folder="INBOX",
+        from_addr="has@b.de", subject="Re", received_at=_aware(2026, 6, 27),
+        body_text="ja", matched_via="header",
+    )
+    store.recompute_response_statuses(conn)
+    statuses = dict(conn.execute("SELECT email, response_status FROM contact_log"))
+    assert statuses["has@b.de"] == "response_found"
+    assert statuses["none@b.de"] == "none_found"
+
+
+def test_store_analysis_and_search(conn):
+    store.record(conn, "a@b.de", "Name", 1, "sent")
+    store.record_response(
+        conn, contact_email="a@b.de", reply_message_id="<r1@x.de>", folder="INBOX",
+        from_addr="a@b.de", subject="Re", received_at=_aware(2026, 6, 27),
+        body_text="Kein Platz, Warteliste 3 Monate.", matched_via="address",
+    )
+    rid = conn.execute("SELECT id FROM responses").fetchone()["id"]
+    assert len(store.unanalyzed_responses(conn)) == 1
+    store.store_analysis(
+        conn, rid, model="m", analysis_json='{"outcome":"declined"}',
+        outcome="declined", accepting_new_patients=False, appointment_offered=False,
+        contact_method=None, phone_number=None, phone_call_times=None, waitlist=True,
+        waitlist_estimate="ca. 3 Monate", decline_reason="keine Kapazitaet",
+        requires_action=False, next_step=None, language="de",
+        summary="Absage, kein freier Termin", relevant_excerpt="Kein Platz", confidence="high",
+    )
+    assert store.unanalyzed_responses(conn) == []
+    assert store.count_analyzed(conn) == 1
+    declined = store.search_responses(conn, outcome="declined")
+    assert len(declined) == 1
+    assert store.search_responses(conn, search="warteliste") == []  # searches metadata, not body
+    assert len(store.search_responses(conn, search="absage")) == 1  # summary match

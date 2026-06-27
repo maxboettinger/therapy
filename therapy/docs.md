@@ -81,8 +81,9 @@ rest, record `sent`/`failed`.
   re-ingesting refreshes fields and `last_seen_at` while preserving `first_seen_at`, and never
   deletes. Nested `fg`/`psy`/`tsz` arrays and the full `raw_json` are retained.
 - **Idempotency / resumability.** `is_sent()` counts only `status='sent'`, so a provider that
-  previously `failed` is retried next run. `record()` uses `INSERT OR REPLACE`, so a later
-  `sent` upserts over an earlier `failed` for the same email.
+  previously `failed` is retried next run. `record()` uses `INSERT ... ON CONFLICT(email) DO UPDATE`,
+  so a later `sent` upserts over an earlier `failed` for the same email while preserving
+  `response_status` and (via COALESCE) an already-stored `sent_message_id`.
 - **`send_with_retry` returns the connection.** On a dropped connection it reconnects once and
   returns the possibly-new `smtplib.SMTP`; callers must reassign. Reconnect triggers on
   `SMTPServerDisconnected`, `ConnectionError`, and `TimeoutError`. Because
