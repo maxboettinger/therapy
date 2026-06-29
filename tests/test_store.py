@@ -364,3 +364,49 @@ def test_replace_availability_is_idempotent_and_per_source(tmp_path):
         ("telephone", 2, "09:00", "10:00", "kvs"),
     ]
     conn.close()
+
+
+def test_upsert_populates_availability(tmp_path):
+    from therapy import store
+    from therapy.models import Provider
+    conn = store.init_db(str(tmp_path / "b.db"))
+    p = Provider.from_json({
+        "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "plz": "04103",
+        "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tsz": [{"d": "2026-06-29", "typTsz": [
+            {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}],
+    })
+    store.upsert_providers(conn, [p])
+    rows = conn.execute(
+        "SELECT kind,weekday,start,end,source FROM availability WHERE provider_uid=?",
+        (p.provider_uid,)).fetchall()
+    assert ("telephone", 0, "12:00", "13:00", "116117") in [tuple(r) for r in rows]
+    conn.close()
+
+
+def test_backfill_runs_once_for_preexisting_providers(tmp_path):
+    import sqlite3
+    from therapy import store
+    from therapy.models import Provider
+    db = str(tmp_path / "c.db")
+    # First open + upsert with availability present.
+    conn = store.init_db(db)
+    p = Provider.from_json({"id": "1", "anrede": "Frau", "name": "Z", "plz": "04103",
+                            "tsz": [{"d": "2026-06-29", "typTsz": [
+                                {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}]})
+    store.upsert_providers(conn, [p])
+    conn.close()
+    # Simulate a Spec-A DB that has providers but NO availability table yet.
+    raw = sqlite3.connect(db)
+    raw.execute("DROP TABLE availability")
+    raw.commit(); raw.close()
+    # Re-open: init_db must recreate the table AND backfill from existing providers.
+    conn2 = store.init_db(db)
+    assert store.count_availability(conn2) >= 1
+    conn2.close()
+    # Idempotent: a third open does not double-count.
+    conn3 = store.init_db(db)
+    n = store.count_availability(conn3)
+    conn4 = store.init_db(db)
+    assert store.count_availability(conn4) == n
+    conn3.close(); conn4.close()

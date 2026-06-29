@@ -123,6 +123,9 @@ def init_db(db_path: str) -> sqlite3.Connection:
     conn.execute(_CREATE_PROVIDERS)
     conn.execute(_CREATE_CONTACT_LOG)
     conn.execute(_CREATE_RESPONSES)
+    had_availability = "availability" in {
+        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
     conn.execute(_CREATE_AVAILABILITY)
     conn.execute(_CREATE_AVAILABILITY_INDEX)
     _add_column_if_missing(conn, "contact_log", "sent_message_id", "sent_message_id TEXT")
@@ -134,6 +137,8 @@ def init_db(db_path: str) -> sqlite3.Connection:
     _add_column_if_missing(conn, "responses", "provider_uid", "provider_uid TEXT")
     _backfill_contact_uids(conn)
     conn.commit()
+    if not had_availability and conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] > 0:
+        _backfill_availability(conn)
     return conn
 
 
@@ -220,6 +225,16 @@ def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
     )
 
 
+def _backfill_availability(conn: sqlite3.Connection) -> None:
+    """Populate availability for providers already stored before this table existed."""
+    from therapy.availability import slots_from_provider
+    rows = conn.execute("SELECT * FROM providers").fetchall()
+    for row in rows:
+        p = provider_from_row(row)
+        for source, slots in slots_from_provider(p).items():
+            replace_availability(conn, p.provider_uid, source, slots)
+
+
 def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
     existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
     if column not in existing:
@@ -253,12 +268,17 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     whether files are ingested together or in separate ``ingest`` invocations.
     ``first_seen_at`` is always preserved; ``last_seen_at``/``last_synced_at`` refresh.
 
+    After committing, availability slots are derived from each merged provider and written
+    via ``replace_availability`` so the ``availability`` table always reflects stored data.
+
     Implementation note: ``merge_providers`` is imported locally to prevent a potential
     import cycle (``ingest`` currently only imports ``models``, so no cycle exists today,
     but keeping the import function-level makes the boundary explicit).
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
+    from therapy.availability import slots_from_provider
 
+    merged_list: list[Provider] = []
     for incoming in providers:
         existing_row = conn.execute(
             "SELECT * FROM providers WHERE provider_uid=?", (incoming.provider_uid,)
@@ -305,7 +325,12 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
             """,
             params,
         )
+        merged_list.append(merged)
     conn.commit()
+
+    for p in merged_list:
+        for source, slots in slots_from_provider(p).items():
+            replace_availability(conn, p.provider_uid, source, slots)
 
 
 def provider_from_row(row: sqlite3.Row) -> Provider:
