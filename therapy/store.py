@@ -5,7 +5,7 @@ import json
 import logging
 import sqlite3
 
-from therapy.availability import Slot
+from therapy.availability import Slot, slots_from_provider
 from therapy.identity import provider_uid as _provider_uid
 from therapy.models import Provider
 
@@ -227,7 +227,6 @@ def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
 
 def _backfill_availability(conn: sqlite3.Connection) -> None:
     """Populate availability for providers already stored before this table existed."""
-    from therapy.availability import slots_from_provider
     rows = conn.execute("SELECT * FROM providers").fetchall()
     for row in rows:
         p = provider_from_row(row)
@@ -276,7 +275,6 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     but keeping the import function-level makes the boundary explicit).
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
-    from therapy.availability import slots_from_provider
 
     merged_list: list[Provider] = []
     for incoming in providers:

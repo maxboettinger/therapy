@@ -28,7 +28,7 @@ def analyze_pending(
     """Analyze unanalyzed responses. Returns (analyzed, failed). Per-row errors don't abort."""
     rows = analyzed_responses(conn, limit=limit) if reanalyze else unanalyzed_responses(conn, limit=limit)
     if not rows:
-        ui.info("No unanalyzed responses.")
+        ui.info("No analyzed responses to re-analyze." if reanalyze else "No unanalyzed responses.")
         return 0, 0
     analyzed = failed = 0
     progress = ui.make_progress()
@@ -66,6 +66,9 @@ def analyze_pending(
                 )
                 uid = provider_uid_for_response(conn, row)
                 if uid:
+                    # reply availability is keyed per (provider, 'email_reply'), so the
+                    # most-recently-analyzed reply's times replace earlier ones for that
+                    # provider (newest-wins).
                     replace_availability(conn, uid, "email_reply", slots)
             analyzed += 1
     return analyzed, failed

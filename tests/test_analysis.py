@@ -71,6 +71,7 @@ def test_schema_lists_availability_as_required_array():
     assert props["availability"]["type"] == "array"
     assert "availability" in RESPONSE_SCHEMA["required"]
     assert "phone_call_times" not in RESPONSE_SCHEMA["required"]
+    assert "phone_call_times" not in props
     item = props["availability"]["items"]
     assert item["additionalProperties"] is False
     assert set(item["required"]) == {"kind", "weekday", "start", "end", "raw"}

@@ -114,3 +114,26 @@ def test_slots_from_analysis_adapts_and_drops_incomplete():
     out = slots_from_analysis(aslots)
     assert Slot("telephone", 0, "12:00", "13:00", "x") in out
     assert len(out) == 1  # the incomplete telephone slot is dropped
+
+
+def test_slots_from_analysis_drops_out_of_range_weekday_no_raise():
+    """LLM emitting weekday=7 (Sunday 1-based) must be skipped, never IndexError."""
+    result = slots_from_analysis(
+        [AvailabilitySlot(kind="telephone", weekday=7, start="12:00", end="13:00", raw="x")]
+    )
+    assert result == []
+
+
+def test_slots_from_analysis_keeps_valid_weekday():
+    """A weekday=3 (Thursday) slot with valid times is kept."""
+    result = slots_from_analysis(
+        [AvailabilitySlot(kind="telephone", weekday=3, start="09:00", end="10:00", raw="Do")]
+    )
+    assert result == [Slot("telephone", 3, "09:00", "10:00", "Do")]
+
+
+def test_render_phone_times_out_of_range_weekday_does_not_crash():
+    """A Slot with weekday=7 is silently skipped by render_phone_times (no IndexError)."""
+    bad_slot = Slot("telephone", 7, "12:00", "13:00", "raw")
+    result = render_phone_times([bad_slot])
+    assert result == ""  # skipped, nothing rendered

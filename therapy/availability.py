@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from therapy.models import Provider
+    from therapy.analysis import AvailabilitySlot
 
 logger = logging.getLogger(__name__)
 
@@ -121,19 +122,29 @@ def render_phone_times(slots: list[Slot]) -> str:
     for s in slots:
         if s.kind == "appointment_only":
             parts.append("nach Vereinbarung")
-        elif s.weekday is not None and s.start and s.end:
+        elif s.weekday is not None and 0 <= s.weekday < 7 and s.start and s.end:
             parts.append(f"{_WD_ABBR[s.weekday]} {s.start}-{s.end}")
     return "; ".join(parts)
 
 
-def slots_from_analysis(aslots: list) -> list[Slot]:
-    """Adapt LLM AvailabilitySlot objects to Slot, dropping timed slots missing weekday/times."""
+def slots_from_analysis(aslots: list[AvailabilitySlot]) -> list[Slot]:
+    """Adapt LLM AvailabilitySlot objects to Slot, dropping timed slots missing weekday/times.
+
+    Out-of-range weekday values (LLMs commonly emit 7 for Sunday or 1-based numbering) are
+    skipped with a warning rather than raising, so one bad value never aborts an analyze run.
+    """
     out: list[Slot] = []
     for a in aslots:
         if a.kind == "appointment_only":
             out.append(Slot("appointment_only", None, None, None, a.raw or "nach Vereinbarung"))
-        elif a.weekday is not None and a.start and a.end:
+        elif a.weekday is not None and 0 <= a.weekday <= 6 and a.start and a.end:
             out.append(Slot(a.kind, a.weekday, a.start, a.end, a.raw or ""))
+        else:
+            if a.weekday is not None and not (0 <= a.weekday <= 6):
+                logger.warning(
+                    "slots_from_analysis: skipping slot with out-of-range weekday=%r (raw=%r)",
+                    a.weekday, a.raw,
+                )
     return out
 
 

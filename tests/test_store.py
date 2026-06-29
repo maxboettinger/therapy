@@ -430,6 +430,42 @@ def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path
     conn.close()
 
 
+def test_cross_source_availability_merge(tmp_path):
+    """A 116117 provider and a same-uid KVS provider both contribute availability slots."""
+    from therapy import store
+    conn = store.init_db(str(tmp_path / "cross.db"))
+
+    # 116117 provider with a typ-07 telephone window on Monday
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tsz": [{"d": "2026-06-29", "typTsz": [
+            {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}
+        ]}],
+    })
+    # KVS provider with the same uid (same name/address) and a phone_hours_raw block
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "phone_hours_raw": "Mittwoch 09:00-10:00 Uhr",
+        "consultation_raw": "",
+        "appointment_only": False,
+    })
+    assert p116.provider_uid == pkvs.provider_uid
+
+    store.upsert_providers(conn, [p116])
+    store.upsert_providers(conn, [pkvs])
+
+    rows = conn.execute(
+        "SELECT kind, weekday, source FROM availability WHERE provider_uid=? AND kind='telephone'",
+        (p116.provider_uid,),
+    ).fetchall()
+    sources = {r["source"] for r in rows}
+    assert "116117" in sources, "Expected 116117 telephone slot in availability"
+    assert "kvs" in sources, "Expected kvs telephone slot in availability"
+    conn.close()
+
+
 def test_analyzed_responses_selector(tmp_path):
     import datetime as dt
     from therapy import store
