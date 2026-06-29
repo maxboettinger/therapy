@@ -740,6 +740,86 @@ def count_availability(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM availability").fetchone()[0]
 
 
+_LATEST_ATTEMPT_CTE = """
+WITH latest AS (
+    SELECT provider_uid, outcome, attempted_at,
+           ROW_NUMBER() OVER (
+               PARTITION BY provider_uid ORDER BY attempted_at DESC, id DESC
+           ) AS rn
+    FROM contact_attempts WHERE channel='phone'
+)
+"""
+
+
+def recent_attempts(
+    conn: sqlite3.Connection, limit: int = 20, outcome: str | None = None
+) -> list[sqlite3.Row]:
+    sql = (
+        "SELECT a.id, a.provider_uid, a.outcome, a.note, a.attempted_at, "
+        "p.name, p.vorname, p.tel "
+        "FROM contact_attempts a LEFT JOIN providers p ON p.provider_uid=a.provider_uid "
+        "WHERE a.channel='phone'"
+    )
+    params: list[object] = []
+    if outcome is not None:
+        sql += " AND a.outcome=?"
+        params.append(outcome)
+    sql += " ORDER BY a.attempted_at DESC, a.id DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
+def call_list_rows(
+    conn: sqlite3.Connection, uncontacted_only: bool = False
+) -> list[sqlite3.Row]:
+    sql = _LATEST_ATTEMPT_CTE + """
+        SELECT p.provider_uid, p.name, p.vorname, p.titel, p.tel, p.plz, p.ort,
+               l.outcome AS last_outcome, l.attempted_at AS last_at
+        FROM providers p
+        LEFT JOIN latest l ON l.provider_uid = p.provider_uid AND l.rn = 1
+        WHERE p.tel IS NOT NULL AND p.tel <> ''
+    """
+    if uncontacted_only:
+        sql += " AND l.outcome IS NULL"
+    sql += " ORDER BY (l.outcome IS NOT NULL), p.name"
+    return conn.execute(sql).fetchall()
+
+
+def phone_outcome_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    rows = conn.execute(
+        _LATEST_ATTEMPT_CTE
+        + "SELECT outcome, COUNT(*) FROM latest WHERE rn=1 GROUP BY outcome"
+    ).fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
+def count_providers_with_phone(conn: sqlite3.Connection) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM providers WHERE tel IS NOT NULL AND tel <> ''"
+    ).fetchone()[0]
+
+
+def count_uncontacted_phone(conn: sqlite3.Connection) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM providers p WHERE p.tel IS NOT NULL AND p.tel <> '' "
+        "AND NOT EXISTS (SELECT 1 FROM contact_attempts a "
+        "WHERE a.provider_uid = p.provider_uid)"
+    ).fetchone()[0]
+
+
+def callable_targets(conn: sqlite3.Connection, term: str) -> list[Provider]:
+    """All providers whose name/vorname/ort/tel contains ``term`` (case-insensitive)."""
+    needle = f"%{term.lower()}%"
+    rows = conn.execute(
+        "SELECT * FROM providers WHERE "
+        "LOWER(name) LIKE ? OR LOWER(vorname) LIKE ? OR LOWER(ort) LIKE ? "
+        "OR LOWER(IFNULL(tel,'')) LIKE ? "
+        "ORDER BY name, vorname",
+        (needle, needle, needle, needle),
+    ).fetchall()
+    return [provider_from_row(r) for r in rows]
+
+
 def callable_providers(
     conn: sqlite3.Connection, weekday: int, time_hhmm: str
 ) -> list[sqlite3.Row]:
