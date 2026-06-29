@@ -97,7 +97,9 @@ Each has a single responsibility:
   Carries `source`, `provider_uid`, and the full original record in `.raw`.
 - `ingest.py` — `load_providers(*json_paths)`: parses both 116117 (`arztPraxisDatas`) and
   KVS (`{"source":"kvs","providers":[…]}`) file shapes, merges/dedupes by `provider_uid`
-  (later file wins), sorts ascending, and warns on `moreResults: true`.
+  (non-empty-wins; 116117 authoritative for email/geo), sorts ascending, and warns on
+  `moreResults: true`. Cross-source accumulation also works across separate `ingest`
+  invocations — `upsert_providers` reads the existing DB row and merges before writing.
 - `store.py` — the SQLite layer. `providers` table is upsert-only (never deletes), keyed by
   `provider_uid` with `source`/`sources_json` columns; nested arrays + `raw_json` preserved.
   **`contact_log` is keyed by (lower-cased) email** — the only identifier stable across

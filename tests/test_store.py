@@ -225,7 +225,9 @@ def test_recompute_response_statuses(conn):
 
 
 def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
+    """Separate upsert calls accumulate sources rather than overwriting (Fix 1)."""
     from therapy import store
+    import json as _json
     db = str(tmp_path / "m.db")
     conn = store.init_db(db)
     p116 = Provider.from_json({
@@ -243,15 +245,79 @@ def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
     store.upsert_providers(conn, [pkvs])
     row = conn.execute("SELECT * FROM providers").fetchone()
     assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+    # Sources accumulate across separate calls (new behavior after Fix 1)
+    assert set(row["source"].split(",")) == {"116117", "kvs"}
+    assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"}
     assert row["email"] == "a@x.de"        # kept from 116117 (KVS has none)
     assert row["tel"] == "0341 999"        # filled from KVS (116117 had none)
-    # Two *separate* upsert_providers calls: the SQL ON CONFLICT overwrites source and
-    # sources_json with the second call's values (cross-source accumulation only happens
-    # via in-memory merge_providers before a single upsert). So after two calls the KVS
-    # data is the survivor; the 116117 email is preserved by the CASE WHEN COALESCE rules.
+    conn.close()
+
+
+def test_upsert_accumulates_sources_across_separate_calls(tmp_path):
+    """Sources, email, tel, and rich 116117 fields survive a later KVS upsert."""
+    from therapy import store
     import json as _json
-    assert row["source"] == "kvs"
-    assert set(_json.loads(row["sources_json"])) == {"kvs"}
+
+    conn = store.init_db(str(tmp_path / "acc.db"))
+
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+        "fg": [{"key": "12", "value": "Psychotherapie"}], "psy": [], "tsz": [],
+        "geoeffnet": "OPEN",
+    })
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tel": "0341 999", "leistungen": ["VT Erwachsene"],
+    })
+    assert p116.provider_uid == pkvs.provider_uid
+
+    store.upsert_providers(conn, [p116])
+    store.upsert_providers(conn, [pkvs])
+
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+    row = conn.execute("SELECT * FROM providers").fetchone()
+
+    # Sources accumulated from both separate calls
+    assert set(row["source"].split(",")) == {"116117", "kvs"}
+    assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"}
+
+    # Email kept from 116117 (KVS has none)
+    assert row["email"] == "a@x.de"
+
+    # Tel filled from KVS (116117 had none)
+    assert row["tel"] == "0341 999"
+
+    # Richer 116117 fachgebiete preserved (KVS has empty list)
+    fachgebiete = _json.loads(row["fachgebiete"])
+    assert len(fachgebiete) >= 1
+    assert any(f.get("value") == "Psychotherapie" for f in fachgebiete)
+
+    conn.close()
+
+
+def test_upsert_source_accumulation_is_idempotent(tmp_path):
+    """Upserting the same provider twice keeps source/sources_json unchanged."""
+    from therapy import store
+    import json as _json
+
+    conn = store.init_db(str(tmp_path / "idm.db"))
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+    })
+
+    store.upsert_providers(conn, [p116])
+    store.upsert_providers(conn, [p116])  # identical second call
+
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+    row = conn.execute("SELECT * FROM providers").fetchone()
+    # Source not duplicated
+    assert row["source"] == "116117"
+    assert set(_json.loads(row["sources_json"])) == {"116117"}
     conn.close()
 
 

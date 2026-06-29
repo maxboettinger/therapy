@@ -72,6 +72,7 @@ def _merge_pair(a: Provider, b: Provider) -> Provider:
         lat=base.lat if base.lat is not None else other.lat,
         lon=base.lon if base.lon is not None else other.lon,
         distance_m=base.distance_m if base.distance_m is not None else other.distance_m,
+        geoeffnet=pick("geoeffnet"),
         fachgebiete=base.fachgebiete or other.fachgebiete,
         psy=base.psy or other.psy,
         sprechzeiten=base.sprechzeiten or other.sprechzeiten,

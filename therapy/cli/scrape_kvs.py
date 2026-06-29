@@ -21,7 +21,7 @@ DEFAULT_OUT = "data/kvs/kvs_results.json"
 @click.option("--delay", nargs=2, type=float, default=(2.0, 5.0), metavar="MIN MAX",
               help="Randomised delay (seconds) between detail-page loads.")
 @click.option("--dry-run", is_flag=True, help="Print the plan; launch no browser.")
-def scrape_kvs_cmd(plz, radius, out, headless, delay, dry_run):
+def scrape_kvs_cmd(plz: str, radius: str, out: str, headless: bool, delay: tuple[float, float], dry_run: bool) -> None:
     """Crawl KV-Sachsen psychotherapists for an area into a KVS JSON file (no sending)."""
     plan = ui.Table.grid(padding=(0, 2))
     plan.add_column(style="label", justify="right")

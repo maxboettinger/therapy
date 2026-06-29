@@ -227,48 +227,64 @@ def _provider_params(p: Provider) -> dict:
 def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> None:
     """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
 
-    On conflict, descriptive fields and ``last_seen_at``/``last_synced_at`` refresh while
-    ``first_seen_at`` is preserved. Each call writes that call's ``source`` and
-    ``sources_json`` (single-source-per-upsert); the ON CONFLICT clause overwrites
-    ``sources_json`` with ``excluded.sources_json``. Cross-source accumulation is achieved
-    by merging providers in-memory (by ``provider_uid``) before a single upsert — i.e.
-    pass all source files to one ``ingest`` invocation so the merge happens before this
-    function is called.
+    For each incoming provider, any existing DB row is fetched, reconstructed as a
+    ``Provider``, and merged with the incoming record using the same ``merge_providers``
+    logic used during in-memory ingest.  The result is written back, so sources accumulate
+    whether files are ingested together or in separate ``ingest`` invocations.
+    ``first_seen_at`` is always preserved; ``last_seen_at``/``last_synced_at`` refresh.
+
+    Implementation note: ``merge_providers`` is imported locally to prevent a potential
+    import cycle (``ingest`` currently only imports ``models``, so no cycle exists today,
+    but keeping the import function-level makes the boundary explicit).
     """
-    conn.executemany(
-        """
-        INSERT INTO providers (
-            provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
-            geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
-            lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
-            sources_json, raw_json, last_seen_at, last_synced_at
-        ) VALUES (
-            :provider_uid, :praxis_id, :source, :anrede, :titel, :vorname, :name,
-            :namezusatz, :geschlecht, :email, :tel, :fax, :handy, :web, :strasse,
-            :hausnummer, :plz, :ort, :lat, :lon, :distance_m, :geoeffnet, :fachgebiete,
-            :psy, :sprechzeiten, :sources_json, :raw_json, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    from therapy.ingest import merge_providers  # local import — avoids future cycle risk
+
+    for incoming in providers:
+        existing_row = conn.execute(
+            "SELECT * FROM providers WHERE provider_uid=?", (incoming.provider_uid,)
+        ).fetchone()
+        if existing_row is not None:
+            existing = provider_from_row(existing_row)
+            # incoming first: for same-source re-scrapes the incoming (fresher) data wins;
+            # for cross-source merges _merge_pair still selects 116117 as base by source name.
+            merged = merge_providers([incoming, existing])[0]
+        else:
+            merged = incoming
+
+        params = _provider_params(merged)
+        conn.execute(
+            """
+            INSERT INTO providers (
+                provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
+                geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
+                lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
+                sources_json, raw_json, last_seen_at, last_synced_at
+            ) VALUES (
+                :provider_uid, :praxis_id, :source, :anrede, :titel, :vorname, :name,
+                :namezusatz, :geschlecht, :email, :tel, :fax, :handy, :web, :strasse,
+                :hausnummer, :plz, :ort, :lat, :lon, :distance_m, :geoeffnet, :fachgebiete,
+                :psy, :sprechzeiten, :sources_json, :raw_json, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT(provider_uid) DO UPDATE SET
+                praxis_id=COALESCE(excluded.praxis_id, providers.praxis_id),
+                source=excluded.source,
+                anrede=excluded.anrede, titel=excluded.titel, vorname=excluded.vorname,
+                name=excluded.name, namezusatz=excluded.namezusatz,
+                geschlecht=excluded.geschlecht,
+                email=excluded.email, tel=excluded.tel,
+                fax=excluded.fax, handy=excluded.handy, web=excluded.web,
+                strasse=excluded.strasse, hausnummer=excluded.hausnummer, plz=excluded.plz,
+                ort=excluded.ort,
+                lat=COALESCE(excluded.lat, providers.lat),
+                lon=COALESCE(excluded.lon, providers.lon),
+                distance_m=COALESCE(excluded.distance_m, providers.distance_m),
+                geoeffnet=excluded.geoeffnet, fachgebiete=excluded.fachgebiete,
+                psy=excluded.psy, sprechzeiten=excluded.sprechzeiten,
+                sources_json=excluded.sources_json, raw_json=excluded.raw_json,
+                last_seen_at=CURRENT_TIMESTAMP, last_synced_at=CURRENT_TIMESTAMP
+            """,
+            params,
         )
-        ON CONFLICT(provider_uid) DO UPDATE SET
-            praxis_id=COALESCE(excluded.praxis_id, providers.praxis_id),
-            source=excluded.source,
-            anrede=excluded.anrede, titel=excluded.titel, vorname=excluded.vorname,
-            name=excluded.name, namezusatz=excluded.namezusatz,
-            geschlecht=excluded.geschlecht,
-            email=CASE WHEN excluded.email <> '' THEN excluded.email ELSE providers.email END,
-            tel=CASE WHEN excluded.tel <> '' THEN excluded.tel ELSE providers.tel END,
-            fax=excluded.fax, handy=excluded.handy, web=excluded.web,
-            strasse=excluded.strasse, hausnummer=excluded.hausnummer, plz=excluded.plz,
-            ort=excluded.ort,
-            lat=COALESCE(excluded.lat, providers.lat),
-            lon=COALESCE(excluded.lon, providers.lon),
-            distance_m=COALESCE(excluded.distance_m, providers.distance_m),
-            geoeffnet=excluded.geoeffnet, fachgebiete=excluded.fachgebiete,
-            psy=excluded.psy, sprechzeiten=excluded.sprechzeiten,
-            sources_json=excluded.sources_json, raw_json=excluded.raw_json,
-            last_seen_at=CURRENT_TIMESTAMP, last_synced_at=CURRENT_TIMESTAMP
-        """,
-        [_provider_params(p) for p in providers],
-    )
     conn.commit()
 
 
@@ -342,7 +358,7 @@ def record(
     conn: sqlite3.Connection,
     email: str,
     name: str,
-    praxis_id: int,
+    praxis_id: int | None,
     status: str,
     error_msg: str | None = None,
     sent_message_id: str | None = None,
