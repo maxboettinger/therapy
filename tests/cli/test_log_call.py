@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from click.testing import CliRunner
 
 from therapy import store
@@ -27,12 +29,21 @@ def test_log_call_single_match_logs(tmp_path):
 
 def test_log_call_disambiguates_multiple(tmp_path):
     db = str(tmp_path / "b.db"); _seed(db, "Mueller", "Muellerow")
-    # both match "muller"? use a common substring "muelle"; pick #2 via stdin
+    # callable_targets orders by name ascending: Mueller=#1, Muellerow=#2
+    # input "2" selects Muellerow
     r = CliRunner().invoke(cli, ["log-call", "muelle", "--outcome", "no_answer", "--db", db],
                            input="2\n")
     assert r.exit_code == 0, r.output
     conn = store.init_db(db)
+    # Exactly one row logged
     assert conn.execute("SELECT COUNT(*) FROM contact_attempts").fetchone()[0] == 1
+    # The logged row must be for the 2nd match (Muellerow), not Mueller
+    expected_uid = conn.execute(
+        "SELECT provider_uid FROM providers WHERE name='Muellerow'"
+    ).fetchone()["provider_uid"]
+    row = conn.execute("SELECT provider_uid, outcome FROM contact_attempts").fetchone()
+    assert row["provider_uid"] == expected_uid
+    assert row["outcome"] == "no_answer"
     conn.close()
 
 

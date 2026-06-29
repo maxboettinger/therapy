@@ -3,6 +3,7 @@ from __future__ import annotations
 import click
 
 from therapy import ui
+from therapy.models import Provider
 from therapy.store import PHONE_OUTCOMES, callable_targets, init_db, log_call
 
 
@@ -26,13 +27,13 @@ def log_call_cmd(search: str, outcome: str, note: str | None, db: str) -> None:
         else:
             chosen = _disambiguate(matches)
         log_call(conn, chosen.provider_uid, outcome, note)
+        name = ", ".join(p for p in (chosen.full_last_name, chosen.vorname) if p)
+        ui.success(f"Logged '{outcome}' for {name} ({chosen.tel or 'no phone'}).")
     finally:
         conn.close()
-    name = ", ".join(p for p in (chosen.full_last_name, chosen.vorname) if p)
-    ui.success(f"Logged '{outcome}' for {name} ({chosen.tel or 'no phone'}).")
 
 
-def _disambiguate(matches: list) -> object:
+def _disambiguate(matches: list[Provider]) -> Provider:
     grid = ui.Table.grid(padding=(0, 2))
     grid.add_column(style="label", justify="right")
     grid.add_column()
