@@ -127,24 +127,16 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
 
 
 def provider_key(rec: dict[str, Any]) -> tuple[str, ...]:
-    """Stable identity for a provider across tiles.
+    """Stable identity for a provider across tiles (name + address, normalised).
 
-    The record's ``id`` is positional (it renumbers per query) and ``distance`` is relative
-    to the query centre, so neither can identify a provider across overlapping tiles. Name +
-    address is stable, so that is the dedupe key (case/space-normalised).
+    The record's ``id`` is positional and ``distance`` is relative to the query centre,
+    so neither identifies a provider across overlapping tiles. Delegates to
+    :func:`therapy.identity.normalize_identity_fields` so the crawler dedupe and the
+    catalogue ``provider_uid`` share one definition of identity.
     """
-    def norm(field_name: str) -> str:
-        return str(rec.get(field_name, "") or "").strip().lower()
+    from therapy.identity import normalize_identity_fields
 
-    return (
-        norm("name"),
-        norm("vorname"),
-        norm("titel"),
-        norm("plz"),
-        norm("strasse"),
-        norm("hausnummer"),
-        norm("ort"),
-    )
+    return normalize_identity_fields(rec)
 
 
 # ----------------------------------------------------------------------------- crawl
