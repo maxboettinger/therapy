@@ -390,6 +390,63 @@ def _response_panel(row: Mapping[str, Any]) -> Panel:
     return Panel(Group(*parts), title=title, subtitle=subtitle, border_style=border, box=box.ROUNDED)
 
 
+# --- phone outcome styles ---------------------------------------------------
+PHONE_OUTCOME_STYLES: dict[str, str] = {
+    "reached_appointment": "bold green",
+    "reached_waitlist": "green",
+    "reached_callback": "yellow",
+    "no_answer": "yellow",
+    "voicemail_left": "yellow",
+    "reached_full": "red3",
+    "reached_declined": "red3",
+}
+
+
+def render_call_list(rows: Iterable[Mapping[str, Any]]) -> None:
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
+                  caption_style="table.caption")
+    table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
+    table.add_column("Phone", style="success", no_wrap=True)
+    table.add_column("Location", style="muted", no_wrap=True, overflow="ellipsis", ratio=1)
+    table.add_column("Last call", no_wrap=True)
+    n = 0
+    for r in rows:
+        n += 1
+        name = ", ".join(p for p in (_get(r, "name"), _get(r, "vorname")) if p)
+        loc = " ".join(p for p in (str(_get(r, "plz") or "").strip(), _get(r, "ort") or "") if p)
+        outcome = _get(r, "last_outcome")
+        if outcome:
+            last = Text(outcome.replace("_", " "), style=PHONE_OUTCOME_STYLES.get(outcome, "info"))
+            last.append(f"  {_short_dt(_get(r, 'last_at'))}", style="muted")
+        else:
+            last = Text("— not called", style="muted")
+        table.add_row(_txt(name), _txt(_get(r, "tel") or "—"), _txt(loc), last)
+    table.caption = f"{n} provider{'' if n == 1 else 's'} with a phone"
+    console.print(table)
+
+
+def render_calls(rows: Iterable[Mapping[str, Any]]) -> None:
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
+                  caption_style="table.caption")
+    table.add_column("When", style="muted", no_wrap=True)
+    table.add_column("Outcome", no_wrap=True)
+    table.add_column("Provider", no_wrap=True, overflow="ellipsis", ratio=1)
+    table.add_column("Note", no_wrap=True, overflow="ellipsis", ratio=2)
+    n = 0
+    for r in rows:
+        n += 1
+        name = ", ".join(p for p in (_get(r, "name"), _get(r, "vorname")) if p)
+        outcome = _get(r, "outcome") or ""
+        table.add_row(
+            _short_dt(_get(r, "attempted_at")),
+            Text(outcome.replace("_", " "), style=PHONE_OUTCOME_STYLES.get(outcome, "info")),
+            _txt(name or _get(r, "provider_uid")),
+            Text(str(_get(r, "note") or ""), style="muted"),
+        )
+    table.caption = f"{n} call{'' if n == 1 else 's'} logged"
+    console.print(table)
+
+
 # --- progress / status factories -------------------------------------------
 def make_progress(*, transient: bool = False) -> Progress:
     """Determinate work bar (known total): spinner · desc · bar · n/m · % · ETA."""

@@ -62,3 +62,8 @@ cli.add_command(_callable_module.callable_cmd)
 import therapy.cli.log_call as _log_call_module
 
 cli.add_command(_log_call_module.log_call_cmd)
+
+import therapy.cli.call_list as _call_list_module
+
+cli.add_command(_call_list_module.call_list_cmd)
+cli.add_command(_call_list_module.calls_cmd)
