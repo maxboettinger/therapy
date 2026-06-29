@@ -406,6 +406,30 @@ def test_callable_returns_only_matching_telephone_slots(tmp_path):
     conn.close()
 
 
+def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path):
+    """Two overlapping telephone slots covering the query time → only one row, earliest start."""
+    from therapy import store
+    from therapy.models import Provider
+    conn = store.init_db(str(tmp_path / "overlap.db"))
+    p = Provider.from_json({
+        "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
+        "plz": "04103", "ort": "Leipzig",
+    })
+    store.upsert_providers(conn, [p])
+    # Insert two overlapping Monday telephone slots that both cover 12:30.
+    # Slot A: 12:00-14:00 (later start); Slot B: 10:00-13:00 (earlier start — must win).
+    store.replace_availability(conn, p.provider_uid, "116117", [
+        Slot("telephone", 0, "12:00", "14:00"),
+        Slot("telephone", 0, "10:00", "13:00"),
+    ])
+    hits = store.callable_providers(conn, weekday=0, time_hhmm="12:30")
+    assert len(hits) == 1, f"Expected exactly 1 row, got {len(hits)}"
+    assert hits[0]["start"] == "10:00", (
+        f"Expected earliest start '10:00', got '{hits[0]['start']}'"
+    )
+    conn.close()
+
+
 def test_backfill_runs_once_for_preexisting_providers(tmp_path):
     import sqlite3
     from therapy import store

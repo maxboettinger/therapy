@@ -687,14 +687,24 @@ def count_availability(conn: sqlite3.Connection) -> int:
 def callable_providers(
     conn: sqlite3.Connection, weekday: int, time_hhmm: str
 ) -> list[sqlite3.Row]:
-    """Providers with a telephone window covering (weekday, time). Deduped, earliest first."""
+    """Providers with a telephone window covering (weekday, time). Deduped, earliest first.
+
+    When multiple overlapping telephone slots exist for the same provider, the one with the
+    earliest ``start`` is chosen deterministically via ``ROW_NUMBER()`` — the old ``GROUP BY``
+    left non-aggregated slot columns undefined (SQLite picks an arbitrary row).
+    """
     return conn.execute(
-        """SELECT p.provider_uid, p.name, p.vorname, p.titel, p.anrede, p.tel,
-                  p.plz, p.ort, a.start, a.end, a.source, a.note
-           FROM availability a JOIN providers p ON p.provider_uid = a.provider_uid
-           WHERE a.kind = 'telephone' AND a.weekday = ?
-             AND a.start <= ? AND a.end >= ?
-           GROUP BY p.provider_uid
-           ORDER BY a.start, p.name""",
+        """WITH ranked AS (
+               SELECT *, ROW_NUMBER() OVER (
+                   PARTITION BY provider_uid ORDER BY start, end
+               ) AS rn
+               FROM availability
+               WHERE kind = 'telephone' AND weekday = ? AND start <= ? AND end >= ?
+           )
+           SELECT p.provider_uid, p.name, p.vorname, p.titel, p.anrede, p.tel,
+                  p.plz, p.ort, r.start, r.end, r.source, r.note
+           FROM ranked r JOIN providers p ON p.provider_uid = r.provider_uid
+           WHERE r.rn = 1
+           ORDER BY r.start, p.name""",
         (weekday, time_hhmm, time_hhmm),
     ).fetchall()
