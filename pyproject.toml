@@ -8,6 +8,7 @@ dependencies = [
     "click>=8.1",
     "python-dotenv>=1.0",
     "openai>=1.0",
+    "playwright>=1.45",
     "pydantic>=2",
     "rich>=15.0.0",
 ]
@@ -32,3 +33,7 @@ include = ["therapy*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "live: hits the live KVS site via a real browser; excluded from the default run",
+]
+addopts = "-m 'not live'"
