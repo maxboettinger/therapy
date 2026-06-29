@@ -803,7 +803,7 @@ def count_uncontacted_phone(conn: sqlite3.Connection) -> int:
     return conn.execute(
         "SELECT COUNT(*) FROM providers p WHERE p.tel IS NOT NULL AND p.tel <> '' "
         "AND NOT EXISTS (SELECT 1 FROM contact_attempts a "
-        "WHERE a.provider_uid = p.provider_uid)"
+        "WHERE a.provider_uid = p.provider_uid AND a.channel = 'phone')"
     ).fetchone()[0]
 
 

@@ -6,7 +6,13 @@ from zoneinfo import ZoneInfo
 import click
 
 from therapy import ui
-from therapy.store import call_list_rows, callable_providers, init_db, recent_attempts
+from therapy.store import (
+    PHONE_OUTCOMES,
+    call_list_rows,
+    callable_providers,
+    init_db,
+    recent_attempts,
+)
 
 _DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True,
            help="SQLite database path.")
@@ -40,7 +46,7 @@ def call_list_cmd(db: str, uncontacted: bool, reachable_now: bool) -> None:
 
 @click.command(name="calls")
 @click.option("--db", **_DB)
-@click.option("--outcome", default=None, help="Filter by outcome.")
+@click.option("--outcome", default=None, type=click.Choice(PHONE_OUTCOMES), help="Filter by outcome.")
 @click.option("--limit", type=int, default=20, show_default=True, help="Max rows.")
 def calls_cmd(db: str, outcome: str | None, limit: int) -> None:
     """Recent logged phone call attempts."""
