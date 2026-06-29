@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+
+from therapy.identity import provider_uid as _provider_uid
 
 
 @dataclass(frozen=True)
@@ -12,9 +14,11 @@ class Provider:
     earlier HTML-derived dataset, so it joins cleanly to the existing send log. The nested
     ``fachgebiete``/``psy``/``sprechzeiten`` arrays are kept as-is, and the full original
     record is retained in ``raw`` so nothing is ever lost in translation.
+
+    KVS-sourced providers have ``praxis_id=None`` (no 116117 id) and ``source="kvs"``.
     """
 
-    praxis_id: int
+    praxis_id: int | None
     anrede: str
     titel: str
     vorname: str
@@ -38,6 +42,8 @@ class Provider:
     psy: list[dict[str, Any]]
     sprechzeiten: list[dict[str, Any]]
     raw: dict[str, Any]
+    source: str = "116117"
+    sources: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, rec: dict[str, Any]) -> Provider:
@@ -66,6 +72,57 @@ class Provider:
             psy=rec.get("psy", []),
             sprechzeiten=rec.get("tsz", []),
             raw=rec,
+            source="116117",
+            sources={"116117": rec},
+        )
+
+    @classmethod
+    def from_kvs(cls, rec: dict[str, Any]) -> Provider:
+        """Build a Provider from a KVS record (see therapy/kvs/parse.py).
+
+        KVS publishes no email/website, so those stay empty and the provider is
+        never emailable. The full KVS record (incl. Leistungen and raw availability
+        text) is preserved in ``raw``/``sources`` for later specs to parse.
+        """
+        fachgebiet = rec.get("fachgebiet", "")
+        return cls(
+            praxis_id=None,
+            anrede=rec.get("anrede", ""),
+            titel=rec.get("titel", ""),
+            vorname=rec.get("vorname", ""),
+            name=rec.get("name", ""),
+            namezusatz=rec.get("namezusatz", ""),
+            geschlecht=rec.get("geschlecht", ""),
+            email="",
+            tel=rec.get("tel", ""),
+            fax=rec.get("fax", ""),
+            handy=rec.get("handy", ""),
+            web="",
+            strasse=rec.get("strasse", ""),
+            hausnummer=rec.get("hausnummer", ""),
+            plz=rec.get("plz", ""),
+            ort=rec.get("ort", ""),
+            lat=None,
+            lon=None,
+            distance_m=None,
+            geoeffnet="",
+            fachgebiete=[{"value": fachgebiet}] if fachgebiet else [],
+            psy=[],
+            sprechzeiten=[],
+            raw=rec,
+            source="kvs",
+            sources={"kvs": rec},
+        )
+
+    @property
+    def provider_uid(self) -> str:
+        """Stable cross-source identity (see therapy.identity)."""
+        return _provider_uid(
+            {
+                "name": self.name, "vorname": self.vorname, "titel": self.titel,
+                "plz": self.plz, "strasse": self.strasse,
+                "hausnummer": self.hausnummer, "ort": self.ort,
+            }
         )
 
     @property

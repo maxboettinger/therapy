@@ -1,5 +1,6 @@
 import pytest
 
+from therapy.identity import provider_uid as _uid
 from therapy.models import Provider
 
 
@@ -98,3 +99,47 @@ def test_from_json_handles_missing_optional_coords():
     p = Provider.from_json(rec)
     assert p.lat is None
     assert p.lon is None
+
+
+def _kvs_rec(**kw):
+    base = {"anrede": "Herr", "titel": "Dr. rer. nat.", "vorname": "Thomas",
+            "name": "Guthke", "fachgebiet": "Psychologischer Psychotherapeut",
+            "strasse": "Schützenstraße", "hausnummer": "4", "plz": "04103",
+            "ort": "Leipzig", "tel": "0341 2258647", "fax": "",
+            "leistungen": ["Psychotherapie: Verhaltenstherapie, Erwachsene Einzelbehandlung"]}
+    base.update(kw)
+    return base
+
+
+def test_from_kvs_builds_provider_with_source_and_no_email():
+    p = Provider.from_kvs(_kvs_rec())
+    assert p.source == "kvs"
+    assert p.email == ""
+    assert p.is_emailable is False
+    assert p.name == "Guthke" and p.vorname == "Thomas"
+    assert p.tel == "0341 2258647"
+    assert p.sources == {"kvs": _kvs_rec()}
+
+
+def test_from_kvs_salutation_works_for_herr():
+    p = Provider.from_kvs(_kvs_rec())
+    assert p.salutation == "Sehr geehrter Herr Dr. rer. nat. Guthke,"
+
+
+def test_provider_uid_matches_identity_for_both_sources():
+    kvs = Provider.from_kvs(_kvs_rec())
+    # A 116117 record describing the same person+address yields the same uid.
+    same = {"id": "1", "anrede": "Herr", "titel": "Dr. rer. nat.", "vorname": "Thomas",
+            "name": "Guthke", "plz": "04103", "strasse": "Schützenstraße",
+            "hausnummer": "4", "ort": "Leipzig"}
+    assert kvs.provider_uid == Provider.from_json(same).provider_uid
+    assert kvs.provider_uid == _uid({"name": "Guthke", "vorname": "Thomas",
+                                     "titel": "Dr. rer. nat.", "plz": "04103",
+                                     "strasse": "Schützenstraße", "hausnummer": "4",
+                                     "ort": "Leipzig"})
+
+
+def test_from_json_sets_source_116117():
+    p = Provider.from_json({"id": "1", "anrede": "Frau", "name": "X"})
+    assert p.source == "116117"
+    assert p.sources == {"116117": {"id": "1", "anrede": "Frau", "name": "X"}}
