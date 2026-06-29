@@ -3,13 +3,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from therapy.analysis import ResponseAnalysis, analyze, RESPONSE_SCHEMA
+from therapy.analysis import AvailabilitySlot, ResponseAnalysis, analyze, RESPONSE_SCHEMA
 
 
 _VALID = {
     "outcome": "declined", "accepting_new_patients": False, "appointment_offered": False,
     "contact_method": "phone", "phone_number": "030 123456",
-    "phone_call_times": "Mo/Mi 8-9 Uhr", "waitlist": True, "waitlist_estimate": "ca. 3 Monate",
+    "availability": [], "waitlist": True, "waitlist_estimate": "ca. 3 Monate",
     "decline_reason": "keine Kapazitaet", "requires_action": True,
     "next_step": "anrufen", "language": "de", "summary": "Absage mit Warteliste.",
     "relevant_excerpt": "Kein Platz frei.", "confidence": "high",
@@ -54,3 +54,23 @@ def test_analyze_rejects_malformed_json():
 def test_schema_is_strict_and_closed():
     assert RESPONSE_SCHEMA["additionalProperties"] is False
     assert set(RESPONSE_SCHEMA["required"]) == set(RESPONSE_SCHEMA["properties"])
+
+
+def test_response_analysis_has_structured_availability():
+    assert "availability" in ResponseAnalysis.model_fields
+    assert "phone_call_times" not in ResponseAnalysis.model_fields
+
+
+def test_availability_slot_validates():
+    s = AvailabilitySlot(kind="telephone", weekday=0, start="12:00", end="13:00", raw="Mo 12-13")
+    assert s.kind == "telephone"
+
+
+def test_schema_lists_availability_as_required_array():
+    props = RESPONSE_SCHEMA["properties"]
+    assert props["availability"]["type"] == "array"
+    assert "availability" in RESPONSE_SCHEMA["required"]
+    assert "phone_call_times" not in RESPONSE_SCHEMA["required"]
+    item = props["availability"]["items"]
+    assert item["additionalProperties"] is False
+    assert set(item["required"]) == {"kind", "weekday", "start", "end", "raw"}

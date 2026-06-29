@@ -18,13 +18,21 @@ ContactMethod = Literal["email", "phone", "online_form"]
 Confidence = Literal["low", "medium", "high"]
 
 
+class AvailabilitySlot(BaseModel):
+    kind: Literal["telephone", "consultation", "appointment_only"]
+    weekday: int | None
+    start: str | None
+    end: str | None
+    raw: str
+
+
 class ResponseAnalysis(BaseModel):
     outcome: Outcome
     accepting_new_patients: bool | None
     appointment_offered: bool
     contact_method: ContactMethod | None
     phone_number: str | None
-    phone_call_times: str | None
+    availability: list[AvailabilitySlot]
     waitlist: bool
     waitlist_estimate: str | None
     decline_reason: str | None
@@ -53,7 +61,22 @@ RESPONSE_SCHEMA: dict = {
             "type": ["string", "null"], "enum": [*ContactMethod.__args__, None]
         },
         "phone_number": _nullable("string"),
-        "phone_call_times": _nullable("string"),
+        "availability": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "kind": {"type": "string",
+                             "enum": ["telephone", "consultation", "appointment_only"]},
+                    "weekday": _nullable("integer"),
+                    "start": _nullable("string"),
+                    "end": _nullable("string"),
+                    "raw": {"type": "string"},
+                },
+                "required": ["kind", "weekday", "start", "end", "raw"],
+            },
+        },
         "waitlist": {"type": "boolean"},
         "waitlist_estimate": _nullable("string"),
         "decline_reason": _nullable("string"),
@@ -66,7 +89,7 @@ RESPONSE_SCHEMA: dict = {
     },
     "required": [
         "outcome", "accepting_new_patients", "appointment_offered", "contact_method",
-        "phone_number", "phone_call_times", "waitlist", "waitlist_estimate",
+        "phone_number", "availability", "waitlist", "waitlist_estimate",
         "decline_reason", "requires_action", "next_step", "language", "summary",
         "relevant_excerpt", "confidence",
     ],
@@ -79,6 +102,11 @@ _SYSTEM_PROMPT = (
     "when something is not stated, use null (or 'unclear' for outcome). Do not invent "
     "phone numbers, times, or reasons. Keep summary and relevant_excerpt faithful to the "
     "original wording (the excerpt must be a verbatim quote). Respond with JSON only."
+    " For any phone or office hours the email mentions, fill `availability`: one entry per "
+    "weekday+time range with kind 'telephone' (telefonische Erreichbarkeit) or 'consultation', "
+    "weekday as 0=Monday..6=Sunday, start/end as 'HH:MM' (24h), and raw as the original text; "
+    "use a single entry with kind 'appointment_only' and null weekday/start/end for "
+    "'nach Vereinbarung'. Empty list if no times are stated."
 )
 
 

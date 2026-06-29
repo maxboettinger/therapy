@@ -21,7 +21,7 @@ def _seed_response(db):
 
 _ANALYSIS = ResponseAnalysis(
     outcome="declined", accepting_new_patients=False, appointment_offered=False,
-    contact_method=None, phone_number=None, phone_call_times=None, waitlist=False,
+    contact_method=None, phone_number=None, availability=[], waitlist=False,
     waitlist_estimate=None, decline_reason="keine Kapazitaet", requires_action=False,
     next_step=None, language="de", summary="Absage.", relevant_excerpt="Kein Platz.",
     confidence="high",

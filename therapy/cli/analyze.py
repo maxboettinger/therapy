@@ -51,7 +51,7 @@ def analyze_pending(
                     analysis_json=res.model_dump_json(),
                     outcome=res.outcome, accepting_new_patients=res.accepting_new_patients,
                     appointment_offered=res.appointment_offered, contact_method=res.contact_method,
-                    phone_number=res.phone_number, phone_call_times=res.phone_call_times,
+                    phone_number=res.phone_number, phone_call_times=None,
                     waitlist=res.waitlist, waitlist_estimate=res.waitlist_estimate,
                     decline_reason=res.decline_reason, requires_action=res.requires_action,
                     next_step=res.next_step, language=res.language, summary=res.summary,
