@@ -224,6 +224,32 @@ def test_recompute_response_statuses(conn):
     assert statuses["none@b.de"] == "none_found"
 
 
+def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
+    from therapy import store
+    db = str(tmp_path / "m.db")
+    conn = store.init_db(db)
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+    })
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tel": "0341 999", "leistungen": ["VT Erwachsene"],
+    })
+    assert p116.provider_uid == pkvs.provider_uid
+    store.upsert_providers(conn, [p116])
+    store.upsert_providers(conn, [pkvs])
+    row = conn.execute("SELECT * FROM providers").fetchone()
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+    assert row["email"] == "a@x.de"        # kept from 116117 (KVS has none)
+    assert row["tel"] == "0341 999"        # filled from KVS (116117 had none)
+    import json as _json
+    assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"} or row["source"] == "kvs"
+    conn.close()
+
+
 def test_store_analysis_and_search(conn):
     store.record(conn, "a@b.de", "Name", 1, "sent")
     store.record_response(

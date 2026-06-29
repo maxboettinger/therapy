@@ -4,11 +4,14 @@ import datetime as dt
 import json
 import sqlite3
 
+from therapy.identity import provider_uid as _provider_uid
 from therapy.models import Provider
 
 _CREATE_PROVIDERS = """
 CREATE TABLE IF NOT EXISTS providers (
-    praxis_id      INTEGER PRIMARY KEY,
+    provider_uid   TEXT PRIMARY KEY,
+    praxis_id      INTEGER,
+    source         TEXT NOT NULL DEFAULT '116117',
     anrede         TEXT,
     titel          TEXT,
     vorname        TEXT,
@@ -31,6 +34,7 @@ CREATE TABLE IF NOT EXISTS providers (
     fachgebiete    TEXT,
     psy            TEXT,
     sprechzeiten   TEXT,
+    sources_json   TEXT NOT NULL DEFAULT '{}',
     raw_json       TEXT NOT NULL,
     first_seen_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     last_seen_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -94,6 +98,7 @@ CREATE TABLE IF NOT EXISTS responses (
 def init_db(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    _migrate_providers_to_uid(conn)
     conn.execute(_CREATE_PROVIDERS)
     conn.execute(_CREATE_CONTACT_LOG)
     conn.execute(_CREATE_RESPONSES)
@@ -102,8 +107,73 @@ def init_db(db_path: str) -> sqlite3.Connection:
         conn, "contact_log", "response_status",
         "response_status TEXT NOT NULL DEFAULT 'unchecked'",
     )
+    _add_column_if_missing(conn, "contact_log", "provider_uid", "provider_uid TEXT")
+    _add_column_if_missing(conn, "responses", "provider_uid", "provider_uid TEXT")
+    _backfill_contact_uids(conn)
     conn.commit()
     return conn
+
+
+def _migrate_providers_to_uid(conn: sqlite3.Connection) -> None:
+    """Rebuild a legacy praxis_id-keyed providers table into the provider_uid schema.
+
+    No-op when the table is absent (fresh DB) or already migrated (provider_uid present).
+    Each old row keeps its data; its uid is computed from name+address and its source is
+    '116117' (the only legacy source). Table-rebuild pattern (SQLite can't alter a PK).
+    """
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "providers" not in tables:
+        return
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(providers)")}
+    if "provider_uid" in cols:
+        return
+
+    old = conn.execute("SELECT * FROM providers").fetchall()
+    conn.execute("ALTER TABLE providers RENAME TO providers_legacy")
+    conn.execute(_CREATE_PROVIDERS)
+    for r in old:
+        rec = {
+            "name": r["name"], "vorname": r["vorname"], "titel": r["titel"],
+            "plz": r["plz"], "strasse": r["strasse"], "hausnummer": r["hausnummer"],
+            "ort": r["ort"],
+        }
+        uid = _provider_uid(rec)
+        raw = r["raw_json"]
+        conn.execute(
+            """INSERT OR IGNORE INTO providers (
+                provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
+                geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
+                lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
+                sources_json, raw_json, first_seen_at, last_seen_at, last_synced_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                uid, r["praxis_id"], "116117", r["anrede"], r["titel"], r["vorname"],
+                r["name"], r["namezusatz"], r["geschlecht"], r["email"], r["tel"],
+                r["fax"], r["handy"], r["web"], r["strasse"], r["hausnummer"], r["plz"],
+                r["ort"], r["lat"], r["lon"], r["distance_m"], r["geoeffnet"],
+                r["fachgebiete"], r["psy"], r["sprechzeiten"],
+                json.dumps({"116117": json.loads(raw)}, ensure_ascii=False), raw,
+                r["first_seen_at"], r["last_seen_at"], r["last_synced_at"],
+            ),
+        )
+    conn.execute("DROP TABLE providers_legacy")
+    conn.commit()
+
+
+def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
+    """Link existing contact_log/responses rows to providers by email (best-effort)."""
+    conn.execute(
+        """UPDATE contact_log SET provider_uid = (
+               SELECT p.provider_uid FROM providers p
+               WHERE LOWER(p.email) = contact_log.email)
+           WHERE provider_uid IS NULL"""
+    )
+    conn.execute(
+        """UPDATE responses SET provider_uid = (
+               SELECT p.provider_uid FROM providers p
+               WHERE LOWER(p.email) = responses.contact_email)
+           WHERE provider_uid IS NULL"""
+    )
 
 
 def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
@@ -112,36 +182,61 @@ def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, dd
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
 
 
-def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> None:
-    """Insert or refresh providers keyed by ``praxis_id``. Never deletes.
+def _provider_params(p: Provider) -> dict:
+    return {
+        "provider_uid": p.provider_uid,
+        "praxis_id": p.praxis_id,
+        "source": p.source,
+        "anrede": p.anrede, "titel": p.titel, "vorname": p.vorname, "name": p.name,
+        "namezusatz": p.namezusatz, "geschlecht": p.geschlecht, "email": p.email,
+        "tel": p.tel, "fax": p.fax, "handy": p.handy, "web": p.web,
+        "strasse": p.strasse, "hausnummer": p.hausnummer, "plz": p.plz, "ort": p.ort,
+        "lat": p.lat, "lon": p.lon, "distance_m": p.distance_m, "geoeffnet": p.geoeffnet,
+        "fachgebiete": json.dumps(p.fachgebiete, ensure_ascii=False),
+        "psy": json.dumps(p.psy, ensure_ascii=False),
+        "sprechzeiten": json.dumps(p.sprechzeiten, ensure_ascii=False),
+        "sources_json": json.dumps(p.sources, ensure_ascii=False),
+        "raw_json": json.dumps(p.raw, ensure_ascii=False),
+    }
 
-    On conflict the descriptive fields and ``last_seen_at``/``last_synced_at`` are
-    refreshed while ``first_seen_at`` is preserved, so re-ingesting the same (or a newer)
-    page updates rows in place and providers absent from a later sync simply remain.
+
+def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> None:
+    """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
+
+    On conflict, descriptive fields and ``last_seen_at``/``last_synced_at`` refresh while
+    ``first_seen_at`` is preserved; ``source`` and ``sources_json`` are merged so a
+    provider seen in both 116117 and KVS records both origins.
     """
     conn.executemany(
         """
         INSERT INTO providers (
-            praxis_id, anrede, titel, vorname, name, namezusatz, geschlecht,
-            email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
+            provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
+            geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
             lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
-            raw_json, last_seen_at, last_synced_at
+            sources_json, raw_json, last_seen_at, last_synced_at
         ) VALUES (
-            :praxis_id, :anrede, :titel, :vorname, :name, :namezusatz, :geschlecht,
-            :email, :tel, :fax, :handy, :web, :strasse, :hausnummer, :plz, :ort,
-            :lat, :lon, :distance_m, :geoeffnet, :fachgebiete, :psy, :sprechzeiten,
-            :raw_json, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            :provider_uid, :praxis_id, :source, :anrede, :titel, :vorname, :name,
+            :namezusatz, :geschlecht, :email, :tel, :fax, :handy, :web, :strasse,
+            :hausnummer, :plz, :ort, :lat, :lon, :distance_m, :geoeffnet, :fachgebiete,
+            :psy, :sprechzeiten, :sources_json, :raw_json, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
-        ON CONFLICT(praxis_id) DO UPDATE SET
+        ON CONFLICT(provider_uid) DO UPDATE SET
+            praxis_id=COALESCE(excluded.praxis_id, providers.praxis_id),
+            source=excluded.source,
             anrede=excluded.anrede, titel=excluded.titel, vorname=excluded.vorname,
             name=excluded.name, namezusatz=excluded.namezusatz,
-            geschlecht=excluded.geschlecht, email=excluded.email, tel=excluded.tel,
+            geschlecht=excluded.geschlecht,
+            email=CASE WHEN excluded.email <> '' THEN excluded.email ELSE providers.email END,
+            tel=CASE WHEN excluded.tel <> '' THEN excluded.tel ELSE providers.tel END,
             fax=excluded.fax, handy=excluded.handy, web=excluded.web,
             strasse=excluded.strasse, hausnummer=excluded.hausnummer, plz=excluded.plz,
-            ort=excluded.ort, lat=excluded.lat, lon=excluded.lon,
-            distance_m=excluded.distance_m, geoeffnet=excluded.geoeffnet,
-            fachgebiete=excluded.fachgebiete, psy=excluded.psy,
-            sprechzeiten=excluded.sprechzeiten, raw_json=excluded.raw_json,
+            ort=excluded.ort,
+            lat=COALESCE(excluded.lat, providers.lat),
+            lon=COALESCE(excluded.lon, providers.lon),
+            distance_m=COALESCE(excluded.distance_m, providers.distance_m),
+            geoeffnet=excluded.geoeffnet, fachgebiete=excluded.fachgebiete,
+            psy=excluded.psy, sprechzeiten=excluded.sprechzeiten,
+            sources_json=excluded.sources_json, raw_json=excluded.raw_json,
             last_seen_at=CURRENT_TIMESTAMP, last_synced_at=CURRENT_TIMESTAMP
         """,
         [_provider_params(p) for p in providers],
@@ -149,33 +244,26 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     conn.commit()
 
 
-def _provider_params(p: Provider) -> dict:
-    return {
-        "praxis_id": p.praxis_id,
-        "anrede": p.anrede,
-        "titel": p.titel,
-        "vorname": p.vorname,
-        "name": p.name,
-        "namezusatz": p.namezusatz,
-        "geschlecht": p.geschlecht,
-        "email": p.email,
-        "tel": p.tel,
-        "fax": p.fax,
-        "handy": p.handy,
-        "web": p.web,
-        "strasse": p.strasse,
-        "hausnummer": p.hausnummer,
-        "plz": p.plz,
-        "ort": p.ort,
-        "lat": p.lat,
-        "lon": p.lon,
-        "distance_m": p.distance_m,
-        "geoeffnet": p.geoeffnet,
-        "fachgebiete": json.dumps(p.fachgebiete, ensure_ascii=False),
-        "psy": json.dumps(p.psy, ensure_ascii=False),
-        "sprechzeiten": json.dumps(p.sprechzeiten, ensure_ascii=False),
-        "raw_json": json.dumps(p.raw, ensure_ascii=False),
-    }
+def provider_from_row(row: sqlite3.Row) -> Provider:
+    """Reconstruct a Provider from a catalogue row (no source-shape re-parsing)."""
+    return Provider(
+        praxis_id=row["praxis_id"],
+        anrede=row["anrede"] or "", titel=row["titel"] or "",
+        vorname=row["vorname"] or "", name=row["name"] or "",
+        namezusatz=row["namezusatz"] or "", geschlecht=row["geschlecht"] or "",
+        email=row["email"] or "", tel=row["tel"] or "", fax=row["fax"] or "",
+        handy=row["handy"] or "", web=row["web"] or "",
+        strasse=row["strasse"] or "", hausnummer=row["hausnummer"] or "",
+        plz=row["plz"] or "", ort=row["ort"] or "",
+        lat=row["lat"], lon=row["lon"], distance_m=row["distance_m"],
+        geoeffnet=row["geoeffnet"] or "",
+        fachgebiete=json.loads(row["fachgebiete"] or "[]"),
+        psy=json.loads(row["psy"] or "[]"),
+        sprechzeiten=json.loads(row["sprechzeiten"] or "[]"),
+        raw=json.loads(row["raw_json"]),
+        source=row["source"] or "116117",
+        sources=json.loads(row["sources_json"] or "{}"),
+    )
 
 
 def select_emailable(providers: list[Provider]) -> list[Provider]:
@@ -189,7 +277,7 @@ def select_emailable(providers: list[Provider]) -> list[Provider]:
     """
     seen: set[str] = set()
     unique: list[Provider] = []
-    for p in sorted(providers, key=lambda p: p.praxis_id):
+    for p in sorted(providers, key=lambda p: (p.praxis_id is None, p.praxis_id or 0)):
         if not p.is_emailable:
             continue
         key = p.email.strip().lower()
@@ -201,8 +289,10 @@ def select_emailable(providers: list[Provider]) -> list[Provider]:
 
 def emailable_providers(conn: sqlite3.Connection) -> list[Provider]:
     """``select_emailable`` applied to every provider stored in the database."""
-    rows = conn.execute("SELECT raw_json FROM providers ORDER BY praxis_id").fetchall()
-    return select_emailable([Provider.from_json(json.loads(r["raw_json"])) for r in rows])
+    rows = conn.execute(
+        "SELECT * FROM providers ORDER BY praxis_id IS NULL, praxis_id"
+    ).fetchall()
+    return select_emailable([provider_from_row(r) for r in rows])
 
 
 def normalize_email(email: str) -> str:
@@ -278,15 +368,18 @@ def search_providers(
     ``search`` matches case-insensitively against name/vorname/ort. ``emailable_only``
     reuses the shared-inbox dedup so the result mirrors what ``send`` would target.
     """
-    rows = conn.execute("SELECT raw_json FROM providers ORDER BY praxis_id").fetchall()
-    providers = [Provider.from_json(json.loads(r["raw_json"])) for r in rows]
+    rows = conn.execute(
+        "SELECT * FROM providers ORDER BY praxis_id IS NULL, praxis_id"
+    ).fetchall()
+    providers = [provider_from_row(r) for r in rows]
     if emailable_only:
         providers = select_emailable(providers)
     if search:
         needle = search.lower()
         providers = [
             p for p in providers
-            if needle in p.name.lower() or needle in p.vorname.lower() or needle in p.ort.lower()
+            if needle in p.name.lower() or needle in p.vorname.lower()
+            or needle in p.ort.lower()
         ]
     if limit is not None:
         providers = providers[:limit]
