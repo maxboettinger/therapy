@@ -1,4 +1,5 @@
-from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz, parse_kvs_blocks
+from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz, parse_kvs_blocks, slots_from_provider
+from therapy.models import Provider
 
 
 def test_parse_tsz_maps_typ_and_weekday_and_dedupes():
@@ -76,3 +77,24 @@ def test_parse_kvs_consultation_multiple_ranges_per_day():
 def test_parse_kvs_appointment_only_flag():
     slots = parse_kvs_blocks("", "", True)
     assert Slot("appointment_only", None, None, None, "nach Vereinbarung") in slots
+
+
+def test_slots_from_provider_116117():
+    p = Provider.from_json({
+        "id": "1", "anrede": "Frau", "name": "X", "plz": "04103",
+        "tsz": [{"d": "2026-06-29", "typTsz": [
+            {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}],
+    })
+    by_source = slots_from_provider(p)
+    assert by_source["116117"] == [Slot("telephone", 0, "12:00", "13:00", "12:00 - 13:00")]
+
+
+def test_slots_from_provider_kvs():
+    p = Provider.from_kvs({
+        "anrede": "Herr", "name": "Y", "plz": "04103",
+        "phone_hours_raw": "Montag 12:00-13:10 Uhr", "consultation_raw": "",
+        "appointment_only": True,
+    })
+    by_source = slots_from_provider(p)
+    kinds = {s.kind for s in by_source["kvs"]}
+    assert kinds == {"telephone", "appointment_only"}

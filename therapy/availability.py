@@ -4,6 +4,10 @@ import datetime as _dt
 import logging
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from therapy.models import Provider
 
 logger = logging.getLogger(__name__)
 
@@ -106,3 +110,19 @@ def parse_kvs_blocks(
     if appointment_only:
         slots.append(Slot("appointment_only", None, None, None, "nach Vereinbarung"))
     return slots
+
+
+def slots_from_provider(provider: "Provider") -> dict[str, list[Slot]]:
+    """Parse availability slots from each source record stored on a provider."""
+    out: dict[str, list[Slot]] = {}
+    rec116 = provider.sources.get("116117")
+    if rec116:
+        out["116117"] = parse_116117_tsz(rec116.get("tsz", []))
+    reckvs = provider.sources.get("kvs")
+    if reckvs:
+        out["kvs"] = parse_kvs_blocks(
+            reckvs.get("consultation_raw", ""),
+            reckvs.get("phone_hours_raw", ""),
+            bool(reckvs.get("appointment_only")),
+        )
+    return out
