@@ -682,3 +682,19 @@ def replace_availability(
 
 def count_availability(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM availability").fetchone()[0]
+
+
+def callable_providers(
+    conn: sqlite3.Connection, weekday: int, time_hhmm: str
+) -> list[sqlite3.Row]:
+    """Providers with a telephone window covering (weekday, time). Deduped, earliest first."""
+    return conn.execute(
+        """SELECT p.provider_uid, p.name, p.vorname, p.titel, p.anrede, p.tel,
+                  p.plz, p.ort, a.start, a.end, a.source, a.note
+           FROM availability a JOIN providers p ON p.provider_uid = a.provider_uid
+           WHERE a.kind = 'telephone' AND a.weekday = ?
+             AND a.start <= ? AND a.end >= ?
+           GROUP BY p.provider_uid
+           ORDER BY a.start, p.name""",
+        (weekday, time_hhmm, time_hhmm),
+    ).fetchall()

@@ -280,6 +280,27 @@ def render_providers(providers: Iterable[Any]) -> None:
     console.print(table)
 
 
+# --- callable providers -----------------------------------------------------
+def render_callable(rows: Iterable[Mapping[str, Any]], *, when: str) -> None:
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
+                  caption_style="table.caption")
+    table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
+    table.add_column("Phone", style="success", no_wrap=True)
+    table.add_column("Window", no_wrap=True)
+    table.add_column("Location", style="muted", no_wrap=True, overflow="ellipsis", ratio=1)
+    table.add_column("Src", style="muted", no_wrap=True)
+    n = 0
+    for r in rows:
+        n += 1
+        name = ", ".join(part for part in (_get(r, "name"), _get(r, "vorname")) if part)
+        loc = " ".join(p for p in (str(_get(r, "plz") or "").strip(), _get(r, "ort") or "") if p)
+        window = f"{_get(r, 'start')}–{_get(r, 'end')}"
+        table.add_row(_txt(name), _txt(_get(r, "tel") or "—"), _txt(window), _txt(loc),
+                      _txt(_get(r, "source")))
+    table.caption = f"{n} reachable by phone {when}"
+    console.print(table)
+
+
 # --- responses (list + detail) ---------------------------------------------
 def render_responses(rows: list[Mapping[str, Any]], *, detail: bool = False) -> None:
     if detail:

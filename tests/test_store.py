@@ -384,6 +384,28 @@ def test_upsert_populates_availability(tmp_path):
     conn.close()
 
 
+def test_callable_returns_only_matching_telephone_slots(tmp_path):
+    from therapy import store
+    from therapy.models import Provider
+    conn = store.init_db(str(tmp_path / "d.db"))
+    p = Provider.from_json({
+        "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
+        "plz": "04103", "ort": "Leipzig",
+        "tsz": [{"d": "2026-06-29", "typTsz": [   # Monday telephone 12:00-13:00
+            {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]},
+            {"typ": "01", "sprechzeiten": [{"z": "09:00 - 11:00"}]},  # office, must NOT match
+        ]}]})
+    store.upsert_providers(conn, [p])
+    # Monday 12:30 -> the telephone slot matches; office hours never count.
+    hits = store.callable_providers(conn, weekday=0, time_hhmm="12:30")
+    assert len(hits) == 1 and hits[0]["tel"] == "0341 1" and hits[0]["start"] == "12:00"
+    # Monday 09:30 is within office hours but not a telephone window -> no hit.
+    assert store.callable_providers(conn, weekday=0, time_hhmm="09:30") == []
+    # Tuesday -> no hit.
+    assert store.callable_providers(conn, weekday=1, time_hhmm="12:30") == []
+    conn.close()
+
+
 def test_backfill_runs_once_for_preexisting_providers(tmp_path):
     import sqlite3
     from therapy import store
