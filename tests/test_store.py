@@ -245,8 +245,13 @@ def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
     assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
     assert row["email"] == "a@x.de"        # kept from 116117 (KVS has none)
     assert row["tel"] == "0341 999"        # filled from KVS (116117 had none)
+    # Two *separate* upsert_providers calls: the SQL ON CONFLICT overwrites source and
+    # sources_json with the second call's values (cross-source accumulation only happens
+    # via in-memory merge_providers before a single upsert). So after two calls the KVS
+    # data is the survivor; the 116117 email is preserved by the CASE WHEN COALESCE rules.
     import json as _json
-    assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"} or row["source"] == "kvs"
+    assert row["source"] == "kvs"
+    assert set(_json.loads(row["sources_json"])) == {"kvs"}
     conn.close()
 
 
