@@ -1,4 +1,33 @@
-from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range
+from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz
+
+
+def test_parse_tsz_maps_typ_and_weekday_and_dedupes():
+    # 2026-06-29 is a Monday. Two dates one week apart with identical hours must dedupe.
+    tsz = [
+        {"d": "2026-06-29", "typTsz": [
+            {"typ": "01", "sprechzeiten": [{"z": "09:00 - 13:00"}, {"z": "14:00 - 19:00"}]},
+            {"typ": "07", "sprechzeiten": [{"z": "09:20 - 11:00"}]},
+        ]},
+        {"d": "2026-07-06", "typTsz": [  # next Monday, same office hours
+            {"typ": "01", "sprechzeiten": [{"z": "09:00 - 13:00"}, {"z": "14:00 - 19:00"}]},
+        ]},
+        {"d": "2026-06-30"},  # Tuesday, no hours -> nothing
+    ]
+    slots = parse_116117_tsz(tsz)
+    tel = [s for s in slots if s.kind == "telephone"]
+    con = [s for s in slots if s.kind == "consultation"]
+    assert Slot("telephone", 0, "09:20", "11:00", "09:20 - 11:00") in tel
+    # Monday 09:00-13:00 appears on two dates but only once after dedupe
+    assert sum(1 for s in con if s.weekday == 0 and s.start == "09:00") == 1
+    assert all(s.weekday == 0 for s in slots)  # only Mondays had hours
+
+
+def test_parse_tsz_skips_typ_08_and_unknown():
+    tsz = [{"d": "2026-06-29", "typTsz": [
+        {"typ": "08", "sprechzeiten": [{"z": "08:00 - 09:00"}]},
+        {"typ": "99", "sprechzeiten": [{"z": "08:00 - 09:00"}]},
+    ]}]
+    assert parse_116117_tsz(tsz) == []
 
 
 def test_typ_legend_telephone_and_consultation():
