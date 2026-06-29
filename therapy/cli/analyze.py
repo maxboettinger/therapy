@@ -8,8 +8,12 @@ from therapy import ui
 # Aliased: the Click command below is named `analyze`, so the analysis function is
 # imported under a distinct name to avoid the command shadowing it at call time.
 from therapy.analysis import ResponseAnalysis, analyze as analyze_one, build_client
+from therapy.availability import render_phone_times, slots_from_analysis
 from therapy.config import load_analysis_config
-from therapy.store import init_db, store_analysis, unanalyzed_responses
+from therapy.store import (
+    analyzed_responses, init_db, provider_uid_for_response, replace_availability,
+    store_analysis, unanalyzed_responses,
+)
 
 
 def analyze_pending(
@@ -19,9 +23,10 @@ def analyze_pending(
     *,
     limit: int | None,
     dry_run: bool,
+    reanalyze: bool = False,
 ) -> tuple[int, int]:
     """Analyze unanalyzed responses. Returns (analyzed, failed). Per-row errors don't abort."""
-    rows = unanalyzed_responses(conn, limit=limit)
+    rows = analyzed_responses(conn, limit=limit) if reanalyze else unanalyzed_responses(conn, limit=limit)
     if not rows:
         ui.info("No unanalyzed responses.")
         return 0, 0
@@ -46,17 +51,22 @@ def analyze_pending(
             progress.console.print(line)
             progress.advance(task)
             if not dry_run:
+                slots = slots_from_analysis(res.availability)
                 store_analysis(
                     conn, row["id"], model=model,
                     analysis_json=res.model_dump_json(),
                     outcome=res.outcome, accepting_new_patients=res.accepting_new_patients,
                     appointment_offered=res.appointment_offered, contact_method=res.contact_method,
-                    phone_number=res.phone_number, phone_call_times=None,
+                    phone_number=res.phone_number,
+                    phone_call_times=render_phone_times(slots) or None,
                     waitlist=res.waitlist, waitlist_estimate=res.waitlist_estimate,
                     decline_reason=res.decline_reason, requires_action=res.requires_action,
                     next_step=res.next_step, language=res.language, summary=res.summary,
                     relevant_excerpt=res.relevant_excerpt, confidence=res.confidence,
                 )
+                uid = provider_uid_for_response(conn, row)
+                if uid:
+                    replace_availability(conn, uid, "email_reply", slots)
             analyzed += 1
     return analyzed, failed
 
@@ -68,7 +78,8 @@ _DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, 
 @click.option("--db", **_DB)
 @click.option("--limit", type=int, metavar="N", help="Analyze at most N responses.")
 @click.option("--dry-run", is_flag=True, help="Call the LLM and print results, but do not write the DB.")
-def analyze(db: str, limit: int | None, dry_run: bool) -> None:  # noqa: F811 - Click command shadows import intentionally
+@click.option("--reanalyze", is_flag=True, help="Re-run the LLM over already-analyzed replies.")
+def analyze(db: str, limit: int | None, dry_run: bool, reanalyze: bool) -> None:  # noqa: F811 - Click command shadows import intentionally
     """Analyze stored therapist replies with an LLM (OpenRouter) into structured fields."""
     try:
         config = load_analysis_config()
@@ -83,7 +94,7 @@ def analyze(db: str, limit: int | None, dry_run: bool) -> None:  # noqa: F811 - 
     try:
         client = build_client(config)
         analyzed, failed = analyze_pending(
-            conn, client, config.openrouter_model, limit=limit, dry_run=dry_run
+            conn, client, config.openrouter_model, limit=limit, dry_run=dry_run, reanalyze=reanalyze,
         )
     finally:
         conn.close()

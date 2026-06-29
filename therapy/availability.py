@@ -112,6 +112,31 @@ def parse_kvs_blocks(
     return slots
 
 
+_WD_ABBR = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+
+def render_phone_times(slots: list[Slot]) -> str:
+    """One-line human rendering of slots for the legacy phone_call_times column."""
+    parts: list[str] = []
+    for s in slots:
+        if s.kind == "appointment_only":
+            parts.append("nach Vereinbarung")
+        elif s.weekday is not None and s.start and s.end:
+            parts.append(f"{_WD_ABBR[s.weekday]} {s.start}-{s.end}")
+    return "; ".join(parts)
+
+
+def slots_from_analysis(aslots: list) -> list[Slot]:
+    """Adapt LLM AvailabilitySlot objects to Slot, dropping timed slots missing weekday/times."""
+    out: list[Slot] = []
+    for a in aslots:
+        if a.kind == "appointment_only":
+            out.append(Slot("appointment_only", None, None, None, a.raw or "nach Vereinbarung"))
+        elif a.weekday is not None and a.start and a.end:
+            out.append(Slot(a.kind, a.weekday, a.start, a.end, a.raw or ""))
+    return out
+
+
 def slots_from_provider(provider: "Provider") -> dict[str, list[Slot]]:
     """Parse availability slots from each source record stored on a provider."""
     out: dict[str, list[Slot]] = {}

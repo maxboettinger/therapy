@@ -1,4 +1,5 @@
-from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz, parse_kvs_blocks, slots_from_provider
+from therapy.analysis import AvailabilitySlot
+from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz, parse_kvs_blocks, slots_from_provider, render_phone_times, slots_from_analysis
 from therapy.models import Provider
 
 
@@ -98,3 +99,18 @@ def test_slots_from_provider_kvs():
     by_source = slots_from_provider(p)
     kinds = {s.kind for s in by_source["kvs"]}
     assert kinds == {"telephone", "appointment_only"}
+
+
+def test_render_phone_times_compact():
+    out = render_phone_times([Slot("telephone", 0, "12:00", "13:00"),
+                              Slot("appointment_only", None, None, None)])
+    assert "Mo 12:00-13:00" in out
+    assert "vereinbarung" in out.lower() or "appointment" in out.lower()
+
+
+def test_slots_from_analysis_adapts_and_drops_incomplete():
+    aslots = [AvailabilitySlot(kind="telephone", weekday=0, start="12:00", end="13:00", raw="x"),
+              AvailabilitySlot(kind="telephone", weekday=None, start=None, end=None, raw="?")]
+    out = slots_from_analysis(aslots)
+    assert Slot("telephone", 0, "12:00", "13:00", "x") in out
+    assert len(out) == 1  # the incomplete telephone slot is dropped

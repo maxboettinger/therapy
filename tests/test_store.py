@@ -430,6 +430,19 @@ def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path
     conn.close()
 
 
+def test_analyzed_responses_selector(tmp_path):
+    import datetime as dt
+    from therapy import store
+    conn = store.init_db(str(tmp_path / "g.db"))
+    store.record(conn, "a@x.de", "A", 1, "sent")
+    store.record_response(conn, contact_email="a@x.de", reply_message_id="m1", folder="INBOX",
+                          from_addr="a@x.de", subject="s", received_at=dt.datetime.now(dt.timezone.utc),
+                          body_text="b", matched_via="addr")
+    # nothing analyzed yet
+    assert store.analyzed_responses(conn) == []
+    conn.close()
+
+
 def test_backfill_runs_once_for_preexisting_providers(tmp_path):
     import sqlite3
     from therapy import store

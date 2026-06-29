@@ -553,6 +553,28 @@ def unanalyzed_responses(
     return conn.execute(sql, params).fetchall()
 
 
+def analyzed_responses(
+    conn: sqlite3.Connection, limit: int | None = None
+) -> list[sqlite3.Row]:
+    sql = "SELECT * FROM responses WHERE analyzed_at IS NOT NULL ORDER BY received_at ASC, id ASC"
+    params: list[object] = []
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
+def provider_uid_for_response(conn: sqlite3.Connection, row: sqlite3.Row) -> str | None:
+    uid = row["provider_uid"] if "provider_uid" in row.keys() else None
+    if uid:
+        return uid
+    r = conn.execute(
+        "SELECT provider_uid FROM providers WHERE LOWER(email)=?",
+        (normalize_email(row["contact_email"]),),
+    ).fetchone()
+    return r["provider_uid"] if r else None
+
+
 def store_analysis(
     conn: sqlite3.Connection,
     response_id: int,
