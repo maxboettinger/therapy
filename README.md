@@ -99,6 +99,10 @@ uv run therapy analyze                       # write structured analysis to the 
 uv run therapy analyze --reanalyze           # re-extract structured availability from past replies
 uv run therapy callable                      # who can I phone right now (Europe/Berlin)
 uv run therapy callable --day mon --at 14:30 # phone reachability for a specific day/time
+uv run therapy call-list                     # phone worklist, uncontacted first
+uv run therapy call-list --reachable-now     # only those reachable right now
+uv run therapy log-call "behrens" --outcome reached_full  # log a call
+uv run therapy calls --outcome reached_appointment        # recent logged calls
 
 # Inspect
 uv run therapy status                        # pipeline funnel + reply-outcome breakdown

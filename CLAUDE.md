@@ -42,6 +42,11 @@ uv run therapy responses --detail          # full per-reply analysis as panels
 uv run therapy callable                    # who can I phone right now (Europe/Berlin)
 uv run therapy callable --day mon --at 14:30 # phone reachability for a specific day/time
 
+uv run therapy call-list                   # phone worklist, uncontacted first
+uv run therapy call-list --reachable-now   # only those reachable by phone right now
+uv run therapy log-call "behrens" --outcome reached_full --note "voll"  # log a call
+uv run therapy calls --outcome reached_appointment  # recent logged calls
+
 # KV-Sachsen (second source — phone-only, no email)
 uv run playwright install chromium                             # one-time: browser for the KVS scraper
 uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl KV-Sachsen -> data/kvs/kvs_results.json
@@ -172,6 +177,19 @@ DB tables in `data/outreach.db`:
   `weekday` 0–6, `start`/`end` HH:MM, `source`); parsed from 116117 `tsz` (typ 07 =
   telephone), KVS weekday text blocks, and email replies by `therapy/availability.py`;
   populated on ingest and via a one-time backfill; queried (telephone-only) by `callable`.
+
+### Phone contact tracking
+Phone outreach is tracked in an append-only `contact_attempts` table (`channel='phone'`,
+outcomes from `PHONE_OUTCOMES`), separate from the email-keyed `contact_log`. This lets
+email and phone tracking coexist without interfering.
+
+- `log-call <search> --outcome <o>` — records a call outcome, disambiguating by
+  name/phone when the search term matches multiple providers.
+- `call-list [--uncontacted] [--reachable-now]` — phone worklist sorted uncontacted-first;
+  `--reachable-now` filters to providers whose telephone window is open at the current
+  Europe/Berlin time.
+- `calls [--outcome] [--limit]` — recent logged attempts.
+- `status` shows a unified email + phone funnel that covers both channels.
 
 ### Conventions
 - All user-facing output goes through `therapy/ui.py` (rich) — tables for tabular data,
