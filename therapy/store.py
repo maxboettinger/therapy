@@ -115,6 +115,26 @@ _CREATE_AVAILABILITY_INDEX = (
     "CREATE INDEX IF NOT EXISTS idx_availability_lookup ON availability(kind, weekday)"
 )
 
+PHONE_OUTCOMES: tuple[str, ...] = (
+    "no_answer", "voicemail_left", "reached_appointment", "reached_waitlist",
+    "reached_full", "reached_declined", "reached_callback",
+)
+
+_CREATE_CONTACT_ATTEMPTS = """
+CREATE TABLE IF NOT EXISTS contact_attempts (
+    id           INTEGER PRIMARY KEY,
+    provider_uid TEXT NOT NULL,
+    channel      TEXT NOT NULL DEFAULT 'phone',
+    outcome      TEXT NOT NULL,
+    note         TEXT,
+    attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+_CREATE_CONTACT_ATTEMPTS_INDEX = (
+    "CREATE INDEX IF NOT EXISTS idx_contact_attempts_provider "
+    "ON contact_attempts(provider_uid)"
+)
+
 
 def init_db(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
@@ -136,6 +156,8 @@ def init_db(db_path: str) -> sqlite3.Connection:
     _add_column_if_missing(conn, "contact_log", "provider_uid", "provider_uid TEXT")
     _add_column_if_missing(conn, "responses", "provider_uid", "provider_uid TEXT")
     _backfill_contact_uids(conn)
+    conn.execute(_CREATE_CONTACT_ATTEMPTS)
+    conn.execute(_CREATE_CONTACT_ATTEMPTS_INDEX)
     conn.commit()
     if not had_availability and conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] > 0:
         _backfill_availability(conn)
@@ -416,6 +438,20 @@ def record(
              sent_message_id=COALESCE(excluded.sent_message_id, contact_log.sent_message_id),
              contacted_at=CURRENT_TIMESTAMP""",
         (normalize_email(email), praxis_id, name, status, error_msg, sent_message_id),
+    )
+    conn.commit()
+
+
+def log_call(
+    conn: sqlite3.Connection, provider_uid: str, outcome: str, note: str | None = None
+) -> None:
+    """Append a phone call attempt for a provider (append-only event log)."""
+    if outcome not in PHONE_OUTCOMES:
+        raise ValueError(f"unknown phone outcome: {outcome!r}")
+    conn.execute(
+        "INSERT INTO contact_attempts (provider_uid, channel, outcome, note) "
+        "VALUES (?, 'phone', ?, ?)",
+        (provider_uid, outcome, note),
     )
     conn.commit()
 
