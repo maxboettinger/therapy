@@ -9,11 +9,14 @@ from therapy.store import (
     count_outcomes,
     count_providers,
     count_providers_by_source,
+    count_providers_with_phone,
     count_response_status,
     count_unanalyzed,
+    count_uncontacted_phone,
     emailable_providers,
     init_db,
     is_sent,
+    phone_outcome_counts,
     recent_contacts,
     search_providers,
 )
@@ -41,6 +44,9 @@ def status(db: str) -> None:
         }
         outcomes = count_outcomes(conn)
         by_source = count_providers_by_source(conn)
+        with_phone = count_providers_with_phone(conn)
+        uncontacted_phone = count_uncontacted_phone(conn)
+        phone_outcomes = phone_outcome_counts(conn)
     finally:
         conn.close()
     ui.render_status(counts, outcomes)
@@ -52,6 +58,8 @@ def status(db: str) -> None:
             grid.add_row(src, str(n))
         ui.console.print(ui.Panel(grid, title="providers by source", border_style="info",
                                   box=ui.box.ROUNDED, expand=False))
+    if with_phone:
+        ui.render_phone_status(with_phone, uncontacted_phone, phone_outcomes)
 
 
 @click.command()

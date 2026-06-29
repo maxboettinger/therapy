@@ -43,3 +43,22 @@ def test_providers_search(tmp_path):
     assert result.exit_code == 0, result.output
     assert "Müller" in result.output
     assert "Behrens" not in result.output
+
+
+def test_status_shows_phone_section(tmp_path):
+    from click.testing import CliRunner
+    from therapy import store
+    from therapy.cli import cli
+    from therapy.models import Provider
+    db = str(tmp_path / "p.db")
+    conn = store.init_db(db)
+    p = Provider.from_kvs({"anrede": "Frau", "name": "Behrens", "vorname": "A",
+                           "tel": "0341 1", "plz": "04103", "strasse": "S",
+                           "hausnummer": "1", "ort": "Leipzig"})
+    store.upsert_providers(conn, [p])
+    store.log_call(conn, p.provider_uid, "reached_appointment")
+    conn.close()
+    r = CliRunner().invoke(cli, ["status", "--db", db])
+    assert r.exit_code == 0, r.output
+    assert "Phone" in r.output  # the phone section heading
+    assert "with phone" in r.output.lower() or "uncontacted" in r.output.lower()

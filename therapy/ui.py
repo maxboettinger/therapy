@@ -402,6 +402,43 @@ PHONE_OUTCOME_STYLES: dict[str, str] = {
 }
 
 
+def render_phone_status(
+    with_phone: int, uncontacted: int, outcome_counts: Mapping[str, int]
+) -> None:
+    """Phone-channel funnel: reachable inventory + breakdown by latest call outcome."""
+    parts: list[Any] = [_heading("Phone")]
+    called = with_phone - uncontacted
+    summary = (
+        Text(f"{with_phone} with phone", "value")
+        + Text("  ·  ", "muted")
+        + Text(f"{called} called", "info" if called else "muted")
+        + Text("  ·  ", "muted")
+        + Text(f"{uncontacted} uncontacted", "warning" if uncontacted else "muted")
+    )
+    parts.append(summary)
+    counts = dict(outcome_counts or {})
+    if counts:
+        top = max(counts.values())
+        ranked = sorted(
+            counts.items(),
+            key=lambda kv: (list(PHONE_OUTCOME_STYLES).index(kv[0])
+                            if kv[0] in PHONE_OUTCOME_STYLES else 99, -kv[1]),
+        )
+        grid = Table.grid(padding=(0, 2))
+        grid.add_column(no_wrap=True)
+        grid.add_column(justify="right", no_wrap=True)
+        grid.add_column(no_wrap=True)
+        for outcome, n in ranked:
+            style = PHONE_OUTCOME_STYLES.get(outcome, "info")
+            grid.add_row(Text(outcome.replace("_", " "), style=style),
+                         Text(f"{n:,}", style=style), _bar(n / top, 18, style))
+        parts += [Text(""), grid]
+    console.print(
+        Panel(Group(*parts), title="phone status", title_align="left",
+              border_style="table.title", box=box.ROUNDED, expand=False, padding=(1, 2))
+    )
+
+
 def render_call_list(rows: Iterable[Mapping[str, Any]]) -> None:
     table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
                   caption_style="table.caption")
