@@ -105,6 +105,11 @@ uv run therapy responses --outcome declined  # view/filter analyzed replies
 
 # One-shot
 uv run therapy migrate old/contact_log.db    # import a legacy contact_log.db
+
+# KV-Sachsen (second source — phone-only, no email)
+uv run playwright install chromium                             # one-time: browser for the KVS scraper
+uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl KV-Sachsen -> data/kvs/kvs_results.json
+uv run therapy ingest data/kvs/kvs_results.json               # merge KVS providers into the catalogue
 ```
 
 Run any command with `--help` for its full options.

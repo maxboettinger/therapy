@@ -37,6 +37,11 @@ uv run therapy analyze --dry-run           # LLM-analyze pending replies, print 
 uv run therapy analyze                     # write structured analysis to the DB
 uv run therapy responses --outcome declined # view/filter analyzed replies
 uv run therapy responses --detail          # full per-reply analysis as panels
+
+# KV-Sachsen (second source — phone-only, no email)
+uv run playwright install chromium                             # one-time: browser for the KVS scraper
+uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl KV-Sachsen -> data/kvs/kvs_results.json
+uv run therapy ingest data/kvs/kvs_results.json               # merge KVS providers into the catalogue
 ```
 
 ## Architecture
@@ -56,6 +61,24 @@ set changes, so it must never be used as a cross-scrape key (see the contact log
 `moreResults: true` means the page is truncated; capture further pages and pass them all as
 positional arguments to `therapy ingest` to merge them.
 
+### Second source — KV-Sachsen (`data/kvs/kvs_results.json`)
+KV-Sachsen (KVS) is a stateful JSF web app scraped via Playwright. **Providers found here
+have no email — they are phone-only.** Raw availability text (`consultation_raw`,
+`phone_hours_raw`) and Leistungen are preserved verbatim for later Specs B/C (scheduling
+and callable-provider ranking).
+
+Providers from both sources are unified by `provider_uid` (a 16-hex-char SHA-1 of
+normalised name + address, computed by `therapy/identity.py`). The `providers` table is
+now keyed by `provider_uid` (not `praxis_id`) and carries `source` + `sources_json` columns
+so multi-source records can be distinguished and merged.
+
+To add KVS providers to the catalogue:
+```bash
+uv run playwright install chromium                             # one-time browser install
+uv run therapy scrape-kvs --plz 04103 --radius 5              # outputs data/kvs/kvs_results.json
+uv run therapy ingest data/kvs/kvs_results.json               # upserts into outreach.db
+```
+
 ### Modules (`therapy/`)
 Each has a single responsibility:
 
@@ -65,18 +88,28 @@ Each has a single responsibility:
   `load_config()`), `ImapConfig` (IMAP credentials, `load_imap_config()`), and
   `AnalysisConfig` (OpenRouter, `load_analysis_config()`). Path vars are `SEARCH_JSON`,
   `OUTREACH_DB`, `EMAIL_TEMPLATE`.
-- `models.py` — frozen `Provider` dataclass + `Provider.from_json()`. Builds the salutation
-  (`Sehr geehrte Frau Dr. …,`) directly from the structured `anrede/titel/name` fields;
-  raises `ValueError` if `anrede` is neither `Frau` nor `Herr`. Retains the full original
-  record in `.raw`.
-- `ingest.py` — `load_providers(*json_paths)`: parses `arztPraxisDatas`, merges/dedupes by
-  `praxis_id` (later file wins), sorts ascending, and warns on `moreResults: true`.
-- `store.py` — the SQLite layer. `providers` table is upsert-only (never deletes), a
-  snapshot of the latest scrape keyed by `praxis_id`, with nested arrays + `raw_json`
-  preserved. **`contact_log` is keyed by (lower-cased) email** — the only identifier stable
-  across re-scrapes — which is what guarantees we never email an address twice. `is_sent()`
-  counts only `status='sent'`, making runs **idempotent / resumable**. `select_emailable()`
-  filters to non-empty email and dedupes shared inboxes (lowest `praxis_id` wins).
+- `identity.py` — `provider_uid(rec)`: stable 16-hex-char identity for a provider, hashed
+  from normalised name + address fields. Used to key the `providers` table across sources
+  (116117 `id` and KVS row indices are both positional/unstable).
+- `models.py` — frozen `Provider` dataclass + `Provider.from_json()` (116117) and
+  `Provider.from_kvs()`. Builds the salutation (`Sehr geehrte Frau Dr. …,`) from structured
+  `anrede/titel/name` fields; raises `ValueError` if `anrede` is neither `Frau` nor `Herr`.
+  Carries `source`, `provider_uid`, and the full original record in `.raw`.
+- `ingest.py` — `load_providers(*json_paths)`: parses both 116117 (`arztPraxisDatas`) and
+  KVS (`{"source":"kvs","providers":[…]}`) file shapes, merges/dedupes by `provider_uid`
+  (later file wins), sorts ascending, and warns on `moreResults: true`.
+- `store.py` — the SQLite layer. `providers` table is upsert-only (never deletes), keyed by
+  `provider_uid` with `source`/`sources_json` columns; nested arrays + `raw_json` preserved.
+  **`contact_log` is keyed by (lower-cased) email** — the only identifier stable across
+  re-scrapes — which is what guarantees we never email an address twice. `is_sent()` counts
+  only `status='sent'`, making runs **idempotent / resumable**. `select_emailable()` filters
+  to non-empty email and dedupes shared inboxes (lowest `praxis_id` wins).
+- `kvs/parse.py` — pure HTML parsers (no browser): `parse_list_rows()` (KVS datatable),
+  `parse_detail()` (detail.jsf page), and `merge_list_and_detail()`. No side effects.
+- `kvs/scrape.py` — Playwright driver for the KVS JSF site. `scrape_kvs(plz, radius, *)`
+  navigates search → list → detail pages and returns raw KVS records; `build_kvs_payload()`
+  shapes them into the `{"source":"kvs","providers":[…]}` file that `ingest` consumes.
+  `ALLOWED_RADII` enumerates the valid Umkreis values.
 - `migrate.py` — one-shot, idempotent `migrate_contact_log()`: copies a legacy
   `contact_log.db` into the email-keyed `contact_log` (old DB read-only; `INSERT OR IGNORE`).
   Already run; kept for reference/repeatability.
@@ -121,10 +154,14 @@ Each has a single responsibility:
   determinate send Progress bar; `check`/`scrape` use an indeterminate `console.status`
   spinner; `analyze` uses a determinate Progress over pending rows.
 
-New DB additions: `responses` table (one row per matched reply; surrogate `id` PK, deduped by
-a UNIQUE `reply_message_id`, with `contact_email` linking back to `contact_log`);
-`contact_log.sent_message_id` (stores the `Message-ID` header of each outbound email);
-`contact_log.response_status` (tracks whether a reply has been found and analyzed).
+DB tables in `data/outreach.db`:
+- `providers` — keyed by `provider_uid` (SHA-1 of normalised name + address, stable across
+  sources and re-scrapes). Columns include `source`, `sources_json` (all per-source raw
+  records), `praxis_id` (116117 only), and full `raw_json`. Upsert-only; never deletes.
+- `contact_log` — keyed by lower-cased email. `sent_message_id` stores the `Message-ID`
+  header for reply matching; `response_status` tracks check/analyze progress.
+- `responses` — one row per matched reply, keyed by `reply_message_id`; carries body and
+  all LLM-analysis fields.
 
 ### Conventions
 - All user-facing output goes through `therapy/ui.py` (rich) — tables for tabular data,

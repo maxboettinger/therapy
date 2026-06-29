@@ -23,3 +23,6 @@ data/preview.json
 data/*.backup
 
 **/*DS_Store
+
+# Playwright MCP browser data
+.playwright-mcp/
