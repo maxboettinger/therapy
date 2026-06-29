@@ -1,6 +1,8 @@
 import json
 import sqlite3
 
+import pytest
+
 from therapy import store
 from therapy.identity import provider_uid
 
@@ -73,3 +75,50 @@ def test_migration_rekeys_providers_and_preserves_contact_log(tmp_path):
     conn2 = store.init_db(db)
     assert conn2.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
     conn2.close()
+
+
+def test_migration_rollback_on_failure_preserves_original_table(tmp_path, monkeypatch):
+    """A crash mid-migration must leave the original providers table fully intact."""
+    db = str(tmp_path / "rollback.db")
+    _make_old_db(db)
+
+    # Force _provider_uid (as imported into store) to fail during the copy loop.
+    def _raise(*args, **kwargs):
+        raise RuntimeError("simulated uid compute failure")
+
+    monkeypatch.setattr(store, "_provider_uid", _raise)
+
+    conn = sqlite3.connect(db)
+    conn.row_factory = sqlite3.Row
+    try:
+        with pytest.raises(RuntimeError, match="simulated uid compute failure"):
+            store._migrate_providers_to_uid(conn)
+    finally:
+        conn.close()
+
+    # Re-open and verify the database is in the original pre-migration state.
+    conn2 = sqlite3.connect(db)
+    conn2.row_factory = sqlite3.Row
+    try:
+        tables = {
+            r[0] for r in conn2.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "providers" in tables, "providers table must survive a failed migration"
+        assert "providers_legacy" not in tables, (
+            "providers_legacy must not exist after ROLLBACK (RENAME was undone)"
+        )
+        # Original data row must be intact.
+        count = conn2.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+        assert count == 1, f"Expected 1 original row, got {count}"
+        row = conn2.execute("SELECT * FROM providers").fetchone()
+        assert row["praxis_id"] == 5
+        # Original schema: no provider_uid column.
+        cols = {r[1] for r in conn2.execute("PRAGMA table_info(providers)")}
+        assert "provider_uid" not in cols, (
+            "provider_uid column must not exist after ROLLBACK"
+        )
+        assert "praxis_id" in cols
+    finally:
+        conn2.close()

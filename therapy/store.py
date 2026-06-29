@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import sqlite3
 
 from therapy.identity import provider_uid as _provider_uid
 from therapy.models import Provider
+
+logger = logging.getLogger(__name__)
 
 _CREATE_PROVIDERS = """
 CREATE TABLE IF NOT EXISTS providers (
@@ -129,35 +132,56 @@ def _migrate_providers_to_uid(conn: sqlite3.Connection) -> None:
         return
 
     old = conn.execute("SELECT * FROM providers").fetchall()
-    conn.execute("ALTER TABLE providers RENAME TO providers_legacy")
-    conn.execute(_CREATE_PROVIDERS)
-    for r in old:
-        rec = {
-            "name": r["name"], "vorname": r["vorname"], "titel": r["titel"],
-            "plz": r["plz"], "strasse": r["strasse"], "hausnummer": r["hausnummer"],
-            "ort": r["ort"],
-        }
-        uid = _provider_uid(rec)
-        raw = r["raw_json"]
-        conn.execute(
-            """INSERT OR IGNORE INTO providers (
-                provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
-                geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
-                lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
-                sources_json, raw_json, first_seen_at, last_seen_at, last_synced_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                uid, r["praxis_id"], "116117", r["anrede"], r["titel"], r["vorname"],
-                r["name"], r["namezusatz"], r["geschlecht"], r["email"], r["tel"],
-                r["fax"], r["handy"], r["web"], r["strasse"], r["hausnummer"], r["plz"],
-                r["ort"], r["lat"], r["lon"], r["distance_m"], r["geoeffnet"],
-                r["fachgebiete"], r["psy"], r["sprechzeiten"],
-                json.dumps({"116117": json.loads(raw)}, ensure_ascii=False), raw,
-                r["first_seen_at"], r["last_seen_at"], r["last_synced_at"],
-            ),
-        )
-    conn.execute("DROP TABLE providers_legacy")
-    conn.commit()
+
+    # Disable Python's implicit transaction management so that our explicit
+    # BEGIN/COMMIT/ROLLBACK has sole control over the transaction.  In legacy
+    # mode Python issues an implicit COMMIT before each DDL statement, which
+    # would make the rename+create+copy+drop non-atomic.
+    old_autocommit = conn.autocommit
+    conn.autocommit = True
+    try:
+        conn.execute("BEGIN")
+        conn.execute("ALTER TABLE providers RENAME TO providers_legacy")
+        conn.execute(_CREATE_PROVIDERS)
+        for r in old:
+            rec = {
+                "name": r["name"], "vorname": r["vorname"], "titel": r["titel"],
+                "plz": r["plz"], "strasse": r["strasse"], "hausnummer": r["hausnummer"],
+                "ort": r["ort"],
+            }
+            uid = _provider_uid(rec)
+            raw = r["raw_json"]
+            conn.execute(
+                """INSERT OR IGNORE INTO providers (
+                    provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
+                    geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
+                    lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
+                    sources_json, raw_json, first_seen_at, last_seen_at, last_synced_at
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    uid, r["praxis_id"], "116117", r["anrede"], r["titel"], r["vorname"],
+                    r["name"], r["namezusatz"], r["geschlecht"], r["email"], r["tel"],
+                    r["fax"], r["handy"], r["web"], r["strasse"], r["hausnummer"], r["plz"],
+                    r["ort"], r["lat"], r["lon"], r["distance_m"], r["geoeffnet"],
+                    r["fachgebiete"], r["psy"], r["sprechzeiten"],
+                    json.dumps({"116117": json.loads(raw)}, ensure_ascii=False), raw,
+                    r["first_seen_at"], r["last_seen_at"], r["last_synced_at"],
+                ),
+            )
+        new_count = conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+        if new_count < len(old):
+            logger.warning(
+                "provider_uid migration: %d legacy rows collapsed to %d unique uids "
+                "(%d duplicate(s) silently dropped by INSERT OR IGNORE).",
+                len(old), new_count, len(old) - new_count,
+            )
+        conn.execute("DROP TABLE providers_legacy")
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.autocommit = old_autocommit
 
 
 def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
@@ -204,8 +228,12 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
 
     On conflict, descriptive fields and ``last_seen_at``/``last_synced_at`` refresh while
-    ``first_seen_at`` is preserved; ``source`` and ``sources_json`` are merged so a
-    provider seen in both 116117 and KVS records both origins.
+    ``first_seen_at`` is preserved. Each call writes that call's ``source`` and
+    ``sources_json`` (single-source-per-upsert); the ON CONFLICT clause overwrites
+    ``sources_json`` with ``excluded.sources_json``. Cross-source accumulation is achieved
+    by merging providers in-memory (by ``provider_uid``) before a single upsert — i.e.
+    pass all source files to one ``ingest`` invocation so the merge happens before this
+    function is called.
     """
     conn.executemany(
         """
