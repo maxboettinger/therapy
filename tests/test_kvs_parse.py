@@ -1,8 +1,6 @@
 # tests/test_kvs_parse.py
 from pathlib import Path
 
-import pytest
-
 from therapy.kvs.parse import merge_list_and_detail, parse_detail, parse_list_rows
 
 FIXTURES = Path(__file__).parent / "fixtures" / "kvs"

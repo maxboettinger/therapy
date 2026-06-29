@@ -1,7 +1,6 @@
 # therapy/kvs/parse.py
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
@@ -19,15 +18,6 @@ def _text(node: Tag | None) -> str:
 
 
 def _soup(html: str) -> BeautifulSoup:
-    # Fixtures (and scraped responses) may be stored as JSON-encoded strings.
-    stripped = html.strip()
-    if stripped.startswith('"') and stripped.endswith('"'):
-        try:
-            decoded = json.loads(stripped)
-            if isinstance(decoded, str):
-                html = decoded
-        except (json.JSONDecodeError, ValueError):
-            pass
     return BeautifulSoup(html, "html.parser")
 
 
