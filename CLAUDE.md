@@ -35,8 +35,12 @@ uv run therapy check --dry-run             # read-only IMAP scan, print matched 
 uv run therapy check                       # store matched replies, update response_status
 uv run therapy analyze --dry-run           # LLM-analyze pending replies, print only
 uv run therapy analyze                     # write structured analysis to the DB
+uv run therapy analyze --reanalyze         # re-extract structured availability from past replies
 uv run therapy responses --outcome declined # view/filter analyzed replies
 uv run therapy responses --detail          # full per-reply analysis as panels
+
+uv run therapy callable                    # who can I phone right now (Europe/Berlin)
+uv run therapy callable --day mon --at 14:30 # phone reachability for a specific day/time
 
 # KV-Sachsen (second source — phone-only, no email)
 uv run playwright install chromium                             # one-time: browser for the KVS scraper
@@ -164,6 +168,10 @@ DB tables in `data/outreach.db`:
   header for reply matching; `response_status` tracks check/analyze progress.
 - `responses` — one row per matched reply, keyed by `reply_message_id`; carries body and
   all LLM-analysis fields.
+- `availability` — normalised weekly slots (`kind` telephone/consultation/appointment_only,
+  `weekday` 0–6, `start`/`end` HH:MM, `source`); parsed from 116117 `tsz` (typ 07 =
+  telephone), KVS weekday text blocks, and email replies by `therapy/availability.py`;
+  populated on ingest and via a one-time backfill; queried (telephone-only) by `callable`.
 
 ### Conventions
 - All user-facing output goes through `therapy/ui.py` (rich) — tables for tabular data,

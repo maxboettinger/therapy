@@ -96,6 +96,9 @@ uv run therapy check --dry-run               # read-only IMAP scan, print matche
 uv run therapy check                         # store matched replies, update status
 uv run therapy analyze --dry-run             # LLM-analyze pending replies, print only
 uv run therapy analyze                       # write structured analysis to the DB
+uv run therapy analyze --reanalyze           # re-extract structured availability from past replies
+uv run therapy callable                      # who can I phone right now (Europe/Berlin)
+uv run therapy callable --day mon --at 14:30 # phone reachability for a specific day/time
 
 # Inspect
 uv run therapy status                        # pipeline funnel + reply-outcome breakdown
