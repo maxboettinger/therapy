@@ -10,10 +10,17 @@ def _rec(**kw):
 
 
 def test_normalize_lowercases_and_strips():
+    # titel is intentionally NOT part of the identity tuple.
     assert normalize_identity_fields(_rec(name="  BEHRENS ")) == (
-        "behrens", "andrea", "dr. rer. med.", "04103",
+        "behrens", "andrea", "04103",
         "an der verfassungslinde", "18", "leipzig",
     )
+
+
+def test_uid_ignores_titel_so_sources_unify():
+    # The same therapist appears as "Dr." in 116117 but "Dr. rer. med." in KVS;
+    # titel must not affect identity or the two sources never merge.
+    assert provider_uid(_rec(titel="Dr.")) == provider_uid(_rec(titel="Dr. rer. med."))
 
 
 def test_uid_is_stable_and_16_hex_chars():

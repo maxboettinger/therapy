@@ -6,7 +6,11 @@ from typing import Any
 
 # Identity fields, in order. Name + address is the only signal stable across
 # sources (116117 ids and KVS row indices are both positional/unstable).
-_FIELDS = ("name", "vorname", "titel", "plz", "strasse", "hausnummer", "ort")
+# `titel` is deliberately EXCLUDED: it is a credential, not identity, and is
+# formatted inconsistently across sources (116117 "Dr." vs KVS "Dr. rer. med."),
+# which would otherwise leave the same therapist unmerged across sources. An
+# identical name + exact street/number/plz/city already pins a single person.
+_FIELDS = ("name", "vorname", "plz", "strasse", "hausnummer", "ort")
 
 
 def normalize_identity_fields(rec: Mapping[str, Any]) -> tuple[str, ...]:
