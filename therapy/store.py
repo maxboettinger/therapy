@@ -595,3 +595,9 @@ def count_outcomes(conn: sqlite3.Connection) -> dict[str, int]:
         "WHERE outcome IS NOT NULL AND outcome <> '' GROUP BY outcome"
     ).fetchall()
     return {row[0]: row[1] for row in rows}
+
+
+def count_providers_by_source(conn: sqlite3.Connection) -> dict[str, int]:
+    """Count providers per ``source`` value (e.g. {'116117': 300, 'kvs': 16, '116117,kvs': 5})."""
+    rows = conn.execute("SELECT source, COUNT(*) FROM providers GROUP BY source").fetchall()
+    return {r[0]: r[1] for r in rows}

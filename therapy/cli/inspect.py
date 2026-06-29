@@ -8,6 +8,7 @@ from therapy.store import (
     count_contacts,
     count_outcomes,
     count_providers,
+    count_providers_by_source,
     count_response_status,
     count_unanalyzed,
     emailable_providers,
@@ -39,9 +40,18 @@ def status(db: str) -> None:
             "unanalyzed": count_unanalyzed(conn),
         }
         outcomes = count_outcomes(conn)
+        by_source = count_providers_by_source(conn)
     finally:
         conn.close()
     ui.render_status(counts, outcomes)
+    if by_source:
+        grid = ui.Table.grid(padding=(0, 2))
+        grid.add_column(style="label", justify="right")
+        grid.add_column()
+        for src, n in sorted(by_source.items()):
+            grid.add_row(src, str(n))
+        ui.console.print(ui.Panel(grid, title="providers by source", border_style="info",
+                                  box=ui.box.ROUNDED, expand=False))
 
 
 @click.command()
@@ -71,9 +81,18 @@ def providers(db: str, search: str | None, emailable: bool, limit: int | None) -
     conn = init_db(db)
     try:
         results = search_providers(conn, search=search, emailable_only=emailable, limit=limit)
+        by_source = count_providers_by_source(conn)
     finally:
         conn.close()
     if not results:
         ui.info("No matching providers.")
         return
     ui.render_providers(results)
+    if by_source:
+        grid = ui.Table.grid(padding=(0, 2))
+        grid.add_column(style="label", justify="right")
+        grid.add_column()
+        for src, n in sorted(by_source.items()):
+            grid.add_row(src, str(n))
+        ui.console.print(ui.Panel(grid, title="providers by source", border_style="info",
+                                  box=ui.box.ROUNDED, expand=False))

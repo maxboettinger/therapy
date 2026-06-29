@@ -50,3 +50,7 @@ cli.add_command(_analyze_module.analyze)
 import therapy.cli.responses as _responses_module
 
 cli.add_command(_responses_module.responses)
+
+import therapy.cli.scrape_kvs as _scrape_kvs_module
+
+cli.add_command(_scrape_kvs_module.scrape_kvs_cmd)
