@@ -1,4 +1,4 @@
-from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz
+from therapy.availability import TYP_KIND, WEEKDAYS, Slot, parse_time_range, parse_116117_tsz, parse_kvs_blocks
 
 
 def test_parse_tsz_maps_typ_and_weekday_and_dedupes():
@@ -57,3 +57,22 @@ def test_parse_time_range_rejects_garbage():
 def test_slot_is_frozen_with_defaults():
     s = Slot("telephone", 0, "12:00", "13:00")
     assert s.note == ""
+
+
+def test_parse_kvs_phone_block():
+    slots = parse_kvs_blocks("", "Montag 12:00-13:10 Uhr Mittwoch 12:00-13:00 Uhr", False)
+    assert Slot("telephone", 0, "12:00", "13:10", "Montag 12:00-13:10 Uhr") in slots
+    assert Slot("telephone", 2, "12:00", "13:00", "Mittwoch 12:00-13:00 Uhr") in slots
+    assert all(s.kind == "telephone" for s in slots)
+
+
+def test_parse_kvs_consultation_multiple_ranges_per_day():
+    slots = parse_kvs_blocks("Montag 09:00-12:00 Uhr 13:00-18:00 Uhr", "", False)
+    mondays = [s for s in slots if s.weekday == 0 and s.kind == "consultation"]
+    assert ("09:00", "12:00") in [(s.start, s.end) for s in mondays]
+    assert ("13:00", "18:00") in [(s.start, s.end) for s in mondays]
+
+
+def test_parse_kvs_appointment_only_flag():
+    slots = parse_kvs_blocks("", "", True)
+    assert Slot("appointment_only", None, None, None, "nach Vereinbarung") in slots

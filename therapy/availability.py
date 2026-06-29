@@ -23,6 +23,11 @@ WEEKDAYS: dict[str, int] = {
 
 _TIME_RANGE = re.compile(r"(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})")
 
+_DAY_TOKEN = re.compile(
+    r"(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class Slot:
@@ -69,3 +74,35 @@ def parse_116117_tsz(tsz: list[dict]) -> list[Slot]:
                     seen.add(key)
                     out.append(Slot(kind, weekday, start, end, raw.strip()))
     return out
+
+
+def _parse_weekday_block(text: str, kind: str) -> list[Slot]:
+    """Parse "Montag 09:00-12:00 Uhr 13:00-18:00 Uhr Dienstag …" into slots."""
+    if not text:
+        return []
+    out: list[Slot] = []
+    # Split into (weekday, segment) pieces by the weekday tokens.
+    parts = _DAY_TOKEN.split(text)
+    # parts = ['', 'Montag', ' 09:00-12:00 Uhr 13:00 ...', 'Dienstag', ' ...', ...]
+    for i in range(1, len(parts) - 1, 2):
+        day = parts[i].lower()
+        weekday = WEEKDAYS.get(day)
+        segment = parts[i + 1]
+        if weekday is None:
+            continue
+        for m in _TIME_RANGE.finditer(segment):
+            start = f"{int(m.group(1)):02d}:{m.group(2)}"
+            end = f"{int(m.group(3)):02d}:{m.group(4)}"
+            out.append(Slot(kind, weekday, start, end, f"{parts[i]} {start}-{end} Uhr"))
+    return out
+
+
+def parse_kvs_blocks(
+    consultation_raw: str, phone_hours_raw: str, appointment_only: bool
+) -> list[Slot]:
+    """Parse KVS detail weekday-labelled blocks into slots (telephone + consultation)."""
+    slots = _parse_weekday_block(phone_hours_raw, "telephone")
+    slots += _parse_weekday_block(consultation_raw, "consultation")
+    if appointment_only:
+        slots.append(Slot("appointment_only", None, None, None, "nach Vereinbarung"))
+    return slots
