@@ -5,6 +5,7 @@ import json
 import logging
 import sqlite3
 
+from therapy.availability import Slot
 from therapy.identity import provider_uid as _provider_uid
 from therapy.models import Provider
 
@@ -97,6 +98,23 @@ CREATE TABLE IF NOT EXISTS responses (
 );
 """
 
+_CREATE_AVAILABILITY = """
+CREATE TABLE IF NOT EXISTS availability (
+    id           INTEGER PRIMARY KEY,
+    provider_uid TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    weekday      INTEGER,
+    start        TEXT,
+    end          TEXT,
+    source       TEXT NOT NULL,
+    note         TEXT,
+    UNIQUE(provider_uid, kind, weekday, start, end, source)
+);
+"""
+_CREATE_AVAILABILITY_INDEX = (
+    "CREATE INDEX IF NOT EXISTS idx_availability_lookup ON availability(kind, weekday)"
+)
+
 
 def init_db(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
@@ -105,6 +123,8 @@ def init_db(db_path: str) -> sqlite3.Connection:
     conn.execute(_CREATE_PROVIDERS)
     conn.execute(_CREATE_CONTACT_LOG)
     conn.execute(_CREATE_RESPONSES)
+    conn.execute(_CREATE_AVAILABILITY)
+    conn.execute(_CREATE_AVAILABILITY_INDEX)
     _add_column_if_missing(conn, "contact_log", "sent_message_id", "sent_message_id TEXT")
     _add_column_if_missing(
         conn, "contact_log", "response_status",
@@ -617,3 +637,23 @@ def count_providers_by_source(conn: sqlite3.Connection) -> dict[str, int]:
     """Count providers per ``source`` value (e.g. {'116117': 300, 'kvs': 16, '116117,kvs': 5})."""
     rows = conn.execute("SELECT source, COUNT(*) FROM providers GROUP BY source").fetchall()
     return {r[0]: r[1] for r in rows}
+
+
+def replace_availability(
+    conn: sqlite3.Connection, provider_uid: str, source: str, slots: list[Slot]
+) -> None:
+    """Replace a provider's availability for one source (delete-then-insert; idempotent)."""
+    conn.execute(
+        "DELETE FROM availability WHERE provider_uid=? AND source=?", (provider_uid, source)
+    )
+    conn.executemany(
+        """INSERT OR IGNORE INTO availability
+           (provider_uid, kind, weekday, start, end, source, note)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        [(provider_uid, s.kind, s.weekday, s.start, s.end, source, s.note) for s in slots],
+    )
+    conn.commit()
+
+
+def count_availability(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM availability").fetchone()[0]

@@ -2,6 +2,7 @@ import pytest
 
 from therapy import store
 from therapy.models import Provider
+from therapy.availability import Slot
 
 
 def _provider(praxis_id, email="", name=None, **overrides):
@@ -344,3 +345,22 @@ def test_store_analysis_and_search(conn):
     assert len(declined) == 1
     assert store.search_responses(conn, search="warteliste") == []  # searches metadata, not body
     assert len(store.search_responses(conn, search="absage")) == 1  # summary match
+
+
+def test_replace_availability_is_idempotent_and_per_source(tmp_path):
+    from therapy import store
+    conn = store.init_db(str(tmp_path / "a.db"))
+    uid = "abc123"
+    store.replace_availability(conn, uid, "116117", [Slot("telephone", 0, "12:00", "13:00")])
+    store.replace_availability(conn, uid, "kvs", [Slot("telephone", 2, "09:00", "10:00")])
+    # re-running the same source slice does not duplicate or touch the other source
+    store.replace_availability(conn, uid, "116117", [Slot("telephone", 0, "12:00", "13:00")])
+    rows = conn.execute(
+        "SELECT kind,weekday,start,end,source FROM availability WHERE provider_uid=? "
+        "ORDER BY source, weekday", (uid,)
+    ).fetchall()
+    assert [tuple(r) for r in rows] == [
+        ("telephone", 0, "12:00", "13:00", "116117"),
+        ("telephone", 2, "09:00", "10:00", "kvs"),
+    ]
+    conn.close()
