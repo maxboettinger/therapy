@@ -4,6 +4,8 @@ import datetime as dt
 import json
 import logging
 import sqlite3
+from collections import Counter
+from dataclasses import dataclass
 
 from therapy.availability import Slot, slots_from_provider
 from therapy.identity import provider_uid as _provider_uid
@@ -134,6 +136,18 @@ _CREATE_CONTACT_ATTEMPTS_INDEX = (
     "CREATE INDEX IF NOT EXISTS idx_contact_attempts_provider "
     "ON contact_attempts(provider_uid)"
 )
+
+
+@dataclass(frozen=True)
+class UpsertStats:
+    """Outcome of an ``upsert_providers`` call, for a human-readable import summary."""
+    total: int                 # providers processed (new + updated + unchanged)
+    new: int                   # provider_uid not previously in the DB
+    updated: int               # existed, but merged content differs from stored
+    unchanged: int             # existed, merged content identical to stored
+    by_source: dict[str, int]  # incoming composition, e.g. {"116117": 218}
+    emailable_before: int      # distinct emailable inboxes in the DB before the upsert
+    emailable_after: int       # distinct emailable inboxes in the DB after the upsert
 
 
 def init_db(db_path: str) -> sqlite3.Connection:
@@ -280,7 +294,7 @@ def _provider_params(p: Provider) -> dict:
     }
 
 
-def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> None:
+def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> UpsertStats:
     """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
 
     For each incoming provider, any existing DB row is fetched, reconstructed as a
@@ -298,6 +312,8 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
 
+    emailable_before = len(emailable_providers(conn))
+    new = updated = unchanged = 0
     merged_list: list[Provider] = []
     for incoming in providers:
         existing_row = conn.execute(
@@ -305,11 +321,14 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
         ).fetchone()
         if existing_row is not None:
             existing = provider_from_row(existing_row)
-            # incoming first: for same-source re-scrapes the incoming (fresher) data wins;
-            # for cross-source merges _merge_pair still selects 116117 as base by source name.
             merged = merge_providers([incoming, existing])[0]
+            if _provider_params(merged) == _provider_params(existing):
+                unchanged += 1
+            else:
+                updated += 1
         else:
             merged = incoming
+            new += 1
 
         params = _provider_params(merged)
         conn.execute(
@@ -351,6 +370,13 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Non
     for p in merged_list:
         for source, slots in slots_from_provider(p).items():
             replace_availability(conn, p.provider_uid, source, slots)
+
+    emailable_after = len(emailable_providers(conn))
+    return UpsertStats(
+        total=len(providers), new=new, updated=updated, unchanged=unchanged,
+        by_source=dict(Counter(p.source for p in providers)),
+        emailable_before=emailable_before, emailable_after=emailable_after,
+    )
 
 
 def provider_from_row(row: sqlite3.Row) -> Provider:

@@ -479,6 +479,36 @@ def test_analyzed_responses_selector(tmp_path):
     conn.close()
 
 
+def test_upsert_stats_counts_new(conn):
+    stats = store.upsert_providers(conn, [_provider(1, email="a@b.de"), _provider(2)])
+    assert stats.total == 2
+    assert stats.new == 2
+    assert stats.updated == 0
+    assert stats.unchanged == 0
+    assert stats.by_source == {"116117": 2}
+    assert stats.emailable_before == 0
+    assert stats.emailable_after == 1  # only praxis 1 has an email
+
+
+def test_upsert_stats_counts_unchanged_on_identical_reinsert(conn):
+    store.upsert_providers(conn, [_provider(1, email="a@b.de")])
+    stats = store.upsert_providers(conn, [_provider(1, email="a@b.de")])
+    assert stats.new == 0
+    assert stats.updated == 0
+    assert stats.unchanged == 1
+    assert stats.emailable_before == 1
+    assert stats.emailable_after == 1
+
+
+def test_upsert_stats_counts_updated_on_content_change(conn):
+    store.upsert_providers(conn, [_provider(1, email="a@b.de")])
+    # same provider_uid (name+address unchanged), but tel differs -> updated
+    stats = store.upsert_providers(conn, [_provider(1, email="a@b.de", tel="030 999")])
+    assert stats.new == 0
+    assert stats.updated == 1
+    assert stats.unchanged == 0
+
+
 def test_backfill_runs_once_for_preexisting_providers(tmp_path):
     import sqlite3
     from therapy import store
