@@ -20,8 +20,9 @@ uv sync                                   # install/refresh deps
 uv run pytest                             # full test suite
 uv run therapy --help                     # list all commands
 
-uv run therapy scrape --radius 10         # crawl 116117 -> data/search_results.json
-uv run therapy ingest data/page1.json     # merge JSON page(s) into the DB
+uv run therapy scrape --radius 10         # crawl 116117 -> JSON + auto-import into the DB
+uv run therapy scrape --radius 10 --no-db # crawl only; write JSON, leave the DB untouched
+uv run therapy ingest data/page1.json     # import a HAND-SAVED JSON page (scrape auto-imports)
 uv run therapy status                     # pipeline counts
 uv run therapy log --status failed        # recent contact-log rows
 uv run therapy providers --search müller  # search the catalogue
@@ -49,8 +50,8 @@ uv run therapy calls --outcome reached_appointment  # recent logged calls
 
 # KV-Sachsen (second source — phone-only, no email)
 uv run playwright install chromium                             # one-time: browser for the KVS scraper
-uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl KV-Sachsen -> data/kvs/kvs_results.json
-uv run therapy ingest data/kvs/kvs_results.json               # merge KVS providers into the catalogue
+uv run therapy scrape-kvs --plz 04103 --radius 5             # crawl KV-Sachsen -> JSON + auto-import
+uv run therapy scrape-kvs --plz 04103 --radius 5 --no-db     # crawl only; write JSON, skip DB import
 ```
 
 ## Architecture
@@ -84,8 +85,8 @@ so multi-source records can be distinguished and merged.
 To add KVS providers to the catalogue:
 ```bash
 uv run playwright install chromium                             # one-time browser install
-uv run therapy scrape-kvs --plz 04103 --radius 5              # outputs data/kvs/kvs_results.json
-uv run therapy ingest data/kvs/kvs_results.json               # upserts into outreach.db
+uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl + auto-import into outreach.db
+uv run therapy scrape-kvs --plz 04103 --radius 5 --no-db      # crawl only; import later via ingest
 ```
 
 ### Modules (`therapy/`)
@@ -107,14 +108,17 @@ Each has a single responsibility:
 - `ingest.py` — `load_providers(*json_paths)`: parses both 116117 (`arztPraxisDatas`) and
   KVS (`{"source":"kvs","providers":[…]}`) file shapes, merges/dedupes by `provider_uid`
   (non-empty-wins; 116117 authoritative for email/geo), sorts ascending, and warns on
-  `moreResults: true`. Cross-source accumulation also works across separate `ingest`
-  invocations — `upsert_providers` reads the existing DB row and merges before writing.
+  `moreResults: true`. `apply_providers_to_db(providers, db)` wraps `upsert_providers` for
+  the CLI; `scrape` and `scrape-kvs` call it automatically — use `ingest` only for hand-saved
+  JSON files.
 - `store.py` — the SQLite layer. `providers` table is upsert-only (never deletes), keyed by
   `provider_uid` with `source`/`sources_json` columns; nested arrays + `raw_json` preserved.
   **`contact_log` is keyed by (lower-cased) email** — the only identifier stable across
   re-scrapes — which is what guarantees we never email an address twice. `is_sent()` counts
   only `status='sent'`, making runs **idempotent / resumable**. `select_emailable()` filters
   to non-empty email and dedupes shared inboxes (lowest `praxis_id` wins).
+  `upsert_providers` returns `UpsertStats` (new/updated/unchanged counts + emailable
+  before→after delta) rendered by `ui.render_import_summary` as a "catalogue updated" Panel.
 - `kvs/parse.py` — pure HTML parsers (no browser): `parse_list_rows()` (KVS datatable),
   `parse_detail()` (detail.jsf page), and `merge_list_and_detail()`. No side effects.
 - `kvs/scrape.py` — Playwright driver for the KVS JSF site. `scrape_kvs(plz, radius, *)`
