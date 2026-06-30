@@ -251,7 +251,12 @@ def render_import_summary(stats: UpsertStats, *, db_path: str) -> None:
     grid.add_row("Unchanged", Text(f"{stats.unchanged}", "muted"))
 
     delta = stats.emailable_after - stats.emailable_before
-    delta_txt = Text(f"  ({'+' if delta >= 0 else ''}{delta})", "success" if delta > 0 else "muted")
+    if delta == 0:
+        delta_txt = Text("")
+    elif delta > 0:
+        delta_txt = Text(f"  (+{delta})", "success")
+    else:
+        delta_txt = Text(f"  ({delta})", "muted")
     grid.add_row(
         "Emailable",
         Text(f"{stats.emailable_before} → {stats.emailable_after}", "value") + delta_txt,

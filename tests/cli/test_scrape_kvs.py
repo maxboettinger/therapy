@@ -51,6 +51,26 @@ def test_scrape_kvs_imports_into_db_by_default(tmp_path, monkeypatch):
     conn.close()
 
 
+def test_scrape_kvs_db_failure_exits_1_and_file_still_written(tmp_path, monkeypatch):
+    """DB import failure: exit code 1, recovery hint printed, KVS JSON file still on disk."""
+    recs = [{"source": "kvs", "anrede": "Frau", "name": "Behrens", "vorname": "A",
+             "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+             "tel": "0341 1"}]
+    monkeypatch.setattr("therapy.cli.scrape_kvs.scrape_kvs", lambda *a, **k: recs)
+    monkeypatch.setattr(
+        "therapy.cli.scrape_kvs.apply_providers_to_db",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disk full")),
+    )
+    out = tmp_path / "kvs.json"
+    db = tmp_path / "out.db"
+    result = CliRunner().invoke(
+        cli, ["scrape-kvs", "--plz", "04103", "--radius", "5", "--out", str(out), "--db", str(db)]
+    )
+    assert result.exit_code == 1
+    assert "therapy ingest" in result.output
+    assert out.exists(), "KVS JSON file must be written before the DB import attempt"
+
+
 def test_scrape_kvs_no_db_does_not_create_db(tmp_path, monkeypatch):
     recs = [{"source": "kvs", "anrede": "Frau", "name": "Behrens", "vorname": "A",
              "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",

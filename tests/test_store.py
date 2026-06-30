@@ -535,3 +535,83 @@ def test_backfill_runs_once_for_preexisting_providers(tmp_path):
     conn4 = store.init_db(db)
     assert store.count_availability(conn4) == n
     conn3.close(); conn4.close()
+
+
+def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
+    """Third upsert of the same 116117 provider (after kvs+116117 merge) is unchanged, not updated.
+
+    This is the Fix-C regression test: the classification comparison must be
+    order-insensitive so that a merged multi-source row is not spuriously re-classified
+    as 'updated' when the sources dict keys happen to round-trip in a different order.
+    """
+    conn = store.init_db(str(tmp_path / "fix_c.db"))
+
+    # Construct a 116117 and KVS provider that share the same provider_uid.
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+        "fg": [{"key": "12", "value": "Psychotherapie"}], "psy": [], "tsz": [],
+        "geoeffnet": "OPEN",
+    })
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tel": "0341 999", "leistungen": ["VT Erwachsene"],
+    })
+    # Sanity: both providers resolve to the same uid.
+    assert p116.provider_uid == pkvs.provider_uid, (
+        f"UIDs must match: 116117={p116.provider_uid!r}, kvs={pkvs.provider_uid!r}"
+    )
+
+    # Step 1: upsert KVS provider → new row.
+    s1 = store.upsert_providers(conn, [pkvs])
+    assert s1.new == 1
+
+    # Step 2: upsert 116117 provider → merges with existing KVS row → updated.
+    s2 = store.upsert_providers(conn, [p116])
+    assert s2.updated == 1
+
+    # Verify the row is now a multi-source record.
+    row = conn.execute("SELECT source FROM providers").fetchone()
+    assert set(row["source"].split(",")) == {"116117", "kvs"}
+
+    # Step 3: upsert the SAME 116117 provider again → must be UNCHANGED, not updated.
+    s3 = store.upsert_providers(conn, [p116])
+    assert s3.unchanged == 1, (
+        f"Expected unchanged=1 but got unchanged={s3.unchanged}, updated={s3.updated} — "
+        "cross-source re-ingest stability broken (Fix C regression)"
+    )
+    assert s3.updated == 0
+
+    conn.close()
+
+
+def test_classification_key_is_order_insensitive(tmp_path):
+    """_classification_key treats dicts with same content but different key order as equal."""
+    from therapy.store import _classification_key
+
+    # Construct two Providers whose sources dicts have the same content but opposite key order.
+    rec = {"id": "1", "anrede": "Frau", "name": "T", "plz": "04103",
+           "strasse": "S", "hausnummer": "1", "ort": "O"}
+    kvs_rec = {"anrede": "Frau", "name": "T", "plz": "04103",
+               "strasse": "S", "hausnummer": "1", "ort": "O", "tel": "0341 1"}
+
+    import dataclasses
+    base = Provider.from_json(rec)
+    # Manually construct two Providers with sources dicts in different key orders
+    # but identical content.
+    sources_ab = {"116117": rec, "kvs": kvs_rec}
+    sources_ba = {"kvs": kvs_rec, "116117": rec}
+    pa = dataclasses.replace(base, sources=sources_ab)
+    pb = dataclasses.replace(base, sources=sources_ba)
+
+    # The raw _provider_params comparison sees different JSON strings for sources_json.
+    from therapy.store import _provider_params
+    assert _provider_params(pa)["sources_json"] != _provider_params(pb)["sources_json"], (
+        "pre-condition: sources_json key order must differ"
+    )
+    # But _classification_key normalises key order and sees them as identical.
+    assert _classification_key(pa) == _classification_key(pb), (
+        "_classification_key must be order-insensitive"
+    )

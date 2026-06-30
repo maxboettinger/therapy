@@ -294,6 +294,29 @@ def _provider_params(p: Provider) -> dict:
     }
 
 
+def _classification_key(p: Provider) -> str:
+    """Canonical, order-insensitive string for unchanged-vs-updated classification.
+
+    Re-serializes every JSON-string field from ``_provider_params`` with
+    ``sort_keys=True`` so that two Providers whose dict-valued fields have the same
+    content but different key insertion order are correctly identified as unchanged.
+    This is the only comparison-side change from Fix C; ``_provider_params`` itself
+    and the INSERT…ON CONFLICT statement are left byte-identical.
+    """
+    params = _provider_params(p)
+    canonical: dict = {}
+    for k, v in params.items():
+        if isinstance(v, str):
+            try:
+                parsed = json.loads(v)
+                canonical[k] = json.dumps(parsed, sort_keys=True, ensure_ascii=False)
+            except (json.JSONDecodeError, TypeError):
+                canonical[k] = v
+        else:
+            canonical[k] = v
+    return json.dumps(canonical, sort_keys=True, ensure_ascii=False)
+
+
 def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> UpsertStats:
     """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
 
@@ -321,8 +344,11 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Ups
         ).fetchone()
         if existing_row is not None:
             existing = provider_from_row(existing_row)
+            # incoming first: for same-source re-scrapes the fresher incoming data wins (and
+            # _merge_pair still picks 116117 as base by source name for cross-source merges).
+            # This ordering also drives the unchanged-vs-updated classification just below.
             merged = merge_providers([incoming, existing])[0]
-            if _provider_params(merged) == _provider_params(existing):
+            if _classification_key(merged) == _classification_key(existing):
                 unchanged += 1
             else:
                 updated += 1
