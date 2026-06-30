@@ -45,8 +45,9 @@ def scrape_kvs_cmd(plz: str, radius: str, out: str, headless: bool, delay: tuple
         with ui.console.status("[label]Crawling KV-Sachsen…", spinner="dots"):
             records = scrape_kvs(plz, radius, headless=headless, delay_range=tuple(delay))
     except Exception as e:  # noqa: BLE001 — surface any browser/parse failure plainly
+        msg = str(e).lower()
         hint = None
-        if "Executable doesn't exist" in str(e) or "playwright install" in str(e).lower():
+        if "executable doesn't exist" in msg or "playwright install" in msg:
             hint = "The Playwright browser is missing — run `uv run playwright install chromium`."
         ui.print_error(f"KVS crawl failed: {e}", hint=hint)
         raise SystemExit(1)

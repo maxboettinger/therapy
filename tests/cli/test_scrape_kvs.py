@@ -93,6 +93,7 @@ def test_scrape_kvs_missing_browser_hint(monkeypatch, tmp_path):
     # Rich may wrap the hint text across Panel border characters; normalise before checking.
     plain = re.sub(r"\s+", " ", result.output.replace("│", ""))
     assert "playwright install chromium" in plain
+    assert "Executable doesn't exist" in plain
 
 
 def test_scrape_kvs_no_db_does_not_create_db(tmp_path, monkeypatch):
