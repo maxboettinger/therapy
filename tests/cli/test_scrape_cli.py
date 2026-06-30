@@ -27,11 +27,50 @@ def test_scrape_writes_output(tmp_path, monkeypatch):
         "therapy.cli.scrape.crawl_area",
         lambda *a, **k: [{"id": "1", "name": "X", "lat": 51.3, "lon": 12.3, "email": "a@b.de"}],
     )
-    # Avoid constructing a live HTTP client.
     monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
     result = CliRunner().invoke(
-        cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5", "--out", str(out)]
+        cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5",
+              "--out", str(out), "--no-db"]
     )
     assert result.exit_code == 0, result.output
     assert out.exists()
     assert "1 unique providers" in result.output
+
+
+def test_scrape_imports_into_db_by_default(tmp_path, monkeypatch):
+    out = tmp_path / "results.json"
+    db = tmp_path / "out.db"
+    monkeypatch.setattr(
+        "therapy.cli.scrape.crawl_area",
+        lambda *a, **k: [{"id": "1", "anrede": "Frau", "name": "X",
+                          "lat": 51.3, "lon": 12.3, "email": "a@b.de"}],
+    )
+    monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
+    result = CliRunner().invoke(
+        cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5",
+              "--out", str(out), "--db", str(db)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "catalogue updated" in result.output
+    from therapy.store import init_db
+    conn = init_db(str(db))
+    assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
+    conn.close()
+
+
+def test_scrape_no_db_does_not_create_db(tmp_path, monkeypatch):
+    out = tmp_path / "results.json"
+    db = tmp_path / "out.db"
+    monkeypatch.setattr(
+        "therapy.cli.scrape.crawl_area",
+        lambda *a, **k: [{"id": "1", "anrede": "Frau", "name": "X",
+                          "lat": 51.3, "lon": 12.3, "email": "a@b.de"}],
+    )
+    monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
+    result = CliRunner().invoke(
+        cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5",
+              "--out", str(out), "--db", str(db), "--no-db"]
+    )
+    assert result.exit_code == 0, result.output
+    assert not db.exists()
+    assert "catalogue updated" not in result.output

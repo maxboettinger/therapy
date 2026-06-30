@@ -7,12 +7,14 @@ from pathlib import Path
 import click
 
 from therapy import ui
+from therapy.ingest import apply_providers_to_db, load_providers
 from therapy.scrape import CrawlStats, SearchClient, crawl_area, finalize
 
 DEFAULT_LAT = 51.3397
 DEFAULT_LON = 12.3731
 DEFAULT_RADIUS_KM = 25.0
 DEFAULT_OUT = "data/search_results.json"
+DEFAULT_DB = "data/outreach.db"
 
 
 def _estimate_tiles(radius_km: float) -> int:
@@ -29,7 +31,9 @@ def _estimate_tiles(radius_km: float) -> int:
 @click.option("--delay", nargs=2, type=float, default=(2.0, 5.0), metavar="MIN MAX", help="Randomised delay (seconds) between requests.")
 @click.option("--dry-run", is_flag=True, help="Print the plan and a worst-case estimate; make no requests.")
 @click.option("--no-backup", is_flag=True, help="Do not back up an existing output file before overwriting.")
-def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, float], dry_run: bool, no_backup: bool) -> None:
+@click.option("--db", default=DEFAULT_DB, envvar="OUTREACH_DB", show_default=True, help="SQLite database to import into.")
+@click.option("--no-db", is_flag=True, help="Write the JSON file but do not import into the database.")
+def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, float], dry_run: bool, no_backup: bool, db: str, no_db: bool) -> None:
     """Crawl the full 116117 therapist search for an area, defeating the 120-result cap."""
     plan = ui.Table.grid(padding=(0, 2))
     plan.add_column(style="label", justify="right")
@@ -75,3 +79,17 @@ def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, 
     summary.add_row("Providers", f"{n} unique providers ({emailable} with email)")
     summary.add_row("Written to", str(out_path))
     ui.console.print(ui.Panel(summary, title="crawl complete", border_style="success", box=ui.box.ROUNDED, expand=False))
+
+    if no_db:
+        ui.info(f"Skipped DB import (--no-db). Run `therapy ingest {out_path}` to import later.")
+        return
+    try:
+        providers = load_providers(str(out_path))
+        stats = apply_providers_to_db(providers, db)
+    except Exception as e:  # noqa: BLE001 — file is safe on disk; surface and let user recover
+        ui.print_error(
+            f"Scrape saved to {out_path} but the DB import failed: {e}",
+            hint=f"Recover with: therapy ingest {out_path}",
+        )
+        raise SystemExit(1)
+    ui.render_import_summary(stats, db_path=db)
