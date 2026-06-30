@@ -333,6 +333,31 @@ def render_callable(rows: Iterable[Mapping[str, Any]], *, when: str) -> None:
     console.print(table)
 
 
+# --- eTerminservice (appointment slots) ----------------------------------------
+def render_termine(result, *, dry_run: bool) -> None:
+    """Render an eTerminservice check: a status/summary panel + open-slots table."""
+    title = "termine (dry-run)" if dry_run else "termine"
+    summary = Table.grid(padding=(0, 2))
+    summary.add_column(style="label", justify="right")
+    summary.add_column()
+    summary.add_row("Offen", _txt(str(len(result.open_slots))))
+    summary.add_row("Neu", _txt(str(len(result.new_slots)), "success" if result.new_slots else None))
+    summary.add_row("Verschwunden", _txt(str(result.gone_count)))
+    summary.add_row("Status", _txt(result.status))
+    console.print(Panel(summary, title=title, border_style="info", box=box.ROUNDED, expand=False))
+
+    if not result.open_slots:
+        info("Keine Termine verfügbar.")
+        return
+    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True)
+    table.add_column("Praxis")
+    table.add_column("Termin")
+    table.add_column("Typ")
+    for s in result.open_slots:
+        table.add_row(_txt(s.praxis_name), _txt(s.slot_datetime or "—"), _txt(s.termin_typ or "—"))
+    console.print(table)
+
+
 # --- responses (list + detail) ---------------------------------------------
 def render_responses(rows: list[Mapping[str, Any]], *, detail: bool = False) -> None:
     if detail:

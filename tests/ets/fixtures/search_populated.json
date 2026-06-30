@@ -1,0 +1,14 @@
+{"freiTextSuche": false, "leistungsfilter": null,
+ "praxen": {
+   "722211100": {"name": "Praxis Dr. Mueller", "bsnr": "722211100",
+     "slots": [
+       {"datum": "2026-07-02T10:00:00", "terminTyp": "PRAESENZTERMIN"},
+       {"datum": "2026-07-03T14:30:00", "terminTyp": "PRAESENZTERMIN"}
+     ]},
+   "722211200": {"name": "Praxis Schmidt", "bsnr": "722211200",
+     "slots": [{"datum": "2026-07-04T09:00:00", "terminTyp": "PRAESENZTERMIN"}]}
+ },
+ "requestInfo": {"bsnr": null, "daytime": "00000000000000", "dringlichkeit": "DRINGEND",
+   "gesuchteLeistungsmerkmale": ["G601"], "radius": 5},
+ "slots": {"default": {}, "additional": {}, "freeToUseForPraxis": {}},
+ "terminprofile": {}}

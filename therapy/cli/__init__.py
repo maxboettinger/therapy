@@ -67,3 +67,7 @@ import therapy.cli.call_list as _call_list_module
 
 cli.add_command(_call_list_module.call_list_cmd)
 cli.add_command(_call_list_module.calls_cmd)
+
+import therapy.cli.ets as _ets_module
+
+cli.add_command(_ets_module.termine)
