@@ -1,0 +1,7 @@
+{"freiTextSuche": false, "leistungsfilter": null, "praxen": {},
+ "requestInfo": {"bsnr": null, "daytime": "00000000000000", "dringlichkeit": null,
+   "gesuchteLeistungsmerkmale": ["G601", "G381"],
+   "gesuchterTagVon": "2026-06-30T16:42:09", "gesuchterTagBis": "2026-08-04T16:42:09",
+   "radius": 5},
+ "slots": {"default": {}, "additional": {}, "freeToUseForPraxis": {}},
+ "terminprofile": {}}
