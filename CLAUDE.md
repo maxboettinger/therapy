@@ -52,6 +52,12 @@ uv run therapy calls --outcome reached_appointment  # recent logged calls
 uv run playwright install chromium                             # one-time: browser for the KVS scraper
 uv run therapy scrape-kvs --plz 04103 --radius 5             # crawl KV-Sachsen -> JSON + auto-import
 uv run therapy scrape-kvs --plz 04103 --radius 5 --no-db     # crawl only; write JSON, skip DB import
+
+# eTerminservice (TSS appointment poller — Vermittlungscode required)
+uv run therapy termine --dry-run        # check now; print only, no DB write, no Telegram
+uv run therapy termine                  # check, record new slots, Telegram-alert on new ones
+uv run therapy termine --no-notify      # record to DB but send no Telegram
+uv run therapy termine --code X --plz 04103 --radius 10   # ad-hoc overrides
 ```
 
 ## Architecture
@@ -88,6 +94,17 @@ uv run playwright install chromium                             # one-time browse
 uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl + auto-import into outreach.db
 uv run therapy scrape-kvs --plz 04103 --radius 5 --no-db      # crawl only; import later via ingest
 ```
+
+### Third source — eTerminservice (`therapy/ets/`)
+A TSS appointment poller for a held **Vermittlungscode**. The KBV eTerminservice site
+exposes a clean JSON API (HTTP Basic auth, code as password — no browser, unlike KVS):
+`ets/client.py` calls `/login` (validate) + `/search` (availability) + `/status` (booking
+deadline); `ets/parse.py` flattens the response into `Slot`s with a stable `slot_identity`;
+`ets/check.py` reconciles against the upsert-only `ets_slots` table (dedupe: alert only on
+NEW openings, re-alert if a slot vanished and reappeared); `ets/notify.py` sends a Telegram
+message on new slots. Config: `ETS_CODE`/`ETS_PLZ`/`ETS_LEISTUNGEN`/`ETS_RADIUS` and
+`TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env`. Designed for cron; the `ets_slots` table
+is the substrate for a future auto-booker.
 
 ### Modules (`therapy/`)
 Each has a single responsibility:
