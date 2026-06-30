@@ -58,6 +58,25 @@ def test_scrape_imports_into_db_by_default(tmp_path, monkeypatch):
     conn.close()
 
 
+def test_scrape_db_failure_exits_1_and_file_still_written(tmp_path, monkeypatch):
+    out = tmp_path / "results.json"
+    db = tmp_path / "out.db"
+    monkeypatch.setattr(
+        "therapy.cli.scrape.crawl_area",
+        lambda *a, **k: [{"id": "1", "anrede": "Frau", "name": "X",
+                          "lat": 51.3, "lon": 12.3, "email": "a@b.de"}],
+    )
+    monkeypatch.setattr("therapy.cli.scrape.SearchClient", lambda *a, **k: types.SimpleNamespace(search=object()))
+    monkeypatch.setattr("therapy.cli.scrape.apply_providers_to_db", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("disk full")))
+    result = CliRunner().invoke(
+        cli, ["scrape", "--lat", "51.3", "--lon", "12.3", "--radius", "5",
+              "--out", str(out), "--db", str(db)]
+    )
+    assert result.exit_code == 1
+    assert "therapy ingest" in result.output
+    assert out.exists(), "JSON file must be written before the DB import attempt"
+
+
 def test_scrape_no_db_does_not_create_db(tmp_path, monkeypatch):
     out = tmp_path / "results.json"
     db = tmp_path / "out.db"

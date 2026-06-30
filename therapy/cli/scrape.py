@@ -85,11 +85,11 @@ def scrape(lat: float, lon: float, radius: float, out: str, delay: tuple[float, 
         return
     try:
         providers = load_providers(str(out_path))
-        stats = apply_providers_to_db(providers, db)
+        import_stats = apply_providers_to_db(providers, db)
     except Exception as e:  # noqa: BLE001 — file is safe on disk; surface and let user recover
         ui.print_error(
             f"Scrape saved to {out_path} but the DB import failed: {e}",
             hint=f"Recover with: therapy ingest {out_path}",
         )
         raise SystemExit(1)
-    ui.render_import_summary(stats, db_path=db)
+    ui.render_import_summary(import_stats, db_path=db)
