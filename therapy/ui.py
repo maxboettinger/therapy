@@ -17,7 +17,10 @@ Design rules followed here (and why):
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from therapy.store import UpsertStats
 
 from rich import box
 from rich.console import Console, Group
@@ -233,6 +236,30 @@ def render_status(counts: Mapping[str, int], outcomes: Mapping[str, int] | None 
         Panel(Group(*parts), title="pipeline status", title_align="left",
               border_style="table.title", box=box.ROUNDED, expand=False, padding=(1, 2))
     )
+
+
+def render_import_summary(stats: UpsertStats, *, db_path: str) -> None:
+    """Panel summarising a catalogue import: new/updated/unchanged + emailable delta."""
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="label", justify="right", no_wrap=True)
+    grid.add_column()
+
+    by_source = "  ".join(f"{s} {n}" for s, n in sorted(stats.by_source.items()))
+    grid.add_row("In file(s)", Text(f"{stats.total}", "value") + Text(f"  ({by_source})", "muted"))
+    grid.add_row("New", Text(f"{stats.new}", "success" if stats.new else "muted"))
+    grid.add_row("Updated", Text(f"{stats.updated}", "info" if stats.updated else "muted"))
+    grid.add_row("Unchanged", Text(f"{stats.unchanged}", "muted"))
+
+    delta = stats.emailable_after - stats.emailable_before
+    delta_txt = Text(f"  ({'+' if delta >= 0 else ''}{delta})", "success" if delta > 0 else "muted")
+    grid.add_row(
+        "Emailable",
+        Text(f"{stats.emailable_before} → {stats.emailable_after}", "value") + delta_txt,
+    )
+    grid.add_row("Database", Text(db_path, "muted"))
+
+    console.print(Panel(grid, title="catalogue updated", title_align="left",
+                        border_style="success", box=box.ROUNDED, expand=False, padding=(1, 2)))
 
 
 # --- contact log ------------------------------------------------------------
