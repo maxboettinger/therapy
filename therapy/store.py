@@ -137,6 +137,21 @@ _CREATE_CONTACT_ATTEMPTS_INDEX = (
     "ON contact_attempts(provider_uid)"
 )
 
+_CREATE_ETS_SLOTS = """
+CREATE TABLE IF NOT EXISTS ets_slots (
+    slot_uid      TEXT PRIMARY KEY,
+    praxis_name   TEXT,
+    bsnr          TEXT,
+    slot_datetime TEXT,
+    termin_typ    TEXT,
+    raw_json      TEXT NOT NULL,
+    first_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    gone_at       DATETIME,
+    notified_at   DATETIME
+);
+"""
+
 
 @dataclass(frozen=True)
 class UpsertStats:
@@ -172,6 +187,7 @@ def init_db(db_path: str) -> sqlite3.Connection:
     _backfill_contact_uids(conn)
     conn.execute(_CREATE_CONTACT_ATTEMPTS)
     conn.execute(_CREATE_CONTACT_ATTEMPTS_INDEX)
+    conn.execute(_CREATE_ETS_SLOTS)
     conn.commit()
     if not had_availability and conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] > 0:
         _backfill_availability(conn)
@@ -895,4 +911,71 @@ def callable_providers(
            WHERE r.rn = 1
            ORDER BY r.start, p.name""",
         (weekday, time_hhmm, time_hhmm),
+    ).fetchall()
+
+
+def upsert_ets_slot(
+    conn: sqlite3.Connection,
+    *,
+    slot_uid: str,
+    praxis_name: str,
+    bsnr: str | None,
+    slot_datetime: str | None,
+    termin_typ: str | None,
+    raw_json: str,
+) -> bool:
+    """Insert a slot or refresh an existing one. Returns True iff it is a NEW opening
+    (never seen before, or previously marked gone and now reappearing)."""
+    row = conn.execute(
+        "SELECT gone_at FROM ets_slots WHERE slot_uid = ?", (slot_uid,)
+    ).fetchone()
+    if row is None:
+        conn.execute(
+            """INSERT INTO ets_slots
+                   (slot_uid, praxis_name, bsnr, slot_datetime, termin_typ, raw_json)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (slot_uid, praxis_name, bsnr, slot_datetime, termin_typ, raw_json),
+        )
+        conn.commit()
+        return True
+    is_reappearance = row["gone_at"] is not None
+    conn.execute(
+        """UPDATE ets_slots
+              SET last_seen_at = CURRENT_TIMESTAMP,
+                  gone_at = NULL,
+                  praxis_name = ?, bsnr = ?, slot_datetime = ?, termin_typ = ?, raw_json = ?
+            WHERE slot_uid = ?""",
+        (praxis_name, bsnr, slot_datetime, termin_typ, raw_json, slot_uid),
+    )
+    if is_reappearance:
+        # Reappearing slot must be alerted again: reset notified_at.
+        conn.execute("UPDATE ets_slots SET notified_at = NULL WHERE slot_uid = ?", (slot_uid,))
+    conn.commit()
+    return is_reappearance
+
+
+def mark_ets_slots_gone(conn: sqlite3.Connection, open_uids: set[str]) -> int:
+    """Flip every currently-open slot not in open_uids to gone. Returns rows flipped."""
+    open_rows = conn.execute(
+        "SELECT slot_uid FROM ets_slots WHERE gone_at IS NULL"
+    ).fetchall()
+    stale = [r["slot_uid"] for r in open_rows if r["slot_uid"] not in open_uids]
+    for uid in stale:
+        conn.execute(
+            "UPDATE ets_slots SET gone_at = CURRENT_TIMESTAMP WHERE slot_uid = ?", (uid,)
+        )
+    conn.commit()
+    return len(stale)
+
+
+def mark_ets_slot_notified(conn: sqlite3.Connection, slot_uid: str) -> None:
+    conn.execute(
+        "UPDATE ets_slots SET notified_at = CURRENT_TIMESTAMP WHERE slot_uid = ?", (slot_uid,)
+    )
+    conn.commit()
+
+
+def select_open_ets_slots(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM ets_slots WHERE gone_at IS NULL ORDER BY slot_datetime"
     ).fetchall()
