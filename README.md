@@ -9,6 +9,12 @@ built around one data-mining-and-outreach pipeline:
 > known address, then scan your mailbox (read-only) for replies and have an LLM
 > classify each one.
 
+Alongside the outreach pipeline there is a second, independent capability — an
+**appointment poller** (`therapy termine`) for the KBV *eTerminservice*: given a
+**Vermittlungscode** issued by a doctor, it checks for bookable psychotherapy
+appointments and pings you on **Telegram** the moment one appears. It is cron-friendly
+and shares the same SQLite DB. See [Appointment poller](#appointment-poller-eterminservice).
+
 > ⚠️ The data in `data/` and `research/` is private to the repo owner. This README
 > covers setup and the tooling only.
 
@@ -28,6 +34,31 @@ so any stage can be re-run independently and the whole pipeline is resumable.
 Inspect at any time with `therapy status` (pipeline funnel), `therapy providers`
 (catalogue), `therapy log` (contact log), and `therapy responses` (analyzed replies).
 
+## Appointment poller (eTerminservice)
+
+For gesetzlich Versicherte, a doctor can issue a **Vermittlungscode** (optionally with a
+*Dringlichkeit* / urgency marker) that entitles you to a TSS-mediated appointment via the
+KBV portal [eterminservice.de](https://www.eterminservice.de). Slots appear and vanish
+unpredictably and there is a hard booking deadline, so `therapy termine` polls the portal's
+JSON API for you:
+
+```bash
+uv run therapy termine --dry-run     # check now; print only — no DB write, no Telegram
+uv run therapy termine               # check, record new slots, Telegram-alert on new ones
+uv run therapy termine --no-notify   # record to the DB but send no Telegram
+```
+
+- **How it finds slots.** The portal exposes a clean JSON API (HTTP Basic auth, the code as
+  password — no browser needed, unlike the KVS scraper). Each run validates the code,
+  searches availability, and reads the booking deadline.
+- **You're only pinged on *new* slots.** Found slots are recorded in the `ets_slots` table
+  and deduped by a stable identity, so repeated runs stay quiet until something genuinely
+  changes. A slot that vanishes and reappears re-alerts; a failed Telegram send is retried on
+  the next run (so a transient outage never costs you an alert).
+- **Built for cron.** It is single-shot and headless — schedule it (e.g. every few minutes)
+  and let Telegram reach your phone. The `ets_slots` table is also the foundation for a
+  future auto-booker.
+
 ## Requirements
 
 - **Python 3.14** (see `requires-python` in `pyproject.toml`)
@@ -37,7 +68,7 @@ Inspect at any time with `therapy status` (pipeline funnel), `therapy providers`
 
 ```bash
 uv sync          # install/refresh all dependencies into the project venv
-uv run pytest    # run the test suite (138 tests)
+uv run pytest    # run the test suite (262 tests; 1 live test deselected by default)
 uv run therapy --help
 ```
 
@@ -57,6 +88,8 @@ send` prints a friendly message naming any missing variable.
 | Throttle | `DELAY_MIN_SECONDS`, `DELAY_MAX_SECONDS` |
 | IMAP (reply check) | `IMAP_HOST`, `IMAP_PORT`, `IMAP_USER`, `IMAP_PASSWORD` |
 | LLM analysis | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` |
+| eTerminservice (`termine`) | `ETS_CODE`, `ETS_PLZ`, `ETS_LEISTUNGEN`, `ETS_RADIUS` (optional, default 5) |
+| Telegram alerts (`termine`) | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 
 ## Quick start
 
@@ -117,6 +150,12 @@ uv run therapy migrate old/contact_log.db    # import a legacy contact_log.db
 uv run playwright install chromium                             # one-time: browser for the KVS scraper
 uv run therapy scrape-kvs --plz 04103 --radius 5              # crawl KV-Sachsen -> data/kvs/kvs_results.json
 uv run therapy ingest data/kvs/kvs_results.json               # merge KVS providers into the catalogue
+
+# eTerminservice appointment poller (TSS — needs a Vermittlungscode; see Configuration)
+uv run therapy termine --dry-run             # check now; print only, no DB write, no Telegram
+uv run therapy termine                       # check, record new slots, Telegram-alert on new ones
+uv run therapy termine --no-notify           # record to the DB but send no Telegram
+uv run therapy termine --code X --plz 04103 --radius 10   # ad-hoc overrides of the .env values
 ```
 
 Run any command with `--help` for its full options.
