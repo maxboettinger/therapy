@@ -41,3 +41,19 @@ def test_notified_stamp_is_set(tmp_path):
     store.mark_ets_slot_notified(conn, "x")
     row = store.select_open_ets_slots(conn)[0]
     assert row["notified_at"] is not None
+
+
+def test_select_unnotified_open_ets_slots(tmp_path):
+    conn = _conn(tmp_path)
+    common = dict(praxis_name="P", bsnr=None, slot_datetime=None, termin_typ=None, raw_json="{}")
+    store.upsert_ets_slot(conn, slot_uid="notified", **common)
+    store.upsert_ets_slot(conn, slot_uid="unnotified", **common)
+    store.upsert_ets_slot(conn, slot_uid="gone", **common)
+
+    store.mark_ets_slot_notified(conn, "notified")
+    # mark "gone" slot as gone (remove from open set)
+    store.mark_ets_slots_gone(conn, open_uids={"notified", "unnotified"})
+
+    rows = store.select_unnotified_open_ets_slots(conn)
+    uids = {r["slot_uid"] for r in rows}
+    assert uids == {"unnotified"}  # notified is excluded; gone is excluded

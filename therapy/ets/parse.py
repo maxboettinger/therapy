@@ -26,11 +26,9 @@ def _first(d: dict, keys: tuple[str, ...]) -> Any:
     return None
 
 
-def extract_slots(response: dict) -> list[Slot]:
-    """Flatten the `praxen` map into a flat list of Slots. Defensive about the
-    (inferred) inner shape; the original slot dict is always kept in `raw`."""
+def _extract_from_praxen_map(praxen: dict) -> list[Slot]:
+    """Extract slots from a practices map (keys=BSNR/id, values=practice dicts)."""
     out: list[Slot] = []
-    praxen = response.get("praxen") or {}
     for key, praxis in praxen.items():
         if not isinstance(praxis, dict):
             continue
@@ -53,6 +51,21 @@ def extract_slots(response: dict) -> list[Slot]:
                 termin_typ=(_first(s, _TYPE_KEYS) and str(_first(s, _TYPE_KEYS))),
                 raw=s,
             ))
+    return out
+
+
+def extract_slots(response: dict) -> list[Slot]:
+    """Flatten the `praxen` map AND `slots.{default,additional,freeToUseForPraxis}` sub-maps
+    into a flat list of Slots. Both sources are scanned — the API may surface availability
+    under either or both, and we err toward over-alerting. Schema is inferred; validate
+    against first real hit. Defensive about inner shape; original slot dict kept in `raw`."""
+    out: list[Slot] = []
+    out.extend(_extract_from_praxen_map(response.get("praxen") or {}))
+    slots_section = response.get("slots") or {}
+    for k in ("default", "additional", "freeToUseForPraxis"):
+        sub = slots_section.get(k)
+        if isinstance(sub, dict):
+            out.extend(_extract_from_praxen_map(sub))
     return out
 
 

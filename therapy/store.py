@@ -979,3 +979,11 @@ def select_open_ets_slots(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     return conn.execute(
         "SELECT * FROM ets_slots WHERE gone_at IS NULL ORDER BY slot_datetime"
     ).fetchall()
+
+
+def select_unnotified_open_ets_slots(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Currently-open slots that have not yet been successfully notified."""
+    return conn.execute(
+        "SELECT * FROM ets_slots WHERE gone_at IS NULL AND notified_at IS NULL "
+        "ORDER BY slot_datetime"
+    ).fetchall()

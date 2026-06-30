@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from therapy import store
 from therapy.config import EtsConfig, TelegramConfig
-from therapy.ets import client, notify
+from therapy.ets import client
 from therapy.ets import notify as _notify
 from therapy.ets.notify import format_slots_message as _format
 from therapy.ets.parse import Slot, extract_slots, slot_identity
@@ -65,11 +65,14 @@ def run_check(
             new_slots.append(s)
     gone_count = store.mark_ets_slots_gone(conn, open_uids)
 
+    unnotified_uids = {r["slot_uid"] for r in store.select_unnotified_open_ets_slots(conn)}
+    to_notify = [s for s in slots if slot_identity(s) in unnotified_uids]
+
     did_notify = False
-    if notify and new_slots:
-        text = _format(new_slots, status=status_text, booking_url=booking_url(ets_cfg))
-        notifier(telegram_cfg, text)   # may raise EtsError; slots already stored
-        for s in new_slots:
+    if notify and to_notify:
+        text = _format(to_notify, status=status_text, booking_url=booking_url(ets_cfg))
+        notifier(telegram_cfg, text)   # may raise EtsError; slots already stored, notified_at stays NULL
+        for s in to_notify:
             store.mark_ets_slot_notified(conn, slot_identity(s))
         did_notify = True
 

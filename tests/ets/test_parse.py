@@ -38,3 +38,33 @@ def test_slot_identity_is_stable_and_distinct():
     assert all(len(i) == 16 for i in ids)
     assert len(set(ids)) == 3                       # all distinct
     assert parse.slot_identity(slots[0]) == parse.slot_identity(slots[0])  # deterministic
+
+
+def test_slots_default_extracted_when_praxen_empty():
+    """Slots surfaced under slots.default (not praxen) are extracted correctly."""
+    resp = {
+        "praxen": {},
+        "slots": {
+            "default": {
+                "722211300": {
+                    "name": "Praxis Huber",
+                    "bsnr": "722211300",
+                    "slots": [{"datum": "2026-07-05T11:00:00", "terminTyp": "PRAESENZTERMIN"}],
+                }
+            },
+            "additional": {},
+            "freeToUseForPraxis": {},
+        },
+    }
+    assert parse.has_availability(resp) is True
+    slots = parse.extract_slots(resp)
+    assert len(slots) == 1
+    assert slots[0].praxis_name == "Praxis Huber"
+    assert slots[0].bsnr == "722211300"
+    assert slots[0].slot_datetime == "2026-07-05T11:00:00"
+    assert slots[0].termin_typ == "PRAESENZTERMIN"
+
+    # Confirm existing empty fixture still yields nothing (slots.* are all {})
+    empty = _load("search_empty.json")
+    assert parse.has_availability(empty) is False
+    assert parse.extract_slots(empty) == []

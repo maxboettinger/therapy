@@ -102,3 +102,28 @@ def test_telegram_failure_keeps_slots_unnotified_for_retry(tmp_path):
     rows = store.select_open_ets_slots(conn)
     assert len(rows) == 3
     assert all(r["notified_at"] is None for r in rows)
+
+
+def test_failed_notify_retries_and_sends_on_next_run(tmp_path):
+    conn = store.init_db(str(tmp_path / "db"))
+
+    def boom(cfg, text):
+        raise check.client.EtsError("telegram down")
+
+    # Run 1: slots recorded, notifier raises -> notified_at stays NULL.
+    try:
+        check.run_check(ETS, TG, conn, dry_run=False, notify=True,
+                        client=_fake_client(_populated()), notifier=boom)
+    except check.client.EtsError:
+        pass
+    assert all(r["notified_at"] is None for r in store.select_open_ets_slots(conn))
+
+    # Run 2: same slots still open, working notifier -> previously-failed slots are re-sent.
+    sent = []
+    res = check.run_check(
+        ETS, TG, conn, dry_run=False, notify=True,
+        client=_fake_client(_populated()),
+        notifier=lambda cfg, text: sent.append(text),
+    )
+    assert len(sent) > 0, "previously-failed notification should be retried"
+    assert res.notified is True

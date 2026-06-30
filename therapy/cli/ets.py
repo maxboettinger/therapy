@@ -4,7 +4,6 @@ import click
 
 from therapy import ui
 from therapy.config import load_ets_config, load_telegram_config
-from therapy.ets import check as _check
 from therapy.ets import client
 from therapy.ets.check import run_check
 from therapy.ets.client import EtsError
