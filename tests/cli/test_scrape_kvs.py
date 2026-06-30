@@ -1,4 +1,5 @@
 import json
+import re
 
 from click.testing import CliRunner
 
@@ -69,6 +70,29 @@ def test_scrape_kvs_db_failure_exits_1_and_file_still_written(tmp_path, monkeypa
     assert result.exit_code == 1
     assert "therapy ingest" in result.output
     assert out.exists(), "KVS JSON file must be written before the DB import attempt"
+
+
+def test_scrape_kvs_radius_1_rejected_by_click():
+    """--radius 1 is not a valid Click choice after removing '1' from ALLOWED_RADII."""
+    result = CliRunner().invoke(cli, ["scrape-kvs", "--plz", "04103", "--radius", "1", "--no-db"])
+    assert result.exit_code != 0
+    assert "Invalid value" in result.output
+
+
+def test_scrape_kvs_missing_browser_hint(monkeypatch, tmp_path):
+    """When Playwright raises 'Executable doesn't exist', print the install hint."""
+    def _no_browser(*a, **k):
+        raise RuntimeError("Executable doesn't exist at /path/to/chromium")
+
+    monkeypatch.setattr("therapy.cli.scrape_kvs.scrape_kvs", _no_browser)
+    out = tmp_path / "kvs.json"
+    result = CliRunner().invoke(
+        cli, ["scrape-kvs", "--plz", "04103", "--radius", "5", "--out", str(out), "--no-db"]
+    )
+    assert result.exit_code == 1
+    # Rich may wrap the hint text across Panel border characters; normalise before checking.
+    plain = re.sub(r"\s+", " ", result.output.replace("│", ""))
+    assert "playwright install chromium" in plain
 
 
 def test_scrape_kvs_no_db_does_not_create_db(tmp_path, monkeypatch):

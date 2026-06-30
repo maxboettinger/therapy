@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 SEARCH_URL = "https://asu.kvs-sachsen.de/arztsuche/pages/search.jsf"
 LIST_URL = "https://asu.kvs-sachsen.de/arztsuche/pages/list.jsf"
 # The KVS "Umkreis" dropdown only accepts these values ("-SAXONY-" = whole state).
-ALLOWED_RADII = ("-SAXONY-", "1", "3", "5", "10", "15", "20", "25", "30", "50")
+ALLOWED_RADII = ("-SAXONY-", "3", "5", "10", "15", "20", "25", "30", "50")
 
 
 def build_kvs_payload(records: list[dict[str, Any]]) -> dict[str, Any]:
