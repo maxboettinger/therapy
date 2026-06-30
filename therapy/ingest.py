@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from therapy.models import Provider
+from therapy.store import UpsertStats, init_db, upsert_providers
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,15 @@ def merge_providers(providers: list[Provider]) -> list[Provider]:
         else:
             by_uid[uid] = _merge_pair(by_uid[uid], p)
     return sorted(by_uid.values(), key=lambda p: (p.praxis_id is None, p.praxis_id or 0))
+
+
+def apply_providers_to_db(providers: list[Provider], db: str) -> UpsertStats:
+    """Open the DB, upsert the providers, close, and return the change report."""
+    conn = init_db(db)
+    try:
+        return upsert_providers(conn, providers)
+    finally:
+        conn.close()
 
 
 def _merge_pair(a: Provider, b: Provider) -> Provider:
