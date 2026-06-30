@@ -54,11 +54,10 @@ def scrape_kvs_cmd(plz: str, radius: str, out: str, headless: bool, delay: tuple
         json.dumps(build_kvs_payload(records), ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    ui.success(f"Scraped {len(records)} KVS providers into {out_path}.")
     if no_db:
-        ui.success(f"Scraped {len(records)} KVS providers into {out_path}.")
         ui.info(f"Skipped DB import (--no-db). Run `therapy ingest {out_path}` to import later.")
         return
-    ui.success(f"Scraped {len(records)} KVS providers into {out_path}.")
     try:
         providers = load_providers(str(out_path))
         stats = apply_providers_to_db(providers, db)

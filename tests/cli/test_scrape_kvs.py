@@ -3,6 +3,7 @@ import json
 from click.testing import CliRunner
 
 from therapy.cli import cli
+from therapy.store import init_db
 
 
 def test_scrape_kvs_dry_run_makes_no_browser_call(monkeypatch):
@@ -13,7 +14,7 @@ def test_scrape_kvs_dry_run_makes_no_browser_call(monkeypatch):
         return []
 
     monkeypatch.setattr("therapy.cli.scrape_kvs.scrape_kvs", _boom)
-    result = CliRunner().invoke(cli, ["scrape-kvs", "--plz", "04103", "--radius", "5", "--dry-run"])
+    result = CliRunner().invoke(cli, ["scrape-kvs", "--plz", "04103", "--radius", "5", "--dry-run", "--no-db"])
     assert result.exit_code == 0, result.output
     assert called["n"] == 0
 
@@ -45,7 +46,6 @@ def test_scrape_kvs_imports_into_db_by_default(tmp_path, monkeypatch):
     )
     assert result.exit_code == 0, result.output
     assert "catalogue updated" in result.output
-    from therapy.store import init_db
     conn = init_db(str(db))
     assert conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] == 1
     conn.close()
