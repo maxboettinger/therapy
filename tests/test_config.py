@@ -121,3 +121,44 @@ def test_load_analysis_config_missing_var(monkeypatch):
     monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
     with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
         load_analysis_config()
+
+
+def test_load_ets_config_reads_env(monkeypatch):
+    from therapy import config
+    monkeypatch.setenv("ETS_CODE", "ZS75-CLYJ-M75F")
+    monkeypatch.setenv("ETS_PLZ", "04103")
+    monkeypatch.setenv("ETS_LEISTUNGEN", "G601,G381")
+    monkeypatch.setenv("ETS_RADIUS", "10")
+    cfg = config.load_ets_config()
+    assert cfg.code == "ZS75-CLYJ-M75F"
+    assert cfg.plz == "04103"
+    assert cfg.leistungen == "G601,G381"
+    assert cfg.radius == 10
+
+
+def test_load_ets_config_defaults_radius_to_5(monkeypatch):
+    from therapy import config
+    monkeypatch.setenv("ETS_CODE", "X")
+    monkeypatch.setenv("ETS_PLZ", "04103")
+    monkeypatch.setenv("ETS_LEISTUNGEN", "G601")
+    monkeypatch.delenv("ETS_RADIUS", raising=False)
+    assert config.load_ets_config().radius == 5
+
+
+def test_load_ets_config_missing_code_raises(monkeypatch):
+    from therapy import config
+    monkeypatch.delenv("ETS_CODE", raising=False)
+    monkeypatch.setenv("ETS_PLZ", "04103")
+    monkeypatch.setenv("ETS_LEISTUNGEN", "G601")
+    import pytest
+    with pytest.raises(ValueError, match="ETS_CODE"):
+        config.load_ets_config()
+
+
+def test_load_telegram_config_reads_env(monkeypatch):
+    from therapy import config
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "999")
+    cfg = config.load_telegram_config()
+    assert cfg.bot_token == "123:abc"
+    assert cfg.chat_id == "999"

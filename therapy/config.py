@@ -104,3 +104,35 @@ def load_analysis_config() -> AnalysisConfig:
         openrouter_api_key=_require("OPENROUTER_API_KEY"),
         openrouter_model=_require("OPENROUTER_MODEL"),
     )
+
+
+@dataclass(frozen=True)
+class EtsConfig:
+    code: str
+    plz: str
+    leistungen: str  # comma-separated Leistungsmerkmale, e.g. "G601,G381"
+    radius: int
+
+
+def load_ets_config() -> EtsConfig:
+    raw_radius = os.getenv("ETS_RADIUS")
+    radius = 5 if not raw_radius else int(raw_radius)
+    return EtsConfig(
+        code=_require("ETS_CODE"),
+        plz=_require("ETS_PLZ"),
+        leistungen=_require("ETS_LEISTUNGEN"),
+        radius=radius,
+    )
+
+
+@dataclass(frozen=True)
+class TelegramConfig:
+    bot_token: str
+    chat_id: str
+
+
+def load_telegram_config() -> TelegramConfig:
+    return TelegramConfig(
+        bot_token=_require("TELEGRAM_BOT_TOKEN"),
+        chat_id=_require("TELEGRAM_CHAT_ID"),
+    )
