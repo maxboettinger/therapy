@@ -111,3 +111,22 @@ def test_dry_run_touches_nothing(tmp_path):
     assert res.booked is False
     assert pi_calls == []                        # neither pi nor notifier invoked
     assert store.has_ets_booking(conn) is False
+
+
+def test_render_autobook_smoke(tmp_path, capsys):
+    from therapy import ui
+    from therapy.autobook import AutobookResult, PiResult
+    from therapy.ets.parse import Slot
+    slot = Slot(praxis_name="Dr. Behrens", bsnr="1", slot_datetime="2026-07-10 09:00",
+                termin_typ="Erst", raw={})
+
+    class _Checked:  # minimal stand-in for CheckResult
+        open_slots = [slot]; new_slots = [slot]; gone_count = 0
+        status = "Sie haben bisher noch keine Termine gebucht"; notified = False
+
+    result = AutobookResult(_Checked(), False, slot,
+                            PiResult("SUCCESS", "ok", "Dr. Behrens", "2026-07-10 09:00", "s.png"),
+                            True, True)
+    ui.render_autobook(result, dry_run=False)
+    out = capsys.readouterr().out
+    assert "Dr. Behrens" in out

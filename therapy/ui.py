@@ -358,6 +358,31 @@ def render_termine(result, *, dry_run: bool) -> None:
     console.print(table)
 
 
+def render_autobook(result, *, dry_run: bool) -> None:
+    """Render an autobook run: what was attempted and the booking outcome."""
+    title = "autobook (dry-run)" if dry_run else "autobook"
+    summary = Table.grid(padding=(0, 2))
+    summary.add_column(style="label", justify="right")
+    summary.add_column()
+    if result.already_booked:
+        summary.add_row("Status", _txt("bereits gebucht — übersprungen", "success"))
+    elif result.attempted_slot is None:
+        summary.add_row("Status", _txt("kein neuer Termin"))
+    else:
+        s = result.attempted_slot
+        summary.add_row("Termin", _txt(f"{s.praxis_name} — {s.slot_datetime or '?'}"))
+        if dry_run:
+            summary.add_row("Aktion", _txt("dry-run: keine Buchung"))
+        else:
+            pi = result.pi_result
+            summary.add_row("pi", _txt(pi.status if pi else "—",
+                                       "success" if result.booked else "failure"))
+            summary.add_row("Gebucht", _txt("ja" if result.booked else "nein",
+                                            "success" if result.booked else "failure"))
+            summary.add_row("Benachrichtigt", _txt("ja" if result.notified else "nein"))
+    console.print(Panel(summary, title=title, border_style="info", box=box.ROUNDED, expand=False))
+
+
 # --- responses (list + detail) ---------------------------------------------
 def render_responses(rows: list[Mapping[str, Any]], *, detail: bool = False) -> None:
     if detail:
