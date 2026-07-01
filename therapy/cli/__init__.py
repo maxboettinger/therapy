@@ -71,3 +71,7 @@ cli.add_command(_call_list_module.calls_cmd)
 import therapy.cli.ets as _ets_module
 
 cli.add_command(_ets_module.termine)
+
+import therapy.cli.autobook as _autobook_module
+
+cli.add_command(_autobook_module.autobook)
