@@ -59,6 +59,25 @@ uv run therapy termine --no-notify   # record to the DB but send no Telegram
   and let Telegram reach your phone. The `ets_slots` table is also the foundation for a
   future auto-booker.
 
+### Auto-booking (`therapy autobook`)
+
+`termine` only notifies. `autobook` goes one step further: when a **new** slot appears it
+books the **first** one automatically via the `pi` agent (which drives Playwright), then
+Telegram-messages the outcome.
+
+```bash
+uv run therapy autobook --dry-run   # detect + show the would-be slot; no pi, no DB write
+uv run therapy autobook             # detect and auto-book a new slot
+```
+
+- **Books at most once, ever.** A completed booking is recorded in `ets_bookings`; combined
+  with the portal's own `/status`, that permanently disarms the booker so the single-use
+  Vermittlungscode is never spent twice.
+- **Fails safe.** If pi can't complete the booking (ambiguous form, error, timeout) you get a
+  Telegram message with the manual booking URL, so you never silently lose a slot.
+- **Patient data** for the form comes from the `PATIENT_*` vars in `.env` (see Configuration).
+- **Scheduling** is via cron — see [`automations/README.md`](automations/README.md).
+
 ## Requirements
 
 - **Python 3.14** (see `requires-python` in `pyproject.toml`)
@@ -90,6 +109,7 @@ send` prints a friendly message naming any missing variable.
 | LLM analysis | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` |
 | eTerminservice (`termine`) | `ETS_CODE`, `ETS_PLZ`, `ETS_LEISTUNGEN`, `ETS_RADIUS` (optional, default 5) |
 | Telegram alerts (`termine`) | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| Auto-booker (`autobook`) | `PATIENT_FIRST_NAME`, `PATIENT_LAST_NAME`, `PATIENT_BIRTHDATE`, `PATIENT_INSURANCE`, `PATIENT_INSURANCE_NUMBER`, `PATIENT_PHONE`, `PATIENT_EMAIL`, `PATIENT_STREET`, `PATIENT_PLZ`, `PATIENT_CITY`; optional `AUTOBOOK_ENABLED`, `PI_COMMAND`, `PI_TIMEOUT_SECONDS` |
 
 ## Quick start
 

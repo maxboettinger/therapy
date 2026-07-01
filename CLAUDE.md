@@ -58,6 +58,9 @@ uv run therapy termine --dry-run        # check now; print only, no DB write, no
 uv run therapy termine                  # check, record new slots, Telegram-alert on new ones
 uv run therapy termine --no-notify      # record to DB but send no Telegram
 uv run therapy termine --code X --plz 04103 --radius 10   # ad-hoc overrides
+
+uv run therapy autobook --dry-run        # detect only; show would-be slot, no pi, no DB write
+uv run therapy autobook                  # auto-book the first new slot via the pi agent
 ```
 
 ## Architecture
@@ -105,6 +108,19 @@ NEW openings, re-alert if a slot vanished and reappeared); `ets/notify.py` sends
 message on new slots. Config: `ETS_CODE`/`ETS_PLZ`/`ETS_LEISTUNGEN`/`ETS_RADIUS` and
 `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env`. Designed for cron; the `ets_slots` table
 is the substrate for a future auto-booker.
+
+### Auto-booker (`therapy/autobook.py`, `therapy/pi_agent.py`)
+`autobook` extends the poller from notify-only to notify-and-book. `run_autobook` reuses
+`ets.check.run_check` to detect new slots, guards against double-booking via
+`store.is_already_booked` (local `ets_bookings` record OR the portal `/status` string), and
+on a new slot invokes an injected `pi_runner` — `pi_agent.run_pi`, which renders
+`automations/book_prompt.md`, shells out to `pi -p` (pi writes/runs Playwright on the fly),
+and parses pi's result file (fallback: a `BOOKING_RESULT:` stdout marker). Every effect
+(`client`, `pi_runner`, `notifier`) is injectable, so `run_autobook` is unit-tested without a
+browser/subprocess/network. A SUCCESS writes `ets_bookings` (self-disarm) and Telegram-pings
+✅; any failure pings ❌ with the manual booking URL. Cron drives it via
+`automations/autobook.sh` (portable mkdir-lock, `.disabled` kill-switch). The `ets_bookings`
+table books the single-use code at most once, ever.
 
 ### Modules (`therapy/`)
 Each has a single responsibility:
@@ -198,6 +214,8 @@ DB tables in `data/outreach.db`:
   `weekday` 0–6, `start`/`end` HH:MM, `source`); parsed from 116117 `tsz` (typ 07 =
   telephone), KVS weekday text blocks, and email replies by `therapy/availability.py`;
   populated on ingest and via a one-time backfill; queried (telephone-only) by `callable`.
+- `ets_bookings` — one row per completed auto-booking, keyed by `slot_uid`. Its presence
+  permanently disarms `autobook` (the single-use code is spent).
 
 ### Phone contact tracking
 Phone outreach is tracked in an append-only `contact_attempts` table (`channel='phone'`,
