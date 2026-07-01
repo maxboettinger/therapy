@@ -107,7 +107,7 @@ deadline); `ets/parse.py` flattens the response into `Slot`s with a stable `slot
 NEW openings, re-alert if a slot vanished and reappeared); `ets/notify.py` sends a Telegram
 message on new slots. Config: `ETS_CODE`/`ETS_PLZ`/`ETS_LEISTUNGEN`/`ETS_RADIUS` and
 `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env`. Designed for cron; the `ets_slots` table
-is the substrate for a future auto-booker.
+is the substrate for the auto-booker (see the Auto-booker section below).
 
 ### Auto-booker (`therapy/autobook.py`, `therapy/pi_agent.py`)
 `autobook` extends the poller from notify-only to notify-and-book. `run_autobook` reuses

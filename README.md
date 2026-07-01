@@ -12,8 +12,10 @@ built around one data-mining-and-outreach pipeline:
 Alongside the outreach pipeline there is a second, independent capability — an
 **appointment poller** (`therapy termine`) for the KBV *eTerminservice*: given a
 **Vermittlungscode** issued by a doctor, it checks for bookable psychotherapy
-appointments and pings you on **Telegram** the moment one appears. It is cron-friendly
-and shares the same SQLite DB. See [Appointment poller](#appointment-poller-eterminservice).
+appointments and pings you on **Telegram** the moment one appears — or, with
+`therapy autobook`, books the first free slot for you autonomously. It is cron-friendly
+and shares the same SQLite DB. See [Appointment poller](#appointment-poller-eterminservice)
+and [Auto-booking](#auto-booking-therapy-autobook).
 
 > ⚠️ The data in `data/` and `research/` is private to the repo owner. This README
 > covers setup and the tooling only.
@@ -56,8 +58,8 @@ uv run therapy termine --no-notify   # record to the DB but send no Telegram
   changes. A slot that vanishes and reappears re-alerts; a failed Telegram send is retried on
   the next run (so a transient outage never costs you an alert).
 - **Built for cron.** It is single-shot and headless — schedule it (e.g. every few minutes)
-  and let Telegram reach your phone. The `ets_slots` table is also the foundation for a
-  future auto-booker.
+  and let Telegram reach your phone. To go from *notify* to *auto-book*, use
+  [`therapy autobook`](#auto-booking-therapy-autobook) instead.
 
 ### Auto-booking (`therapy autobook`)
 
@@ -87,7 +89,7 @@ uv run therapy autobook             # detect and auto-book a new slot
 
 ```bash
 uv sync          # install/refresh all dependencies into the project venv
-uv run pytest    # run the test suite (262 tests; 1 live test deselected by default)
+uv run pytest    # run the test suite (283 tests; 1 live test deselected by default)
 uv run therapy --help
 ```
 
