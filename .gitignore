@@ -27,3 +27,8 @@ data/*.backup
 
 # Playwright MCP browser data
 .playwright-mcp/
+
+# auto-booker runtime artifacts (may contain PII)
+automations/logs/
+automations/.lock
+automations/.disabled
