@@ -39,6 +39,13 @@ def autobook(db: str, dry_run: bool,
         ets_cfg = load_ets_config()
         patient = load_patient_config()
         telegram_cfg = load_telegram_config()
+        pi_timeout_raw = os.getenv("PI_TIMEOUT_SECONDS", "600")
+        try:
+            pi_timeout = int(pi_timeout_raw)
+        except ValueError:
+            raise ValueError(
+                f"PI_TIMEOUT_SECONDS must be a number, got: {pi_timeout_raw!r}"
+            )
     except ValueError as e:
         ui.print_error(str(e), hint="Set the ETS_*, PATIENT_*, and TELEGRAM_* vars in .env.")
         raise SystemExit(1)
@@ -52,7 +59,7 @@ def autobook(db: str, dry_run: bool,
         run_pi, patient=patient,
         template_path=DEFAULT_TEMPLATE, log_dir=DEFAULT_LOG_DIR,
         cmd=os.getenv("PI_COMMAND", "pi"),
-        timeout=int(os.getenv("PI_TIMEOUT_SECONDS", "600")),
+        timeout=pi_timeout,
     )
 
     conn = init_db(db)

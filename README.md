@@ -66,7 +66,7 @@ books the **first** one automatically via the `pi` agent (which drives Playwrigh
 Telegram-messages the outcome.
 
 ```bash
-uv run therapy autobook --dry-run   # detect + show the would-be slot; no pi, no DB write
+uv run therapy autobook --dry-run   # detect + show the would-be slot; no pi, no DB write (still queries eTerminservice read-only)
 uv run therapy autobook             # detect and auto-book a new slot
 ```
 

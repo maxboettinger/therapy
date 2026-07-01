@@ -32,5 +32,5 @@ Write a JSON file to {{result_path}} with exactly these keys:
    "detail": "<short human explanation>",
    "practice": "<practice name or null>",
    "slot": "<slot date/time or null>",
-   "screenshot": "{{screenshot_path}} or null>"}
+   "screenshot": "<the screenshot path, or null>"}
 Also print `BOOKING_RESULT: <STATUS>` as the very last line of your output.

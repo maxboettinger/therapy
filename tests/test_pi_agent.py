@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import subprocess
+
 from therapy.config import PatientConfig
 from therapy.ets.parse import Slot
 
@@ -41,10 +44,6 @@ def test_render_book_prompt_handles_missing_slot_fields():
                              booking_url="u", patient=_patient(),
                              result_path="r", screenshot_path="s")
     assert out == "T= TYP="
-
-
-import json
-import subprocess
 
 
 def _slot():
@@ -98,10 +97,12 @@ def test_run_pi_missing_binary_returns_failed(tmp_path, monkeypatch):
         raise FileNotFoundError("no pi")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
+    # Use a distinctive cmd name so the assertion is non-trivially satisfied.
     result = pi_agent.run_pi(_slot(), "u", patient=_patient(),
-                             template_path=_template(tmp_path), log_dir=str(tmp_path / "logs"))
+                             template_path=_template(tmp_path), log_dir=str(tmp_path / "logs"),
+                             cmd="nonexistent-pi-xyz")
     assert result.status == "FAILED"
-    assert "pi" in result.detail
+    assert "nonexistent-pi-xyz" in result.detail
 
 
 def test_run_pi_timeout_returns_failed(tmp_path, monkeypatch):
@@ -116,3 +117,37 @@ def test_run_pi_timeout_returns_failed(tmp_path, monkeypatch):
                              timeout=1)
     assert result.status == "FAILED"
     assert "timed out" in result.detail
+    assert "1s" in result.detail
+
+
+# --- Fix 1 behavioral tests -------------------------------------------------------
+
+
+def test_run_pi_nonexistent_template_returns_failed(tmp_path):
+    """Template read outside try used to escape run_pi — must now return FAILED, not raise."""
+    from therapy import pi_agent
+
+    result = pi_agent.run_pi(
+        _slot(), "u", patient=_patient(),
+        template_path=str(tmp_path / "does_not_exist.md"),
+        log_dir=str(tmp_path / "logs"),
+    )
+    assert result.status == "FAILED"
+    assert result.detail  # some reason is given
+
+
+def test_run_pi_permission_error_returns_failed(tmp_path, monkeypatch):
+    """A PermissionError (OSError, but not FileNotFoundError) must also return FAILED."""
+    from therapy import pi_agent
+
+    def fake_run(argv, **kwargs):
+        raise PermissionError("not executable")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = pi_agent.run_pi(
+        _slot(), "u", patient=_patient(),
+        template_path=_template(tmp_path),
+        log_dir=str(tmp_path / "logs"),
+    )
+    assert result.status == "FAILED"
+    assert result.detail  # reason present

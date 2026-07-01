@@ -78,27 +78,31 @@ def run_pi(
     Never raises: a missing binary, timeout, or unreadable result becomes PiResult(FAILED)."""
     from therapy.autobook import PiResult
 
-    ts = datetime.now().strftime("%Y%m%dT%H%M%S")
-    logs = Path(log_dir)
-    logs.mkdir(parents=True, exist_ok=True)
-    result_path = logs / f"result-{ts}.json"
-    screenshot_path = logs / f"screenshot-{ts}.png"
-
-    prompt = render_book_prompt(
-        Path(template_path).read_text(),
-        slot=slot, booking_url=booking_url, patient=patient,
-        result_path=str(result_path), screenshot_path=str(screenshot_path),
-    )
-    (logs / f"prompt-{ts}.md").write_text(prompt)
-
     try:
-        proc = subprocess.run([cmd, "-p", prompt], capture_output=True, text=True, timeout=timeout)
-    except FileNotFoundError:
-        return PiResult("FAILED", f"pi binary not found: {cmd}", None, None, None)
-    except subprocess.TimeoutExpired:
-        return PiResult("FAILED", f"pi timed out after {timeout}s", None, None, None)
+        ts = datetime.now().strftime("%Y%m%dT%H%M%S")
+        logs = Path(log_dir)
+        logs.mkdir(parents=True, exist_ok=True)
+        result_path = logs / f"result-{ts}.json"
+        screenshot_path = logs / f"screenshot-{ts}.png"
 
-    (logs / f"transcript-{ts}.log").write_text(
-        (proc.stdout or "") + "\n---STDERR---\n" + (proc.stderr or "")
-    )
-    return _read_pi_result(result_path, proc.stdout or "")
+        prompt = render_book_prompt(
+            Path(template_path).read_text(),
+            slot=slot, booking_url=booking_url, patient=patient,
+            result_path=str(result_path), screenshot_path=str(screenshot_path),
+        )
+        (logs / f"prompt-{ts}.md").write_text(prompt)
+
+        try:
+            proc = subprocess.run([cmd, "-p", prompt], capture_output=True, text=True, timeout=timeout)
+        except FileNotFoundError:
+            return PiResult("FAILED", f"pi binary not found: {cmd}", None, None, None)
+        except subprocess.TimeoutExpired:
+            return PiResult("FAILED", f"pi timed out after {timeout}s", None, None, None)
+
+        (logs / f"transcript-{ts}.log").write_text(
+            (proc.stdout or "") + "\n---STDERR---\n" + (proc.stderr or "")
+        )
+        return _read_pi_result(result_path, proc.stdout or "")
+
+    except Exception as e:
+        return PiResult("FAILED", f"run_pi failed: {e}", None, None, None)

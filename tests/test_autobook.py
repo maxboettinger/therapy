@@ -113,6 +113,30 @@ def test_dry_run_touches_nothing(tmp_path):
     assert store.has_ets_booking(conn) is False
 
 
+# --- Fix 1 behavioral test --------------------------------------------------------
+
+
+def test_pi_runner_crash_still_notifies_failure_url(tmp_path):
+    """If pi_runner raises unexpectedly, run_autobook must not raise and must send ❌ + URL."""
+    from therapy.ets.check import booking_url
+    conn = _conn(tmp_path)
+    notes = []
+    url = booking_url(ETS)
+
+    def crashing_pi_runner(slot, u):
+        raise RuntimeError("pi exploded unexpectedly")
+
+    res = run_autobook(
+        ETS, TG, conn, dry_run=False,
+        client=FakeClient(_one_slot_payload(), NONE_BOOKED),
+        pi_runner=crashing_pi_runner,
+        notifier=lambda cfg, text: notes.append(text),
+    )
+    assert res.booked is False
+    # Caller must not raise (the test itself would fail otherwise)
+    assert any("❌" in n and url in n for n in notes)
+
+
 def test_render_autobook_smoke(tmp_path, capsys):
     from therapy import ui
     from therapy.autobook import AutobookResult, PiResult

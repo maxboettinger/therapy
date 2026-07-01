@@ -3,12 +3,16 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from therapy import store
 from therapy.config import EtsConfig, TelegramConfig
 from therapy.ets import client as _client
 from therapy.ets.check import booking_url, run_check
 from therapy.ets.parse import Slot, slot_identity
+
+if TYPE_CHECKING:
+    from therapy.ets.check import CheckResult
 
 
 @dataclass(frozen=True)
@@ -22,7 +26,7 @@ class PiResult:
 
 @dataclass(frozen=True)
 class AutobookResult:
-    checked: object              # ets.check.CheckResult
+    checked: "CheckResult"
     already_booked: bool
     attempted_slot: Slot | None
     pi_result: PiResult | None
@@ -75,7 +79,10 @@ def run_autobook(
                  f"🤖 Termin gefunden bei {slot.praxis_name} ({slot.slot_datetime or '?'}) "
                  f"— buche automatisch…")
 
-    pi_result = pi_runner(slot, url)
+    try:
+        pi_result = pi_runner(slot, url)
+    except Exception as e:
+        pi_result = PiResult("FAILED", f"pi runner crashed: {e}", None, None, None)
 
     if pi_result.status == "SUCCESS":
         store.record_ets_booking(
