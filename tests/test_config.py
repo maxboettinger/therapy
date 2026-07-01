@@ -162,3 +162,30 @@ def test_load_telegram_config_reads_env(monkeypatch):
     cfg = config.load_telegram_config()
     assert cfg.bot_token == "123:abc"
     assert cfg.chat_id == "999"
+
+
+def test_load_patient_config_reads_all_fields(monkeypatch):
+    from therapy.config import load_patient_config
+    for k, v in {
+        "PATIENT_FIRST_NAME": "Max", "PATIENT_LAST_NAME": "Muster",
+        "PATIENT_BIRTHDATE": "01.01.1990", "PATIENT_INSURANCE": "TK",
+        "PATIENT_INSURANCE_NUMBER": "A123456789", "PATIENT_PHONE": "0341 123",
+        "PATIENT_EMAIL": "max@example.de", "PATIENT_STREET": "Hauptstr. 1",
+        "PATIENT_PLZ": "04103", "PATIENT_CITY": "Leipzig",
+    }.items():
+        monkeypatch.setenv(k, v)
+    cfg = load_patient_config()
+    assert cfg.first_name == "Max"
+    assert cfg.insurance_number == "A123456789"
+    assert cfg.city == "Leipzig"
+
+
+def test_load_patient_config_missing_var_raises(monkeypatch):
+    from therapy.config import load_patient_config
+    for k in ("PATIENT_FIRST_NAME", "PATIENT_LAST_NAME", "PATIENT_BIRTHDATE",
+              "PATIENT_INSURANCE", "PATIENT_INSURANCE_NUMBER", "PATIENT_PHONE",
+              "PATIENT_EMAIL", "PATIENT_STREET", "PATIENT_PLZ", "PATIENT_CITY"):
+        monkeypatch.delenv(k, raising=False)
+    import pytest
+    with pytest.raises(ValueError, match="PATIENT_FIRST_NAME"):
+        load_patient_config()

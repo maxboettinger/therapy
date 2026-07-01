@@ -136,3 +136,32 @@ def load_telegram_config() -> TelegramConfig:
         bot_token=_require("TELEGRAM_BOT_TOKEN"),
         chat_id=_require("TELEGRAM_CHAT_ID"),
     )
+
+
+@dataclass(frozen=True)
+class PatientConfig:
+    first_name: str
+    last_name: str
+    birthdate: str          # DD.MM.YYYY
+    insurance: str          # Krankenkasse
+    insurance_number: str   # Versichertennummer / KVNR
+    phone: str
+    email: str
+    street: str
+    plz: str
+    city: str
+
+
+def load_patient_config() -> PatientConfig:
+    return PatientConfig(
+        first_name=_require("PATIENT_FIRST_NAME"),
+        last_name=_require("PATIENT_LAST_NAME"),
+        birthdate=_require("PATIENT_BIRTHDATE"),
+        insurance=_require("PATIENT_INSURANCE"),
+        insurance_number=_require("PATIENT_INSURANCE_NUMBER"),
+        phone=_require("PATIENT_PHONE"),
+        email=_require("PATIENT_EMAIL"),
+        street=_require("PATIENT_STREET"),
+        plz=_require("PATIENT_PLZ"),
+        city=_require("PATIENT_CITY"),
+    )
