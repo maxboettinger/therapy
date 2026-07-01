@@ -615,3 +615,30 @@ def test_classification_key_is_order_insensitive(tmp_path):
     assert _classification_key(pa) == _classification_key(pb), (
         "_classification_key must be order-insensitive"
     )
+
+
+def test_ets_booking_record_and_has(tmp_path):
+    conn = store.init_db(str(tmp_path / "t.db"))
+    assert store.has_ets_booking(conn) is False
+    store.record_ets_booking(
+        conn, slot_uid="abc123", praxis_name="Dr. Behrens",
+        slot_datetime="2026-07-10 09:00", detail="booked ok",
+        screenshot_path="automations/logs/s.png", raw_json="{}",
+    )
+    assert store.has_ets_booking(conn) is True
+
+
+def test_is_already_booked_logic(tmp_path):
+    conn = store.init_db(str(tmp_path / "t.db"))
+    # No record + portal says "none booked" -> not booked.
+    assert store.is_already_booked(
+        conn, "Sie haben bisher noch keine Termine gebucht. Bis 06.07.2026 ...") is False
+    # No record + empty/unknown status -> do NOT infer booked (avoid blocking).
+    assert store.is_already_booked(conn, "") is False
+    assert store.is_already_booked(conn, None) is False
+    # No record + portal status lacks the "none booked" phrase -> booked.
+    assert store.is_already_booked(conn, "Sie haben einen Termin gebucht am 10.07.") is True
+    # A local record always means booked, regardless of status.
+    store.record_ets_booking(conn, slot_uid="x", praxis_name=None,
+                             slot_datetime=None, detail="", screenshot_path=None, raw_json="{}")
+    assert store.is_already_booked(conn, "noch keine Termine gebucht") is True

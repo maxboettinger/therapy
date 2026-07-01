@@ -152,6 +152,18 @@ CREATE TABLE IF NOT EXISTS ets_slots (
 );
 """
 
+_CREATE_ETS_BOOKINGS = """
+CREATE TABLE IF NOT EXISTS ets_bookings (
+    slot_uid        TEXT PRIMARY KEY,
+    praxis_name     TEXT,
+    slot_datetime   TEXT,
+    detail          TEXT,
+    screenshot_path TEXT,
+    raw_json        TEXT,
+    booked_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
 
 @dataclass(frozen=True)
 class UpsertStats:
@@ -188,6 +200,7 @@ def init_db(db_path: str) -> sqlite3.Connection:
     conn.execute(_CREATE_CONTACT_ATTEMPTS)
     conn.execute(_CREATE_CONTACT_ATTEMPTS_INDEX)
     conn.execute(_CREATE_ETS_SLOTS)
+    conn.execute(_CREATE_ETS_BOOKINGS)
     conn.commit()
     if not had_availability and conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] > 0:
         _backfill_availability(conn)
@@ -987,3 +1000,42 @@ def select_unnotified_open_ets_slots(conn: sqlite3.Connection) -> list[sqlite3.R
         "SELECT * FROM ets_slots WHERE gone_at IS NULL AND notified_at IS NULL "
         "ORDER BY slot_datetime"
     ).fetchall()
+
+
+def record_ets_booking(
+    conn: sqlite3.Connection,
+    *,
+    slot_uid: str,
+    praxis_name: str | None,
+    slot_datetime: str | None,
+    detail: str,
+    screenshot_path: str | None,
+    raw_json: str,
+) -> None:
+    """Record a completed booking. INSERT OR REPLACE so a re-run is idempotent."""
+    conn.execute(
+        """INSERT OR REPLACE INTO ets_bookings
+               (slot_uid, praxis_name, slot_datetime, detail, screenshot_path, raw_json)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (slot_uid, praxis_name, slot_datetime, detail, screenshot_path, raw_json),
+    )
+    conn.commit()
+
+
+def has_ets_booking(conn: sqlite3.Connection) -> bool:
+    return conn.execute("SELECT 1 FROM ets_bookings LIMIT 1").fetchone() is not None
+
+
+def is_already_booked(conn: sqlite3.Connection, status_text: str | None) -> bool:
+    """True if the single-use code has already been spent.
+
+    A local booking record is authoritative. The portal /status string is a
+    secondary signal: only treat it as 'booked' when it is non-empty AND lacks the
+    'noch keine Termine gebucht' phrase — an empty/unknown status must NOT block
+    booking (that would be a false positive that disarms the booker permanently)."""
+    if has_ets_booking(conn):
+        return True
+    s = (status_text or "").strip()
+    if not s:
+        return False
+    return "noch keine Termine gebucht" not in s
