@@ -62,11 +62,24 @@ def run_autobook(
 
     # 2. Book-once guard: local record OR portal /status.
     if store.is_already_booked(conn, checked.status):
-        return AutobookResult(checked, True, None, None, False, False)
+        notified = False
+        if not dry_run:
+            notified = _safe_notify(
+                notifier, telegram_cfg,
+                f"ℹ️ Autobook geprüft: bereits gebucht — nichts zu tun. {checked.status}",
+            )
+        return AutobookResult(checked, True, None, None, False, notified)
 
-    # 3. Nothing new -> nothing to do.
+    # 3. Nothing new -> heartbeat only, so every check reports in.
     if not checked.new_slots:
-        return AutobookResult(checked, False, None, None, False, False)
+        notified = False
+        if not dry_run:
+            notified = _safe_notify(
+                notifier, telegram_cfg,
+                f"🔍 Autobook geprüft: keine neuen Termine "
+                f"({len(checked.open_slots)} offen). {checked.status}",
+            )
+        return AutobookResult(checked, False, None, None, False, notified)
 
     slot = checked.new_slots[0]
 

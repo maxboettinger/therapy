@@ -36,7 +36,7 @@ def _conn(tmp_path):
     return store.init_db(str(tmp_path / "t.db"))
 
 
-def test_no_new_slots_is_noop(tmp_path):
+def test_no_new_slots_sends_heartbeat_no_pi(tmp_path):
     notes = []
     pi_calls = []
     res = run_autobook(
@@ -46,20 +46,36 @@ def test_no_new_slots_is_noop(tmp_path):
         notifier=lambda cfg, text: notes.append(text),
     )
     assert res.attempted_slot is None
-    assert pi_calls == []          # pi never invoked
-    assert notes == []             # no notification
+    assert pi_calls == []                       # pi never invoked
+    assert res.notified is True                 # heartbeat sent
+    assert len(notes) == 1 and "🔍" in notes[0]  # one "checked, nothing new" ping
 
 
-def test_already_booked_via_status_skips_pi(tmp_path):
+def test_already_booked_sends_heartbeat_skips_pi(tmp_path):
+    notes = []
     pi_calls = []
     res = run_autobook(
         ETS, TG, _conn(tmp_path), dry_run=False,
         client=FakeClient(_one_slot_payload(), "Sie haben einen Termin gebucht am 10.07."),
         pi_runner=lambda slot, url: (pi_calls.append(1) or PiResult("SUCCESS", "", None, None, None)),
-        notifier=lambda cfg, text: None,
+        notifier=lambda cfg, text: notes.append(text),
     )
     assert res.already_booked is True
     assert pi_calls == []
+    assert res.notified is True
+    assert len(notes) == 1 and "gebucht" in notes[0]  # heartbeat notes the disarmed state
+
+
+def test_dry_run_no_slots_stays_silent(tmp_path):
+    notes = []
+    res = run_autobook(
+        ETS, TG, _conn(tmp_path), dry_run=True,
+        client=FakeClient(_no_slot_payload(), NONE_BOOKED),
+        pi_runner=lambda slot, url: PiResult("SUCCESS", "", None, None, None),
+        notifier=lambda cfg, text: notes.append(text),
+    )
+    assert res.notified is False
+    assert notes == []                          # dry-run never pings Telegram
 
 
 def test_new_slot_success_records_booking_and_notifies(tmp_path):
