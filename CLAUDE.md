@@ -118,8 +118,9 @@ on a new slot invokes an injected `pi_runner` — `pi_agent.run_pi`, which rende
 and parses pi's result file (fallback: a `BOOKING_RESULT:` stdout marker). Every effect
 (`client`, `pi_runner`, `notifier`) is injectable, so `run_autobook` is unit-tested without a
 browser/subprocess/network. A SUCCESS writes `ets_bookings` (self-disarm) and Telegram-pings
-✅; any failure pings ❌ with the manual booking URL. Cron drives it via
-`automations/autobook.sh` (portable mkdir-lock, `.disabled` kill-switch). The `ets_bookings`
+✅; any failure pings ❌ with the manual booking URL. A macOS **launchd LaunchAgent** drives
+it via `automations/autobook.sh` (portable mkdir-lock, `.disabled` kill-switch); install/
+remove with `automations/install.sh` / `uninstall.sh`. The `ets_bookings`
 table books the single-use code at most once, ever.
 
 ### Modules (`therapy/`)

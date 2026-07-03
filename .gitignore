@@ -30,6 +30,7 @@ data/*.backup
 .playwright-mcp/
 
 # auto-booker runtime artifacts (may contain PII)
-automations/logs/
+automations/logs/*
+!automations/logs/.gitkeep
 automations/.lock
 automations/.disabled

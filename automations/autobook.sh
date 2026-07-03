@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cron entrypoint for the eTerminservice auto-booker. Run every 30 min, e.g.:
-#   */30 * * * * /Users/max/github/therapy/automations/autobook.sh
+# Scheduler entrypoint for the eTerminservice auto-booker. Driven by the launchd
+# LaunchAgent installed via automations/install.sh (every 30 min). Also safe to run by hand.
 set -euo pipefail
 
 # Resolve project root (this script lives in automations/).
