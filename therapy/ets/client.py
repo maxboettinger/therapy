@@ -42,6 +42,9 @@ def _get(cfg: EtsConfig, path: str, opener: Opener | None) -> dict:
     headers = {
         "Authorization": auth_header(cfg.code),
         "Accept": "application/json, text/plain, */*",
+        # /status rejects requests without a Content-Type (HTTP 415
+        # "Content-Type 'null' is not supported"); login/search tolerate it.
+        "Content-Type": "application/json",
     }
     raw = opener(f"{BASE}{path}", headers)
     try:

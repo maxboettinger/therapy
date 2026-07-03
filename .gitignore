@@ -24,6 +24,7 @@ data/preview.json
 data/*.backup
 
 **/*DS_Store
+**/.recall
 
 # Playwright MCP browser data
 .playwright-mcp/
