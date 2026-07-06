@@ -36,7 +36,7 @@ def _conn(tmp_path):
     return store.init_db(str(tmp_path / "t.db"))
 
 
-def test_no_new_slots_sends_heartbeat_no_pi(tmp_path):
+def test_no_new_slots_stays_silent_no_pi(tmp_path):
     notes = []
     pi_calls = []
     res = run_autobook(
@@ -47,11 +47,11 @@ def test_no_new_slots_sends_heartbeat_no_pi(tmp_path):
     )
     assert res.attempted_slot is None
     assert pi_calls == []                       # pi never invoked
-    assert res.notified is True                 # heartbeat sent
-    assert len(notes) == 1 and "🔍" in notes[0]  # one "checked, nothing new" ping
+    assert res.notified is False                # no "nothing new" ping
+    assert notes == []                          # Telegram only speaks on a found slot
 
 
-def test_already_booked_sends_heartbeat_skips_pi(tmp_path):
+def test_already_booked_stays_silent_skips_pi(tmp_path):
     notes = []
     pi_calls = []
     res = run_autobook(
@@ -62,8 +62,8 @@ def test_already_booked_sends_heartbeat_skips_pi(tmp_path):
     )
     assert res.already_booked is True
     assert pi_calls == []
-    assert res.notified is True
-    assert len(notes) == 1 and "gebucht" in notes[0]  # heartbeat notes the disarmed state
+    assert res.notified is False
+    assert notes == []                          # disarmed state no longer pings
 
 
 def test_dry_run_no_slots_stays_silent(tmp_path):

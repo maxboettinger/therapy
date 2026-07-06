@@ -60,26 +60,14 @@ def run_autobook(
     # 1. Detect + record open/new slots (no generic "new slot" ping — we send our own).
     checked = run_check(ets_cfg, None, conn, dry_run=dry_run, notify=False, client=client)
 
-    # 2. Book-once guard: local record OR portal /status.
+    # 2. Book-once guard: local record OR portal /status. Silent — Telegram only
+    # speaks when a slot is found (see steps 5+).
     if store.is_already_booked(conn, checked.status):
-        notified = False
-        if not dry_run:
-            notified = _safe_notify(
-                notifier, telegram_cfg,
-                f"ℹ️ Autobook geprüft: bereits gebucht — nichts zu tun. {checked.status}",
-            )
-        return AutobookResult(checked, True, None, None, False, notified)
+        return AutobookResult(checked, True, None, None, False, False)
 
-    # 3. Nothing new -> heartbeat only, so every check reports in.
+    # 3. Nothing new -> stay silent; a "no appointments" ping every run is noise.
     if not checked.new_slots:
-        notified = False
-        if not dry_run:
-            notified = _safe_notify(
-                notifier, telegram_cfg,
-                f"🔍 Autobook geprüft: keine neuen Termine "
-                f"({len(checked.open_slots)} offen). {checked.status}",
-            )
-        return AutobookResult(checked, False, None, None, False, notified)
+        return AutobookResult(checked, False, None, None, False, False)
 
     slot = checked.new_slots[0]
 

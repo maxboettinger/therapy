@@ -2,8 +2,8 @@
 
 `autobook.sh` is the scheduler entrypoint. It cd's to the project root, adds `uv`/`pi` to
 PATH, takes a single-instance lock, and runs `uv run therapy autobook`, appending to
-`logs/autobook-YYYY-MM-DD.log`. On every run it sends a Telegram heartbeat, and books +
-pings ✅/❌ when a new slot appears.
+`logs/autobook-YYYY-MM-DD.log`. Quiet runs (no new slots, or already booked) send no
+Telegram message; only a found slot pings — 🤖 when booking starts, then ✅/❌ with the result.
 
 ## Install (macOS — launchd LaunchAgent)
 
@@ -45,8 +45,8 @@ tail -f automations/logs/autobook-$(date +%F).log     # per-run app log
 cat automations/logs/launchd.err.log                  # launchd-level errors
 ```
 
-You should receive a Telegram heartbeat within a minute of install (`RunAtLoad`), then every
-30 min.
+Runs are silent on Telegram unless a slot is found, so check the log file (a new dated log
+entry appears within a minute of install via `RunAtLoad`, then every 30 min).
 
 ## After a booking
 
