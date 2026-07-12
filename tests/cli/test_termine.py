@@ -60,6 +60,19 @@ def test_live_run_records_and_notifies(tmp_path):
     assert len(store.select_open_ets_slots(conn)) == 1
 
 
+def test_termine_json_output(tmp_path):
+    db = str(tmp_path / "db")
+    runner = CliRunner()
+    p1, p2, p3 = _patches(db, POPULATED)
+    with p1, p2, p3, patch("therapy.cli.ets.send_telegram", side_effect=lambda c, t: None):
+        result = runner.invoke(termine, ["--db", db, "--dry-run", "--json"])
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["dry_run"] is True
+    assert len(data["open_slots"]) == 1
+    assert data["open_slots"][0]["praxis_name"] == "Praxis Mueller"
+
+
 def test_rejected_code_exits_nonzero(tmp_path):
     from therapy.ets.client import EtsError
     db = str(tmp_path / "db")

@@ -6,7 +6,7 @@ import os
 
 import click
 
-from therapy import ui
+from therapy import jsonout, ui
 from therapy.autobook import run_autobook
 from therapy.config import load_ets_config, load_patient_config, load_telegram_config
 from therapy.ets import client
@@ -28,10 +28,15 @@ DEFAULT_LOG_DIR = "automations/logs"
 @click.option("--code", default=None, help="Override ETS_CODE (Vermittlungscode).")
 @click.option("--plz", default=None, help="Override ETS_PLZ.")
 @click.option("--radius", default=None, type=int, help="Override ETS_RADIUS (km).")
+@jsonout.json_option
 def autobook(db: str, dry_run: bool,
-             code: str | None, plz: str | None, radius: int | None) -> None:
+             code: str | None, plz: str | None, radius: int | None,
+             output_json: bool) -> None:
     """Auto-book the first new eTerminservice slot via the pi agent."""
     if os.getenv("AUTOBOOK_ENABLED", "true").lower() in ("0", "false", "no"):
+        if output_json:
+            jsonout.emit({"disabled": True})
+            return
         ui.info("autobook is disabled (AUTOBOOK_ENABLED=false).")
         return
 
@@ -77,4 +82,16 @@ def autobook(db: str, dry_run: bool,
     finally:
         conn.close()
 
+    if output_json:
+        slot = result.attempted_slot
+        pi = result.pi_result
+        jsonout.emit({
+            "dry_run": dry_run,
+            "already_booked": result.already_booked,
+            "booked": result.booked,
+            "notified": result.notified,
+            "attempted_slot": dataclasses.asdict(slot) if slot else None,
+            "pi_result": dataclasses.asdict(pi) if pi else None,
+        })
+        return
     ui.render_autobook(result, dry_run=dry_run)

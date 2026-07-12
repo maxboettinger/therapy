@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import click
 
-from therapy import ui
+from therapy import jsonout, ui
 from therapy.store import callable_providers, init_db
 
 _DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
@@ -37,7 +37,8 @@ def _validate_at(ctx: click.Context, param: click.Parameter, value: str | None) 
 @click.option("--day", type=click.Choice(list(_DAYS)), help="Weekday (default: today).")
 @click.option("--at", "at_time", metavar="HH:MM", help="Time of day (default: now).",
               callback=_validate_at)
-def callable_cmd(db: str, day: str | None, at_time: str | None) -> None:
+@jsonout.json_option
+def callable_cmd(db: str, day: str | None, at_time: str | None, output_json: bool) -> None:
     """Show providers reachable by phone now (or on a given day/time), Europe/Berlin."""
     now = dt.datetime.now(_BERLIN)
     weekday = _DAYS[day] if day else now.weekday()
@@ -52,6 +53,13 @@ def callable_cmd(db: str, day: str | None, at_time: str | None) -> None:
     finally:
         conn.close()
 
+    if output_json:
+        jsonout.emit({
+            "weekday": weekday,
+            "time": time_hhmm,
+            "providers": jsonout.rows_to_list(hits),
+        })
+        return
     if not hits:
         ui.info(f"No providers reachable by phone at {label}.")
         return

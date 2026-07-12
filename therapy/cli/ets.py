@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import dataclasses
+
 import click
 
-from therapy import ui
+from therapy import jsonout, ui
 from therapy.config import load_ets_config, load_telegram_config
 from therapy.ets import client
 from therapy.ets.check import run_check
@@ -21,8 +23,10 @@ DEFAULT_DB = "data/outreach.db"
 @click.option("--code", default=None, help="Override ETS_CODE (Vermittlungscode).")
 @click.option("--plz", default=None, help="Override ETS_PLZ.")
 @click.option("--radius", default=None, type=int, help="Override ETS_RADIUS (km).")
+@jsonout.json_option
 def termine(db: str, dry_run: bool, no_notify: bool,
-            code: str | None, plz: str | None, radius: int | None) -> None:
+            code: str | None, plz: str | None, radius: int | None,
+            output_json: bool) -> None:
     """Check eTerminservice for available appointments for your Vermittlungscode."""
     try:
         ets_cfg = load_ets_config()
@@ -31,7 +35,6 @@ def termine(db: str, dry_run: bool, no_notify: bool,
         raise SystemExit(1)
 
     # Apply ad-hoc overrides (frozen dataclass → rebuild via dataclasses.replace).
-    import dataclasses
     overrides = {k: v for k, v in {"code": code, "plz": plz, "radius": radius}.items()
                  if v is not None}
     if overrides:
@@ -60,4 +63,14 @@ def termine(db: str, dry_run: bool, no_notify: bool,
     finally:
         conn.close()
 
+    if output_json:
+        jsonout.emit({
+            "dry_run": dry_run,
+            "status": result.status,
+            "gone_count": result.gone_count,
+            "notified": result.notified,
+            "open_slots": [dataclasses.asdict(s) for s in result.open_slots],
+            "new_slots": [dataclasses.asdict(s) for s in result.new_slots],
+        })
+        return
     ui.render_termine(result, dry_run=dry_run)
