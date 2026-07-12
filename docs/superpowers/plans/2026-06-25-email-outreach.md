@@ -12,7 +12,7 @@
 
 - Python >= 3.14 (project requirement)
 - Use `uv run` prefix for all `python` and `pytest` commands
-- All paths in `.env` are relative to the project root (`/Users/max/github/therapy/`)
+- All paths in `.env` are relative to the project root (`/path/to/therapy/`)
 - Idempotency key is `praxis_id` (integer) — never email
 - `status="sent"` entries in DB are permanent — never overwrite a sent record
 - `status="failed"` entries are retried on re-run (upserted via `INSERT OR REPLACE`)

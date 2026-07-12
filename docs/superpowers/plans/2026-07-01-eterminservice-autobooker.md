@@ -1124,7 +1124,7 @@ Create `automations/autobook.sh`:
 ```bash
 #!/usr/bin/env bash
 # Cron entrypoint for the eTerminservice auto-booker. Run every 30 min, e.g.:
-#   */30 * * * * /Users/max/github/therapy/automations/autobook.sh
+#   */30 * * * * /path/to/therapy/automations/autobook.sh
 set -euo pipefail
 
 # Resolve project root (this script lives in automations/).
@@ -1175,7 +1175,7 @@ takes a single-instance lock, and runs `uv run therapy autobook`, appending to
 ```bash
 crontab -e
 # add:
-*/30 * * * * /Users/max/github/therapy/automations/autobook.sh
+*/30 * * * * /path/to/therapy/automations/autobook.sh
 ```
 
 macOS note: cron needs Full Disk Access (System Settings → Privacy & Security) to run under
