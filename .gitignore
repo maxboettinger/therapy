@@ -26,6 +26,13 @@ data/*.backup
 **/*DS_Store
 **/.recall
 
+# Local AI-assistant working state / doc-generation artifacts (kept out of the
+# public repo; regenerated locally on demand).
+.claude/
+.superpowers/
+docs.md
+therapy/docs.md
+
 # Playwright MCP browser data
 .playwright-mcp/
 
