@@ -1,5 +1,9 @@
 # therapy
 
+[![CI](https://github.com/maxboettinger/therapy/actions/workflows/ci.yml/badge.svg)](https://github.com/maxboettinger/therapy/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+
 A personal CLI for finding a psychotherapy placement in the German healthcare system,
 built around one data-mining-and-outreach pipeline:
 
@@ -17,8 +21,19 @@ appointments and pings you on **Telegram** the moment one appears — or, with
 and shares the same SQLite DB. See [Appointment poller](#appointment-poller-eterminservice)
 and [Auto-booking](#auto-booking-therapy-autobook).
 
-> ⚠️ The data in `data/` and `research/` is private to the repo owner. This README
-> covers setup and the tooling only.
+> ⚠️ The data in `data/` and `research/` is private to the repo owner and is **not**
+> included in this repository. This README covers setup and the tooling only.
+
+## Disclaimer
+
+This is a **personal, educational project**, not affiliated with, endorsed by, or connected
+to 116117, the KBV, KV Sachsen, eTerminservice, or any statutory health insurer. It automates
+interactions with third-party services by reverse-engineering their public web endpoints;
+those endpoints can change or break at any time, and any embedded credentials or tokens may
+be rotated out from under it. Use it **at your own risk** and only for your own personal
+placement search: respect each service's rate limits and Terms of Service, keep the polite
+delays enabled, and don't use it for bulk or commercial scraping. Nothing here is legal or
+medical advice.
 
 ## How it works
 
@@ -89,7 +104,7 @@ uv run therapy autobook             # detect and auto-book a new slot
 
 ```bash
 uv sync          # install/refresh all dependencies into the project venv
-uv run pytest    # run the test suite (283 tests; 1 live test deselected by default)
+uv run pytest    # run the test suite (295 tests; 1 live test deselected by default)
 uv run therapy --help
 ```
 
@@ -182,6 +197,20 @@ uv run therapy termine --code X --plz 04103 --radius 10   # ad-hoc overrides of 
 
 Run any command with `--help` for its full options.
 
+### JSON output
+
+The read/inspect commands accept `--json` to emit a single machine-readable JSON
+document to stdout instead of the formatted table — for scripting and pipelines:
+
+```bash
+uv run therapy status --json | jq '.counts'
+uv run therapy providers --all --json | jq '.[] | {name, email}'
+uv run therapy termine --dry-run --json | jq '.open_slots'
+```
+
+`--json` is available on `status`, `providers`, `log`, `responses`, `callable`,
+`call-list`, `calls`, `termine`, and `autobook`.
+
 ## Safety & privacy notes
 
 - **No double-contacting.** The contact log is keyed by email address — the only
@@ -210,3 +239,7 @@ Everything is pulled by `uv sync`. The mail stack is all standard library:
 | `.env` loading | `python-dotenv` | `uv sync` |
 | Terminal UI (tables, panels, progress) | `rich` | `uv sync` |
 | LLM reply analysis | `openai` (OpenRouter-compatible) + `pydantic` | `uv sync` |
+
+## License
+
+[MIT](LICENSE) © Max Boettinger

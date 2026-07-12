@@ -231,11 +231,26 @@ email and phone tracking coexist without interfering.
 - `calls [--outcome] [--limit]` — recent logged attempts.
 - `status` shows a unified email + phone funnel that covers both channels.
 
+### JSON output (`therapy/jsonout.py`)
+The read/inspect commands accept `--json` to emit one machine-readable JSON document to
+stdout instead of the rich rendering (for scripting/pipelines). `jsonout.py` owns `emit()`,
+row/Provider serializers, and the reusable `json_option` Click decorator; each command
+builds a plain dict/list and branches (`--json` → `emit`, else → `ui.render_*`), so the
+renderers stay untouched. Available on: `status`, `providers`, `log`, `responses`,
+`callable`, `call-list`, `calls`, `termine`, `autobook`.
+
 ### Conventions
-- All user-facing output goes through `therapy/ui.py` (rich) — tables for tabular data,
-  Panels for a single detailed record, Progress/Status for long-running work. Don't add bare
-  `print`/`click.echo` for display; reference Theme style names, not raw colours.
+- All user-facing (human) output goes through `therapy/ui.py` (rich) — tables for tabular
+  data, Panels for a single detailed record, Progress/Status for long-running work. Don't add
+  bare `print`/`click.echo` for display; reference Theme style names, not raw colours.
+  Machine-readable output goes through `therapy/jsonout.py` (`--json`).
 - Modules use `from __future__ import annotations` and modern type hints (`X | None`).
+  `requires-python` is `>=3.11`; avoid 3.12+-only APIs (e.g. use `conn.isolation_level`, not
+  `conn.autocommit`, for manual sqlite transactions).
+- Network TLS is always verified: SMTP STARTTLS and IMAP4_SSL are built with
+  `ssl.create_default_context()` (the stdlib defaults do **not** verify). IMAP SEARCH dates
+  use the explicit English-month formatter in `imap_reader.imap_date`, never locale-dependent
+  `strftime("%b")`.
 - The DB (`data/outreach.db`) and `.env` are gitignored — never commit them.
 - This is real outreach to real people. Default to `--dry-run` / `--test-email` when
   verifying changes; only do a live run when the user explicitly asks.
