@@ -1,16 +1,28 @@
 from __future__ import annotations
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
 from therapy.config import Config
 
+# Seconds to wait on connect and each SMTP command before giving up, so a dead or
+# unresponsive server can never hang the send loop indefinitely.
+SMTP_TIMEOUT = 30.0
+
 
 def connect(config: Config) -> smtplib.SMTP:
-    smtp = smtplib.SMTP(config.smtp_host, config.smtp_port)
+    """Open an authenticated STARTTLS SMTP connection.
+
+    STARTTLS is upgraded with a verifying ``ssl.create_default_context()`` (certificate
+    chain + hostname checked): ``smtplib``'s default context does *not* verify, which would
+    expose the login credentials to a man-in-the-middle. The connect/command timeout keeps
+    an unresponsive server from stalling the run forever.
+    """
+    smtp = smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=SMTP_TIMEOUT)
     smtp.ehlo()
-    smtp.starttls()
+    smtp.starttls(context=ssl.create_default_context())
     smtp.ehlo()
     smtp.login(config.smtp_user, config.smtp_password)
     return smtp

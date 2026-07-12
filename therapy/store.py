@@ -223,12 +223,13 @@ def _migrate_providers_to_uid(conn: sqlite3.Connection) -> None:
 
     old = conn.execute("SELECT * FROM providers").fetchall()
 
-    # Disable Python's implicit transaction management so that our explicit
-    # BEGIN/COMMIT/ROLLBACK has sole control over the transaction.  In legacy
-    # mode Python issues an implicit COMMIT before each DDL statement, which
-    # would make the rename+create+copy+drop non-atomic.
-    old_autocommit = conn.autocommit
-    conn.autocommit = True
+    # Take sole control of the transaction so the whole rename+create+copy+drop is atomic.
+    # With the default ``isolation_level=""`` sqlite3 issues an implicit COMMIT before each
+    # DDL statement, which would break atomicity. Setting ``isolation_level = None`` disables
+    # that implicit management so our explicit BEGIN/COMMIT/ROLLBACK is authoritative. (This
+    # is the 3.11-compatible equivalent of ``conn.autocommit``, which only exists on 3.12+.)
+    old_isolation = conn.isolation_level
+    conn.isolation_level = None
     try:
         conn.execute("BEGIN")
         conn.execute("ALTER TABLE providers RENAME TO providers_legacy")
@@ -271,7 +272,7 @@ def _migrate_providers_to_uid(conn: sqlite3.Connection) -> None:
         conn.execute("ROLLBACK")
         raise
     finally:
-        conn.autocommit = old_autocommit
+        conn.isolation_level = old_isolation
 
 
 def _backfill_contact_uids(conn: sqlite3.Connection) -> None:

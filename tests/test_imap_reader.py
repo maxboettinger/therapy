@@ -1,8 +1,12 @@
 import datetime as dt
+import locale as _locale
+import ssl
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 from therapy.config import ImapConfig
-from therapy.imap_reader import ImapReader, FetchedMessage
+from therapy.imap_reader import ImapReader, FetchedMessage, imap_date
 
 
 @pytest.fixture
@@ -108,3 +112,33 @@ class MalformedDateIMAP(FakeIMAP):
 def test_malformed_internaldate_is_skipped(config):
     with ImapReader(config, imap=MalformedDateIMAP()) as reader:
         assert reader.search_since("INBOX", dt.date(2026, 6, 1)) == []
+
+
+def test_imap_date_is_english_regardless_of_locale():
+    """RFC 3501 SEARCH dates are always English months. strftime('%b') would emit a
+    localized name (e.g. 'Mär' under de_DE) and break the server-side search."""
+    assert imap_date(dt.date(2026, 3, 3)) == "03-Mar-2026"
+    assert imap_date(dt.date(2026, 12, 25)) == "25-Dec-2026"
+
+    try:
+        _locale.setlocale(_locale.LC_TIME, "de_DE.UTF-8")
+    except _locale.Error:
+        pytest.skip("de_DE.UTF-8 locale not available on this host")
+    try:
+        assert imap_date(dt.date(2026, 3, 3)) == "03-Mar-2026"
+    finally:
+        _locale.setlocale(_locale.LC_TIME, "C")
+
+
+def test_connect_uses_verifying_ssl_context_and_timeout(config):
+    """IMAP4_SSL must be constructed with a verifying context and a timeout, or the login
+    credentials are exposed to a MITM and a dead server can hang the scan."""
+    fake = FakeIMAP()
+    with patch("therapy.imap_reader.imaplib.IMAP4_SSL", return_value=fake) as ssl_cls:
+        with ImapReader(config):  # no injected imap -> real constructor path
+            pass
+    context = ssl_cls.call_args.kwargs.get("ssl_context")
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+    assert ssl_cls.call_args.kwargs.get("timeout") is not None

@@ -4,6 +4,7 @@ import datetime as dt
 import email
 import imaplib
 import re
+import ssl
 from dataclasses import dataclass
 from email.header import decode_header, make_header
 from email.message import Message
@@ -11,9 +12,24 @@ from email.utils import getaddresses
 
 from therapy.config import ImapConfig
 
+# Seconds to wait on connect before giving up, so an unresponsive server never hangs a scan.
+IMAP_TIMEOUT = 30.0
+
 # Folders to skip: our own outgoing copies share the reply threading headers.
 _SKIP_FLAGS = {"\\Sent", "\\Drafts"}
 _SKIP_NAMES = {"sent", "drafts", "gesendet", "entwürfe", "entwuerfe"}
+
+# RFC 3501 SEARCH dates are always English three-letter months, independent of the host
+# locale. ``strftime("%b")`` would emit e.g. "Mär" under de_DE and make every search fail.
+_RFC3501_MONTHS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+def imap_date(day: dt.date) -> str:
+    """Format a date as an RFC 3501 SEARCH date (``DD-Mon-YYYY``), locale-independent."""
+    return f"{day.day:02d}-{_RFC3501_MONTHS[day.month - 1]}-{day.year}"
 
 _INTERNALDATE_RE = re.compile(rb'INTERNALDATE "([^"]+)"')
 _LIST_RE = re.compile(rb'\((?P<flags>[^)]*)\) "[^"]*" (?P<name>.+)$')
@@ -41,7 +57,15 @@ class ImapReader:
 
     def __enter__(self) -> ImapReader:
         if self._imap is None:
-            self._imap = imaplib.IMAP4_SSL(self._config.imap_host, self._config.imap_port)
+            # A verifying default context (cert chain + hostname) protects the IMAP login
+            # credentials; imaplib's default context does not verify. Timeout guards against
+            # a hung connect.
+            self._imap = imaplib.IMAP4_SSL(
+                self._config.imap_host,
+                self._config.imap_port,
+                ssl_context=ssl.create_default_context(),
+                timeout=IMAP_TIMEOUT,
+            )
         self._imap.login(self._config.imap_user, self._config.imap_password)
         return self
 
@@ -73,8 +97,7 @@ class ImapReader:
         typ, _ = self._imap.select(folder, readonly=True)  # read-only SELECT -> EXAMINE on the wire
         if typ != "OK":
             return []
-        since_str = since.strftime("%d-%b-%Y")
-        typ, data = self._imap.search(None, "SINCE", since_str)
+        typ, data = self._imap.search(None, "SINCE", imap_date(since))
         if typ != "OK" or not data or not data[0]:
             return []
         out: list[FetchedMessage] = []

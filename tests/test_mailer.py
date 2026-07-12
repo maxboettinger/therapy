@@ -1,8 +1,9 @@
 import smtplib
+import ssl
 from unittest.mock import MagicMock, patch, call
 import pytest
 from therapy.config import Config
-from therapy.mailer import build_message, send_with_retry
+from therapy.mailer import build_message, connect, send_with_retry
 
 
 @pytest.fixture
@@ -21,6 +22,23 @@ def config():
         outreach_db="data/outreach.db",
         email_template="templates/outreach_email.txt",
     )
+
+
+def test_connect_uses_verifying_tls_context_and_timeout(config):
+    """STARTTLS must be upgraded with a verifying context, or the login credentials are
+    exposed to a MITM. A connect timeout must also be set."""
+    fake_smtp = MagicMock(spec=smtplib.SMTP)
+    with patch("therapy.mailer.smtplib.SMTP", return_value=fake_smtp) as smtp_cls:
+        connect(config)
+
+    # A timeout was passed to the SMTP constructor.
+    assert smtp_cls.call_args.kwargs.get("timeout") is not None
+    # starttls was called with a real, verifying SSLContext.
+    context = fake_smtp.starttls.call_args.kwargs.get("context")
+    assert isinstance(context, ssl.SSLContext)
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+    fake_smtp.login.assert_called_once_with(config.smtp_user, config.smtp_password)
 
 
 def test_build_message_sets_required_headers(config):
