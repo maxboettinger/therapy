@@ -1,77 +1,77 @@
 {
-  "commit": "7408616",
+  "commit": "0033768",
   "complexity": {
     "deps_direct": 7,
     "deps_locked": 33,
     "other_lines": 350,
-    "src_branches": 631,
+    "src_branches": 627,
     "src_files": 39,
-    "src_lines": 5047,
+    "src_lines": 5026,
     "test_files": 42,
-    "test_lines": 4296,
+    "test_lines": 4143,
     "tracked_files": 127
   },
   "dirty": true,
   "metrics": {
     "build_s": {
-      "max": 0.71,
-      "median": 0.7,
-      "min": 0.67
+      "max": 0.66,
+      "median": 0.64,
+      "min": 0.63
     },
     "call_list_ms": {
-      "max": 270.49,
-      "median": 214.79,
-      "min": 195.14
+      "max": 246.37,
+      "median": 220.94,
+      "min": 217.05
     },
     "callable_ms": {
-      "max": 243.4,
-      "median": 215.33,
-      "min": 200.08
+      "max": 229.9,
+      "median": 220.05,
+      "min": 211.92
     },
     "coverage_pct": {
-      "max": 86.99,
-      "median": 86.99,
-      "min": 86.99
+      "max": 87.02,
+      "median": 87.02,
+      "min": 87.02
     },
     "ingest_ms": {
-      "max": 352.05,
-      "median": 334.55,
-      "min": 318.05
+      "max": 388.73,
+      "median": 347.16,
+      "min": 335.83
     },
     "peak_rss_mb": {
-      "max": 83.41,
-      "median": 83.41,
-      "min": 83.41
+      "max": 83.36,
+      "median": 83.36,
+      "min": 83.36
     },
     "providers_ms": {
-      "max": 308.84,
-      "median": 284.89,
-      "min": 267.19
+      "max": 332.09,
+      "median": 300.93,
+      "min": 280.04
     },
     "send_dry_run_ms": {
-      "max": 407.53,
-      "median": 362.73,
-      "min": 345.04
+      "max": 382.74,
+      "median": 366.35,
+      "min": 364.58
     },
     "startup_help_ms": {
-      "max": 220.38,
-      "median": 210.26,
-      "min": 189.8
+      "max": 249.87,
+      "median": 213.13,
+      "min": 207.91
     },
     "status_ms": {
-      "max": 227.77,
-      "median": 211.93,
-      "min": 200.59
+      "max": 263.05,
+      "median": 214.59,
+      "min": 210.62
     },
     "test_suite_s": {
-      "max": 1.68,
-      "median": 1.6,
-      "min": 1.56
+      "max": 1.62,
+      "median": 1.59,
+      "min": 1.58
     },
     "wheel_kb": {
-      "max": 81.15,
-      "median": 81.15,
-      "min": 81.15
+      "max": 81.02,
+      "median": 81.02,
+      "min": 81.02
     }
   },
   "platform": "darwin",
