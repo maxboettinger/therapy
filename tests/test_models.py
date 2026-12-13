@@ -1,7 +1,6 @@
 import pytest
 
-from therapy.identity import provider_uid as _uid
-from therapy.models import Provider
+from therapy.models import Provider, normalize_identity_fields, provider_uid as _uid
 
 
 def _record(**overrides):
@@ -143,3 +142,41 @@ def test_from_json_sets_source_116117():
     p = Provider.from_json({"id": "1", "anrede": "Frau", "name": "X"})
     assert p.source == "116117"
     assert p.sources == {"116117": {"id": "1", "anrede": "Frau", "name": "X"}}
+
+
+def _identity_rec(**kw):
+    base = {"name": "Behrens", "vorname": "Andrea", "titel": "Dr. rer. med.",
+            "plz": "04103", "strasse": "An der Verfassungslinde", "hausnummer": "18",
+            "ort": "Leipzig"}
+    base.update(kw)
+    return base
+
+
+def test_normalize_lowercases_and_strips():
+    # titel is intentionally NOT part of the identity tuple.
+    assert normalize_identity_fields(_identity_rec(name="  BEHRENS ")) == (
+        "behrens", "andrea", "04103",
+        "an der verfassungslinde", "18", "leipzig",
+    )
+
+
+def test_uid_ignores_titel_so_sources_unify():
+    # The same therapist appears as "Dr." in 116117 but "Dr. rer. med." in KVS;
+    # titel must not affect identity or the two sources never merge.
+    assert _uid(_identity_rec(titel="Dr.")) == _uid(_identity_rec(titel="Dr. rer. med."))
+
+
+def test_uid_is_stable_and_16_hex_chars():
+    uid = _uid(_identity_rec())
+    assert uid == _uid(_identity_rec(name=" behrens ", ort="LEIPZIG"))
+    assert len(uid) == 16
+    assert all(c in "0123456789abcdef" for c in uid)
+
+
+def test_uid_differs_for_different_people_same_address():
+    assert _uid(_identity_rec()) != _uid(_identity_rec(name="Mueller", vorname="Karl"))
+
+
+def test_uid_handles_missing_fields():
+    # Missing keys are treated as empty, never raising.
+    assert isinstance(_uid({"name": "X"}), str)

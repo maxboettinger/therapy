@@ -110,10 +110,10 @@ def provider_key(rec: dict[str, Any]) -> tuple[str, ...]:
 
     The record's ``id`` is positional and ``distance`` is relative to the query centre,
     so neither identifies a provider across overlapping tiles. Delegates to
-    :func:`therapy.identity.normalize_identity_fields` so the crawler dedupe and the
+    :func:`therapy.models.normalize_identity_fields` so the crawler dedupe and the
     catalogue ``provider_uid`` share one definition of identity.
     """
-    from therapy.identity import normalize_identity_fields
+    from therapy.models import normalize_identity_fields
 
     return normalize_identity_fields(rec)
 

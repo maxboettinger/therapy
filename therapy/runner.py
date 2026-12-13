@@ -4,6 +4,7 @@ import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from rich.text import Text
 
@@ -20,7 +21,19 @@ from therapy.store import (
     select_emailable,
     upsert_providers,
 )
-from therapy.template import load_template, render
+
+
+def load_template(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8")
+
+
+def render(template: str, salutation: str) -> str:
+    """Substitute the ``{anrede}`` placeholder with a ready-made salutation.
+
+    The salutation is produced upstream from structured provider fields
+    (``Provider.salutation``), so this stays a pure string substitution with no parsing.
+    """
+    return template.replace("{anrede}", salutation)
 
 
 @dataclass

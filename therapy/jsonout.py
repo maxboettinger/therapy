@@ -9,13 +9,10 @@ are left untouched; a command simply builds a plain dict/list and branches on th
 from __future__ import annotations
 
 import json
-import sqlite3
 from collections.abc import Callable
 from typing import Any
 
 import click
-
-TypeVarFunc = Callable[..., Any]
 
 
 def emit(obj: Any) -> None:
@@ -27,14 +24,9 @@ def emit(obj: Any) -> None:
     click.echo(json.dumps(obj, ensure_ascii=False, default=str))
 
 
-def row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
-    """Convert a ``sqlite3.Row`` to a plain dict (rows aren't JSON-serializable)."""
-    return {key: row[key] for key in row.keys()}
-
-
 def rows_to_list(rows: Any) -> list[dict[str, Any]]:
     """Convert an iterable of ``sqlite3.Row`` to a list of plain dicts."""
-    return [row_to_dict(r) for r in rows]
+    return [{key: row[key] for key in row.keys()} for row in rows]
 
 
 _PROVIDER_FIELDS = (
@@ -53,7 +45,7 @@ def provider_to_dict(provider: Any) -> dict[str, Any]:
     return {field: getattr(provider, field) for field in _PROVIDER_FIELDS}
 
 
-def json_option(func: TypeVarFunc) -> TypeVarFunc:
+def json_option(func: Callable[..., Any]) -> Callable[..., Any]:
     """Add a ``--json`` flag (stored as the ``output_json`` parameter) to a command."""
     return click.option(
         "--json",
