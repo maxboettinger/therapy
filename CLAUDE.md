@@ -108,7 +108,7 @@ deadline); `ets/parse.py` flattens the response into `Slot`s with a stable `slot
 NEW openings, re-alert if a slot vanished and reappeared); `ets/notify.py` sends a Telegram
 message on new slots. Config: `ETS_CODE`/`ETS_PLZ`/`ETS_LEISTUNGEN`/`ETS_RADIUS` and
 `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env`. Designed for cron; the `ets_slots` table
-is the substrate for the auto-booker (see the Auto-booker section below).
+is read by the auto-booker (see the Auto-booker section below).
 
 ### Auto-booker (`therapy/autobook.py`, `therapy/pi_agent.py`)
 `autobook` extends the poller from notify-only to notify-and-book. `run_autobook` reuses
@@ -217,7 +217,7 @@ DB tables in `data/outreach.db`:
 - `availability` — normalised weekly slots (`kind` telephone/consultation/appointment_only,
   `weekday` 0–6, `start`/`end` HH:MM, `source`); parsed from 116117 `tsz` (typ 07 =
   telephone), KVS weekday text blocks, and email replies by `therapy/availability.py`;
-  populated on ingest and via a one-time backfill; queried (telephone-only) by `callable`.
+  populated on ingest and by `analyze` from email replies; queried (telephone-only) by `callable`.
 - `ets_bookings` — one row per completed auto-booking, keyed by `slot_uid`. Its presence
   permanently disarms `autobook` (the single-use code is spent).
 
