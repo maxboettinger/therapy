@@ -425,7 +425,8 @@ def log_call(
 
 
 def status_counts(conn: sqlite3.Connection) -> dict[str, int]:
-    """Flat integer counts for ``status``: one aggregate query per table, none per provider.
+    """Flat integer counts for ``status``: five queries in total: one aggregate query on each of providers,
+    contact_log and responses, and one select of emails from providers and from contact_log.
 
     ``emailable`` and ``pending`` count distinct normalised inboxes, as ``select_emailable``
     and ``is_sent`` do: pending means no ``sent`` row in the contact log.
