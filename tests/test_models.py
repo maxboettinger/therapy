@@ -63,19 +63,17 @@ def test_from_json_retains_raw_record_losslessly():
     assert p.raw == rec
 
 
-def test_salutation_frau_with_doctor_title():
-    p = Provider.from_json(_record(anrede="Frau", titel="Dr.", name="Behrens"))
-    assert p.salutation == "Sehr geehrte Frau Dr. Behrens,"
-
-
-def test_salutation_herr_without_title():
-    p = Provider.from_json(_record(anrede="Herr", titel="", name="Heller"))
-    assert p.salutation == "Sehr geehrter Herr Heller,"
-
-
-def test_salutation_includes_namezusatz_before_last_name():
-    p = Provider.from_json(_record(anrede="Herr", titel="", name="Merkel", namezusatz="von"))
-    assert p.salutation == "Sehr geehrter Herr von Merkel,"
+@pytest.mark.parametrize("overrides, expected", [
+    pytest.param({"anrede": "Frau", "titel": "Dr.", "name": "Behrens"},
+                 "Sehr geehrte Frau Dr. Behrens,", id="test_salutation_frau_with_doctor_title"),
+    pytest.param({"anrede": "Herr", "titel": "", "name": "Heller"},
+                 "Sehr geehrter Herr Heller,", id="test_salutation_herr_without_title"),
+    pytest.param({"anrede": "Herr", "titel": "", "name": "Merkel", "namezusatz": "von"},
+                 "Sehr geehrter Herr von Merkel,",
+                 id="test_salutation_includes_namezusatz_before_last_name"),
+])
+def test_salutation(overrides, expected):
+    assert Provider.from_json(_record(**overrides)).salutation == expected
 
 
 def test_salutation_raises_on_missing_anrede():
@@ -83,12 +81,12 @@ def test_salutation_raises_on_missing_anrede():
         Provider.from_json(_record(anrede="")).salutation
 
 
-def test_is_emailable_true_when_email_present():
-    assert Provider.from_json(_record(email="a@b.de")).is_emailable is True
-
-
-def test_is_emailable_false_when_email_blank():
-    assert Provider.from_json(_record(email="   ")).is_emailable is False
+@pytest.mark.parametrize("email, expected", [
+    pytest.param("a@b.de", True, id="test_is_emailable_true_when_email_present"),
+    pytest.param("   ", False, id="test_is_emailable_false_when_email_blank"),
+])
+def test_is_emailable(email, expected):
+    assert Provider.from_json(_record(email=email)).is_emailable is expected
 
 
 def test_from_json_handles_missing_optional_coords():
