@@ -3,7 +3,9 @@
 Usage: uv run python bench/bench.py [--runs N] [--out PATH] [--baseline]
 
 Standard library only. Everything runs in a fresh temporary folder with a
-synthetic catalogue; no network, no SMTP, nothing from data/ or .env.
+synthetic catalogue; nothing from data/ or .env. The therapy commands make no
+network calls, but `uv run --with coverage` and `uv build` may download tools
+on a cold cache.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import json
 import os
 import platform
 import resource
+import shutil
 import statistics
 import subprocess
 import sys
@@ -115,9 +118,11 @@ def latency(work: Path, runs: int) -> dict[str, list[float]]:
         for name, args in steps.items():
             seconds = run([therapy, *args], env=env, cwd=work)
             if n == 0 and name in ("providers_ms", "call_list_ms", "callable_ms"):
-                out = subprocess.run([therapy, *args], env=env, cwd=work,
-                                     capture_output=True, text=True).stdout
-                data = json.loads(out)
+                guard = subprocess.run([therapy, *args], env=env, cwd=work,
+                                       capture_output=True, text=True)
+                if guard.returncode != 0:
+                    fail(f"{name}: guard run exited {guard.returncode}\n{guard.stderr}")
+                data = json.loads(guard.stdout)
                 if not (data["providers"] if isinstance(data, dict) else data):
                     fail(f"{name}: {' '.join(args)} returned zero rows; nothing measured")
             samples.setdefault(name, []).append(seconds * 1000)
@@ -129,14 +134,25 @@ def peak_rss_mb() -> float:
     return rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024
 
 
+def clean_env() -> dict[str, str]:
+    """Environment without PYTEST_ADDOPTS, which could select the live tests."""
+    return {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+
+
 def suite_and_build(work: Path, runs: int) -> tuple[list[float], list[float], list[float]]:
     reps = min(3, runs)
-    suite = [run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=ROOT)
-             for _ in range(reps)]
+    suite = [run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                  "-m", "not live"], cwd=ROOT, env=clean_env()) for _ in range(reps)]
     build, wheel = [], []
     for n in range(reps):
         out = work / f"dist{n}"
-        build.append(run(["uv", "build", "--wheel", "--out-dir", str(out)], cwd=ROOT))
+        src = work / f"src{n}"  # fresh copy, so the checkout's build/ is never used
+        src.mkdir()
+        for name in ("pyproject.toml", "README.md", "LICENSE"):
+            shutil.copy2(ROOT / name, src / name)
+        shutil.copytree(ROOT / "therapy", src / "therapy",
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        build.append(run(["uv", "build", "--wheel", "--out-dir", str(out)], cwd=src))
         wheel.append(sum(f.stat().st_size for f in out.glob("*.whl")) / 1024)
     return suite, build, wheel
 
@@ -145,7 +161,7 @@ def coverage_pct(work: Path) -> float:
     data, report = work / "cov.data", work / "cov.json"
     run(["uv", "run", "--with", "coverage", "python", "-m", "coverage", "run", "--branch",
          "--source=therapy", f"--data-file={data}", "-m", "pytest", "-q",
-         "-p", "no:cacheprovider"], cwd=ROOT)
+         "-p", "no:cacheprovider", "-m", "not live"], cwd=ROOT, env=clean_env())
     run(["uv", "run", "--with", "coverage", "python", "-m", "coverage", "json",
          f"--data-file={data}", "-o", str(report)], cwd=ROOT)
     return round(json.loads(report.read_text())["totals"]["percent_covered"], 2)
