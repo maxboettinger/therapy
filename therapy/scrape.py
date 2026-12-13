@@ -31,6 +31,8 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from therapy.models import normalize_identity_fields
+
 logger = logging.getLogger(__name__)
 
 API_URL = "https://arztsuche.116117.de/api/data"
@@ -105,19 +107,6 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
 # --------------------------------------------------------------------------- dedupe
 
 
-def provider_key(rec: dict[str, Any]) -> tuple[str, ...]:
-    """Stable identity for a provider across tiles (name + address, normalised).
-
-    The record's ``id`` is positional and ``distance`` is relative to the query centre,
-    so neither identifies a provider across overlapping tiles. Delegates to
-    :func:`therapy.models.normalize_identity_fields` so the crawler dedupe and the
-    catalogue ``provider_uid`` share one definition of identity.
-    """
-    from therapy.models import normalize_identity_fields
-
-    return normalize_identity_fields(rec)
-
-
 # ----------------------------------------------------------------------------- crawl
 
 # A search backend: (lat, lon, radius_km) -> (records, more_results).
@@ -138,7 +127,6 @@ def crawl_area(
     center_lon: float,
     radius_km: float,
     *,
-    cap: int = CAP,
     min_half_km: float = 0.25,
     margin: float = 1.1,
     safety: float = 0.95,
@@ -153,7 +141,8 @@ def crawl_area(
     ("reach"), so a tile is fully covered iff its farthest corner lies within that reach.
     Tiles that fail this are split into quadrants and recursed; covered tiles are leaves.
     Nodes lying entirely outside ``radius_km`` are pruned unqueried, and results are deduped
-    by :func:`provider_key`.
+    by :func:`therapy.models.normalize_identity_fields`: the record's ``id`` is positional and
+    ``distance`` is relative to the query centre, so only name and address identify a provider.
     """
     stats = stats if stats is not None else CrawlStats()
     found: dict[tuple[str, ...], dict[str, Any]] = {}
@@ -174,7 +163,7 @@ def crawl_area(
         records, more = search(lat, lon, r_km)
         stats.requests += 1
         for rec in records:
-            found.setdefault(provider_key(rec), rec)
+            found.setdefault(normalize_identity_fields(rec), rec)
 
         # Trustworthy coverage: the whole radius when not truncated, else only out to the
         # farthest result we actually received (its 120th-nearest distance).
@@ -223,7 +212,6 @@ class SearchClient:
 
     def __init__(
         self,
-        filters: Iterable[dict[str, Any]] | None = None,
         *,
         delay_range: tuple[float, float] = (2.0, 5.0),
         timeout: float = 30.0,
@@ -231,7 +219,6 @@ class SearchClient:
         sleep: Callable[[float], None] = time.sleep,
         opener: Callable[[urllib.request.Request, float], Any] | None = None,
     ) -> None:
-        self.filters = list(DEFAULT_FILTERS if filters is None else filters)
         self.delay_range = delay_range
         self.timeout = timeout
         self.max_retries = max_retries
@@ -271,7 +258,7 @@ class SearchClient:
             "plz": None,
             "osmId": None,
             "osmType": None,
-            "filterSelections": self.filters,
+            "filterSelections": DEFAULT_FILTERS,
             "locOrigin": "USER_INPUT",
             "searchTrigger": "SEARCH_BTN_MAIN",
             "viaDeeplink": False,

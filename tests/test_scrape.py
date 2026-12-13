@@ -5,7 +5,10 @@ synthetic provider population through a fake search backend (no network).
 """
 
 import base64
+import json
+import urllib.error
 
+from therapy.models import normalize_identity_fields
 from therapy.scrape import (
     CAP,
     SearchClient,
@@ -13,7 +16,6 @@ from therapy.scrape import (
     finalize,
     haversine_m,
     km_per_deg_lon,
-    provider_key,
     req_val_latlon,
     snap_radius_km,
 )
@@ -57,13 +59,13 @@ def test_provider_key_ignores_positional_id_and_distance():
     a = {"id": "1", "distance": 100, "name": "Müller", "vorname": "Anna",
          "strasse": "Hauptstr", "hausnummer": "1", "plz": "04103", "ort": "Leipzig"}
     b = {**a, "id": "57", "distance": 4200}
-    assert provider_key(a) == provider_key(b)
+    assert normalize_identity_fields(a) == normalize_identity_fields(b)
 
 
 def test_provider_key_distinguishes_different_people_same_address():
     a = {"name": "Müller", "vorname": "Anna", "strasse": "Hauptstr", "plz": "04103"}
     b = {"name": "Müller", "vorname": "Beat", "strasse": "Hauptstr", "plz": "04103"}
-    assert provider_key(a) != provider_key(b)
+    assert normalize_identity_fields(a) != normalize_identity_fields(b)
 
 
 # ----------------------------------------------------------------------------- crawl
@@ -151,25 +153,28 @@ def test_finalize_renumbers_and_sorts_by_recomputed_distance():
 
 # ----------------------------------------------------------------------- SearchClient
 
+class FakeResp:
+    def __init__(self, body=b""):
+        self._body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._body
+
+
 
 def test_search_client_generates_token_and_parses(monkeypatch):
     captured = {}
 
-    class FakeResp:
-        def __init__(self, body):
-            self._body = body
-        def __enter__(self):
-            return self
-        def __exit__(self, *a):
-            return False
-        def read(self):
-            return self._body
-
     def fake_open(req, timeout):
         captured["headers"] = {k.lower(): v for k, v in req.header_items()}
         captured["body"] = req.data
-        import json as _j
-        return FakeResp(_j.dumps({"arztPraxisDatas": [{"id": "1"}], "moreResults": True}).encode())
+        return FakeResp(json.dumps({"arztPraxisDatas": [{"id": "1"}], "moreResults": True}).encode())
 
     client = SearchClient(opener=fake_open, sleep=lambda s: None)
     records, more = client.search(51.34, 12.37, 5)
@@ -177,27 +182,19 @@ def test_search_client_generates_token_and_parses(monkeypatch):
     assert more is True and len(records) == 1
     assert "req-val" in captured["headers"]
     assert captured["headers"]["authorization"].startswith("Basic ")
-    import json as _j
-    body = _j.loads(captured["body"])
+    body = json.loads(captured["body"])
     assert body["locType"] == "LATLON" and body["r"] == 5
 
 
 def test_search_client_retries_transient_500_then_succeeds():
-    import urllib.error
-
     calls = {"n": 0}
     ok_body = b'{"arztPraxisDatas": [{"id": "1"}], "moreResults": false}'
-
-    class FakeResp:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return ok_body
 
     def flaky_open(req, timeout):
         calls["n"] += 1
         if calls["n"] == 1:
             raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {}, None)
-        return FakeResp()
+        return FakeResp(ok_body)
 
     client = SearchClient(opener=flaky_open, sleep=lambda s: None, max_retries=4)
     records, more = client.search(51.0, 12.0, 5)
@@ -205,8 +202,6 @@ def test_search_client_retries_transient_500_then_succeeds():
 
 
 def test_search_client_raises_after_exhausting_retries():
-    import urllib.error
-
     def always_500(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {}, None)
 
@@ -222,12 +217,7 @@ def test_search_client_throttles_between_but_not_before_first_call(monkeypatch):
     sleeps = []
     fake_resp_body = b'{"arztPraxisDatas": [], "moreResults": false}'
 
-    class FakeResp:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return fake_resp_body
-
-    client = SearchClient(opener=lambda r, t: FakeResp(), sleep=lambda s: sleeps.append(s))
+    client = SearchClient(opener=lambda r, t: FakeResp(fake_resp_body), sleep=lambda s: sleeps.append(s))
     client.search(51.0, 12.0, 5)
     client.search(51.0, 12.0, 5)
     assert len(sleeps) == 1  # no sleep before the first request, one before the second

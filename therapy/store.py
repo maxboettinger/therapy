@@ -725,10 +725,6 @@ def _write_availability(
     )
 
 
-def count_availability(conn: sqlite3.Connection) -> int:
-    return conn.execute("SELECT COUNT(*) FROM availability").fetchone()[0]
-
-
 _LATEST_ATTEMPT_CTE = """
 WITH latest AS (
     SELECT provider_uid, outcome, attempted_at,
