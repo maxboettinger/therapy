@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from therapy import store
 from therapy.config import EtsConfig, TelegramConfig
 from therapy.ets import client
-from therapy.ets import notify as _notify
-from therapy.ets.notify import format_slots_message as _format
+from therapy.ets.notify import format_slots_message, send_telegram
 from therapy.ets.parse import Slot, extract_slots, slot_identity
 
 Notifier = Callable[[TelegramConfig, str], None]
@@ -40,7 +39,7 @@ def run_check(
     client=client,
     notifier: Notifier | None = None,
 ) -> CheckResult:
-    notifier = notifier or _notify.send_telegram
+    notifier = notifier or send_telegram
     client.login(ets_cfg)  # validate the code; raises EtsError on rejection
     response = client.search(ets_cfg)
     status_text = client.status(ets_cfg)
@@ -70,7 +69,7 @@ def run_check(
 
     did_notify = False
     if notify and to_notify:
-        text = _format(to_notify, status=status_text, booking_url=booking_url(ets_cfg))
+        text = format_slots_message(to_notify, status=status_text, booking_url=booking_url(ets_cfg))
         notifier(telegram_cfg, text)   # may raise EtsError; slots already stored, notified_at stays NULL
         for s in to_notify:
             store.mark_ets_slot_notified(conn, slot_identity(s))

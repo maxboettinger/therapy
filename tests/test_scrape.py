@@ -1,7 +1,6 @@
 """Tests for the adaptive tiling crawler.
 
-The ``req_val_plz`` cases pin the reverse-engineered token algorithm to the two real values
-captured in ``data/request_har.json``; the crawl cases drive :func:`crawl_area` against a
+The crawl cases drive :func:`crawl_area` against a
 synthetic provider population through a fake search backend (no network).
 """
 
@@ -16,29 +15,11 @@ from therapy.scrape import (
     km_per_deg_lon,
     provider_key,
     req_val_latlon,
-    req_val_plz,
     snap_radius_km,
 )
 
 
 # --------------------------------------------------------------------------- req-val
-
-
-def test_req_val_plz_reproduces_captured_token_1():
-    # HAR request at ...:24:57.037 with plz 04103 produced btoa("37300").
-    assert req_val_plz("04103", now_ms=1_700_000_000_037) == "MzczMDA="
-
-
-def test_req_val_plz_reproduces_captured_token_2():
-    # HAR request at ...:31:00.679 with plz 04103 produced btoa("39760").
-    assert req_val_plz("04103", now_ms=1_700_000_000_679) == "Mzk3NjA="
-
-
-def test_req_val_plz_encodes_first_and_last_plz_chars():
-    # Decoded token must start with last char and end with first char of the plz,
-    # which is exactly what the server re-derives and validates.
-    decoded = base64.b64decode(req_val_plz("12345", now_ms=1_700_000_000_111)).decode()
-    assert decoded[0] == "5" and decoded[-1] == "1"
 
 
 def test_req_val_latlon_is_deterministic_for_fixed_clock():
@@ -140,6 +121,13 @@ def test_crawl_dedupes_overlapping_tiles():
     # Force overlap by using a larger radius than the cluster needs.
     found = crawl_area(pop.search, 51.34, 12.37, radius_km=10)
     assert len(found) == 1
+
+
+def test_truncated_page_without_coordinates_does_not_raise():
+    def search(lat, lon, r_km):
+        return [{"id": "1", "name": "NoCoords"}], True
+
+    assert len(crawl_area(search, 51.34, 12.37, radius_km=5)) == 1
 
 
 # --------------------------------------------------------------------------- finalize

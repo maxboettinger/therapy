@@ -13,11 +13,8 @@ The request needs two things a browser supplies and a script must reproduce:
 
 * **Basic auth** — a static credential baked into the SPA (``bdps:fkr493mvg_f``).
 * **``req-val`` header** — lightweight obfuscation the front-end derives from the search
-  position and the current clock (see :func:`req_val_plz` / :func:`req_val_latlon`). The
+  position and the current clock (see :func:`req_val_latlon`). The
   server re-derives it from the request body, so it must match the position we send.
-
-``req_val_plz`` reproduces both values captured in ``data/request_har.json`` exactly, which
-is what the unit tests pin.
 """
 
 from __future__ import annotations
@@ -60,24 +57,6 @@ DEFAULT_FILTERS: list[dict[str, Any]] = [
 # --------------------------------------------------------------------------- req-val
 
 
-def _b64(text: str) -> str:
-    return base64.b64encode(text.encode()).decode()
-
-
-def _now_ms() -> int:
-    return int(time.time() * 1000)
-
-
-def req_val_plz(plz: str, *, now_ms: int | None = None) -> str:
-    """Reproduce the SPA's ``cOP`` token for a PLZ/OSM search position.
-
-    ``btoa(plz[-1] + ms[-1] + ms[-2] + ms[-3] + plz[0])`` where ``ms`` is the current epoch
-    in milliseconds. Verified against the two tokens captured in the HAR.
-    """
-    ms = str(_now_ms() if now_ms is None else now_ms)
-    return _b64(plz[-1] + ms[-1] + ms[-2] + ms[-3] + plz[0])
-
-
 def req_val_latlon(lat: float, lon: float, *, now_ms: int | None = None) -> str:
     """Reproduce the SPA's ``cLL`` token for a coordinate search position.
 
@@ -86,15 +65,15 @@ def req_val_latlon(lat: float, lon: float, *, now_ms: int | None = None) -> str:
     """
     lat += 1.1
     lon += 2.3
-    ms = str(_now_ms() if now_ms is None else now_ms)
+    ms = str(int(time.time() * 1000) if now_ms is None else now_ms)
     lat_s, lon_s = str(lat), str(lon)
     lat_int, _, lat_frac = lat_s.partition(".")
     lon_int, _, lon_frac = lon_s.partition(".")
     a = lat_int[-1]
     n = lat_frac[0] if lat_frac else "0"
-    l = lon_int[-1]
+    lon_digit = lon_int[-1]
     c = lon_frac[0] if lon_frac else "0"
-    return _b64(a + ms[-1] + l + ms[-2] + n + ms[-3] + c)
+    return base64.b64encode((a + ms[-1] + lon_digit + ms[-2] + n + ms[-3] + c).encode()).decode()
 
 
 # ------------------------------------------------------------------------- geometry
@@ -201,9 +180,12 @@ def crawl_area(
         # farthest result we actually received (its 120th-nearest distance).
         if more and records:
             reach_km = max(
-                haversine_m(lat, lon, rec["lat"], rec["lon"]) / 1000
-                for rec in records
-                if rec.get("lat") is not None and rec.get("lon") is not None
+                (
+                    haversine_m(lat, lon, rec["lat"], rec["lon"]) / 1000
+                    for rec in records
+                    if rec.get("lat") is not None and rec.get("lon") is not None
+                ),
+                default=float(r_km),
             )
         else:
             reach_km = float(r_km)

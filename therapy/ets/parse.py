@@ -44,11 +44,13 @@ def _extract_from_praxen_map(praxen: dict) -> list[Slot]:
         for s in raw_slots:
             if not isinstance(s, dict):
                 continue
+            slot_datetime = _first(s, _DATETIME_KEYS)
+            termin_typ = _first(s, _TYPE_KEYS)
             out.append(Slot(
                 praxis_name=str(name),
                 bsnr=str(bsnr) if bsnr is not None else None,
-                slot_datetime=(_first(s, _DATETIME_KEYS) and str(_first(s, _DATETIME_KEYS))),
-                termin_typ=(_first(s, _TYPE_KEYS) and str(_first(s, _TYPE_KEYS))),
+                slot_datetime=(slot_datetime and str(slot_datetime)),
+                termin_typ=(termin_typ and str(termin_typ)),
                 raw=s,
             ))
     return out
