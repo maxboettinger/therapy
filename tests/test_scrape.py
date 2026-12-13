@@ -132,6 +132,23 @@ def test_truncated_page_without_coordinates_does_not_raise():
     assert len(crawl_area(search, 51.34, 12.37, radius_km=5)) == 1
 
 
+def test_truncated_page_without_coordinates_is_subdivided():
+    # Root page is truncated and has no usable coordinates, so its reach is unknown: the
+    # tile must be split, and a provider only a child tile returns must be found.
+    calls = []
+    child = {"id": "2", "name": "OnlyChild", "lat": 51.34, "lon": 12.37}
+
+    def search(lat, lon, r_km):
+        calls.append(r_km)
+        if len(calls) == 1:
+            return [{"id": "1", "name": "NoCoords"}], True
+        return [child], False
+
+    found = crawl_area(search, 51.34, 12.37, radius_km=5)
+    assert len(calls) > 1
+    assert child in found
+
+
 # --------------------------------------------------------------------------- finalize
 
 

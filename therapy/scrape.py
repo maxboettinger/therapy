@@ -174,7 +174,7 @@ def crawl_area(
                     for rec in records
                     if rec.get("lat") is not None and rec.get("lon") is not None
                 ),
-                default=float(r_km),
+                default=0.0,
             )
         else:
             reach_km = float(r_km)
