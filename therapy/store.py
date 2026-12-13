@@ -283,13 +283,15 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Ups
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
 
-    stored = {
-        r["provider_uid"]: provider_from_row(r)
-        for r in conn.execute("SELECT * FROM providers").fetchall()
-    }
-    emailable_before = _count_inboxes(stored.values())
-    new = updated = unchanged = 0
+    # Take the write lock before the snapshot: another import cannot commit in between.
+    conn.execute("BEGIN IMMEDIATE")
     with conn:
+        stored = {
+            r["provider_uid"]: provider_from_row(r)
+            for r in conn.execute("SELECT * FROM providers").fetchall()
+        }
+        emailable_before = _count_inboxes(stored.values())
+        new = updated = unchanged = 0
         for incoming in providers:
             existing = stored.get(incoming.provider_uid)
             if existing is not None:

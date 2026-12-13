@@ -580,6 +580,52 @@ def test_reopen_backfills_provider_uid_for_recorded_response(tmp_path):
         c.close()
 
 
+def test_upsert_holds_write_lock_before_reading_catalogue(tmp_path):
+    """A second connection cannot commit between A's catalogue snapshot and A's writes."""
+    import sqlite3
+
+    db = str(tmp_path / "race.db")
+    a = store.init_db(db)
+    b = sqlite3.connect(db, timeout=0)
+    b.row_factory = sqlite3.Row
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+    })
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tel": "0341 999", "leistungen": ["VT Erwachsene"],
+    })
+    assert p116.provider_uid == pkvs.provider_uid
+
+    # B tries its KVS import at A's first provider write; A must already hold the lock.
+    b_outcome = []
+
+    def import_from_b(statement):
+        if statement.lstrip().startswith("INSERT INTO providers") and not b_outcome:
+            try:
+                b_outcome.append(store.upsert_providers(b, [pkvs]))
+            except sqlite3.OperationalError as exc:
+                b_outcome.append(exc)
+
+    a.set_trace_callback(import_from_b)
+    store.upsert_providers(a, [p116])
+    a.set_trace_callback(None)
+
+    assert isinstance(b_outcome[0], sqlite3.OperationalError)
+    assert "locked" in str(b_outcome[0])
+
+    stats = store.upsert_providers(b, [pkvs])
+    assert (stats.new, stats.updated) == (0, 1)
+    row = a.execute("SELECT * FROM providers").fetchone()
+    assert set(row["source"].split(",")) == {"116117", "kvs"}
+    assert row["tel"] == "0341 999"
+    a.close()
+    b.close()
+
+
 def test_upsert_rolls_back_when_availability_write_fails(tmp_path):
     db = str(tmp_path / "rollback.db")
     tsz = [{"d": "2026-06-29", "typTsz": [
@@ -600,24 +646,26 @@ def test_upsert_rolls_back_when_availability_write_fails(tmp_path):
 
     before = snapshot(conn)
     assert before[1], "seed must have availability slots"
+    # The failure hits the second provider, after the first provider and its slots are written.
+    newcomer = _provider(2, email="b@x.de", tsz=tsz)
+    changed = _provider(1, email="a@x.de", tsz=tsz, tel="0341 999")
     conn.execute(
         "CREATE TRIGGER fail_availability BEFORE INSERT ON availability "
+        f"WHEN NEW.provider_uid = '{seeded.provider_uid}' "
         "BEGIN SELECT RAISE(ABORT, 'availability write failed'); END"
     )
     conn.commit()
 
-    changed = _provider(1, email="a@x.de", tsz=tsz, tel="0341 999")
-    newcomer = _provider(2, email="b@x.de")
     with pytest.raises(Exception, match="availability write failed"):
-        store.upsert_providers(conn, [changed, newcomer])
-    conn.close()
+        store.upsert_providers(conn, [newcomer, changed])
 
-    reopened = store.init_db(db)
-    assert snapshot(reopened) == before
-    assert reopened.execute(
-        "SELECT COUNT(*) FROM providers WHERE provider_uid=?", (newcomer.provider_uid,)
-    ).fetchone()[0] == 0
-    reopened.close()
+    assert not conn.in_transaction
+    assert snapshot(conn) == before
+    for table in ("providers", "availability"):
+        assert conn.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE provider_uid=?", (newcomer.provider_uid,)
+        ).fetchone()[0] == 0
+    conn.close()
 
 
 def test_new_slot_returns_true_then_false_when_seen_again(conn):
