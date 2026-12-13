@@ -31,15 +31,11 @@ def _no_slot_payload():
 NONE_BOOKED = "Sie haben bisher noch keine Termine gebucht. Bis 06.07.2026 ..."
 
 
-def _conn(tmp_path):
-    return store.init_db(str(tmp_path / "t.db"))
-
-
-def test_no_new_slots_stays_silent_no_pi(tmp_path):
+def test_no_new_slots_stays_silent_no_pi(conn):
     notes = []
     pi_calls = []
     res = run_autobook(
-        ETS, TG, _conn(tmp_path), dry_run=False,
+        ETS, TG, conn, dry_run=False,
         client=FakeClient(_no_slot_payload(), NONE_BOOKED),
         pi_runner=lambda slot, url: (pi_calls.append(1) or PiResult("SUCCESS", "", None, None, None)),
         notifier=lambda cfg, text: notes.append(text),
@@ -50,11 +46,11 @@ def test_no_new_slots_stays_silent_no_pi(tmp_path):
     assert notes == []                          # Telegram only speaks on a found slot
 
 
-def test_already_booked_stays_silent_skips_pi(tmp_path):
+def test_already_booked_stays_silent_skips_pi(conn):
     notes = []
     pi_calls = []
     res = run_autobook(
-        ETS, TG, _conn(tmp_path), dry_run=False,
+        ETS, TG, conn, dry_run=False,
         client=FakeClient(_one_slot_payload(), "Sie haben einen Termin gebucht am 10.07."),
         pi_runner=lambda slot, url: (pi_calls.append(1) or PiResult("SUCCESS", "", None, None, None)),
         notifier=lambda cfg, text: notes.append(text),
@@ -65,10 +61,10 @@ def test_already_booked_stays_silent_skips_pi(tmp_path):
     assert notes == []                          # disarmed state no longer pings
 
 
-def test_dry_run_no_slots_stays_silent(tmp_path):
+def test_dry_run_no_slots_stays_silent(conn):
     notes = []
     res = run_autobook(
-        ETS, TG, _conn(tmp_path), dry_run=True,
+        ETS, TG, conn, dry_run=True,
         client=FakeClient(_no_slot_payload(), NONE_BOOKED),
         pi_runner=lambda slot, url: PiResult("SUCCESS", "", None, None, None),
         notifier=lambda cfg, text: notes.append(text),
@@ -77,8 +73,7 @@ def test_dry_run_no_slots_stays_silent(tmp_path):
     assert notes == []                          # dry-run never pings Telegram
 
 
-def test_new_slot_success_records_booking_and_notifies(tmp_path):
-    conn = _conn(tmp_path)
+def test_new_slot_success_records_booking_and_notifies(conn):
     notes = []
     res = run_autobook(
         ETS, TG, conn, dry_run=False,
@@ -99,8 +94,7 @@ def test_new_slot_success_records_booking_and_notifies(tmp_path):
     assert res2.already_booked is True
 
 
-def test_new_slot_pi_failure_notifies_with_url_no_record(tmp_path):
-    conn = _conn(tmp_path)
+def test_new_slot_pi_failure_notifies_with_url_no_record(conn):
     notes = []
     res = run_autobook(
         ETS, TG, conn, dry_run=False,
@@ -113,8 +107,7 @@ def test_new_slot_pi_failure_notifies_with_url_no_record(tmp_path):
     assert any("❌" in n and "http" in n for n in notes)
 
 
-def test_dry_run_touches_nothing(tmp_path):
-    conn = _conn(tmp_path)
+def test_dry_run_touches_nothing(conn):
     pi_calls = []
     res = run_autobook(
         ETS, TG, conn, dry_run=True,
@@ -131,10 +124,9 @@ def test_dry_run_touches_nothing(tmp_path):
 # --- Fix 1 behavioral test --------------------------------------------------------
 
 
-def test_pi_runner_crash_still_notifies_failure_url(tmp_path):
+def test_pi_runner_crash_still_notifies_failure_url(conn):
     """If pi_runner raises unexpectedly, run_autobook must not raise and must send ❌ + URL."""
     from therapy.ets.check import booking_url
-    conn = _conn(tmp_path)
     notes = []
     url = booking_url(ETS)
 

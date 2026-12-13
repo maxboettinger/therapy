@@ -6,10 +6,6 @@ from therapy import store
 from therapy.models import Provider
 
 
-def _db(tmp_path):
-    return store.init_db(str(tmp_path / "c.db"))
-
-
 def _provider(conn, name, tel="0341 1", **ov):
     rec = {"id": None, "anrede": "Frau", "name": name, "vorname": ov.get("vorname", "A"),
            "tel": tel, "plz": "04103", "strasse": ov.get("strasse", "Hauptstr"),
@@ -19,8 +15,7 @@ def _provider(conn, name, tel="0341 1", **ov):
     return p
 
 
-def test_call_list_uncontacted_first_then_named(tmp_path):
-    conn = _db(tmp_path)
+def test_call_list_uncontacted_first_then_named(conn):
     a = _provider(conn, "Behrens", hausnummer="1")
     _provider(conn, "Albrecht", hausnummer="2")
     store.log_call(conn, a.provider_uid, "no_answer")  # a is contacted
@@ -33,8 +28,7 @@ def test_call_list_uncontacted_first_then_named(tmp_path):
     conn.close()
 
 
-def test_phone_outcome_counts_uses_latest(tmp_path):
-    conn = _db(tmp_path)
+def test_phone_outcome_counts_uses_latest(conn):
     a = _provider(conn, "Behrens")
     store.log_call(conn, a.provider_uid, "no_answer")
     store.log_call(conn, a.provider_uid, "reached_appointment")  # later wins
@@ -42,8 +36,7 @@ def test_phone_outcome_counts_uses_latest(tmp_path):
     conn.close()
 
 
-def test_counts_with_and_without_phone(tmp_path):
-    conn = _db(tmp_path)
+def test_counts_with_and_without_phone(conn):
     _provider(conn, "Behrens", tel="0341 1")
     _provider(conn, "NoPhone", tel="", hausnummer="9")
     assert store.status_counts(conn)["with_phone"] == 1
@@ -51,16 +44,14 @@ def test_counts_with_and_without_phone(tmp_path):
     conn.close()
 
 
-def test_callable_targets_matches_name_and_phone_incl_phone_only(tmp_path):
-    conn = _db(tmp_path)
+def test_callable_targets_matches_name_and_phone_incl_phone_only(conn):
     _provider(conn, "Behrens", tel="0341 2535847")
     assert [p.name for p in store.callable_targets(conn, "behrens")] == ["Behrens"]
     assert [p.name for p in store.callable_targets(conn, "2535847")] == ["Behrens"]
     conn.close()
 
 
-def test_recent_attempts_orders_and_filters(tmp_path):
-    conn = _db(tmp_path)
+def test_recent_attempts_orders_and_filters(conn):
     a = _provider(conn, "Behrens")
     store.log_call(conn, a.provider_uid, "no_answer")
     store.log_call(conn, a.provider_uid, "reached_full")
@@ -70,8 +61,7 @@ def test_recent_attempts_orders_and_filters(tmp_path):
     conn.close()
 
 
-def test_log_call_inserts_attempt(tmp_path):
-    conn = _db(tmp_path)
+def test_log_call_inserts_attempt(conn):
     store.log_call(conn, "uid1", "reached_appointment", note="intake 7 July")
     row = conn.execute("SELECT * FROM contact_attempts").fetchone()
     assert row["provider_uid"] == "uid1"
@@ -82,8 +72,7 @@ def test_log_call_inserts_attempt(tmp_path):
     conn.close()
 
 
-def test_log_call_rejects_unknown_outcome(tmp_path):
-    conn = _db(tmp_path)
+def test_log_call_rejects_unknown_outcome(conn):
     with pytest.raises(ValueError):
         store.log_call(conn, "uid1", "not_a_real_outcome")
     conn.close()

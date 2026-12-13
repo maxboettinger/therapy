@@ -35,13 +35,6 @@ def _provider(praxis_id, email="", name=None, **overrides):
     return Provider.from_json(rec)
 
 
-@pytest.fixture
-def conn(tmp_path):
-    c = store.init_db(str(tmp_path / "outreach.db"))
-    yield c
-    c.close()
-
-
 def test_init_db_creates_both_tables(conn):
     names = {
         r[0]
