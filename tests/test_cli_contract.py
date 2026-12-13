@@ -23,11 +23,13 @@ def _param(p: click.Parameter) -> dict:
         "multiple": p.multiple,
         "nargs": p.nargs,
         "default": repr(p.default),
+        "envvar": p.envvar,
     }
     if isinstance(p.type, click.Choice):
         info["choices"] = list(p.type.choices)
     if isinstance(p, click.Option):
         info["is_flag"] = p.is_flag
+        info["flag_value"] = repr(p.flag_value)
     return info
 
 
