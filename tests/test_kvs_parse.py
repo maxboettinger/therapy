@@ -1,7 +1,10 @@
 # tests/test_kvs_parse.py
 from pathlib import Path
 
+import pytest
+
 from therapy.kvs.parse import merge_list_and_detail, parse_detail, parse_list_rows
+from therapy.kvs.scrape import ALLOWED_RADII, build_kvs_payload, scrape_kvs
 
 FIXTURES = Path(__file__).parent / "fixtures" / "kvs"
 
@@ -73,3 +76,21 @@ def test_merge_prefers_list_name_split_and_marks_source():
     assert rec["name"] == "Behrens" and rec["vorname"] == "Andrea"
     assert rec["strasse"] == "An der Verfassungslinde"
     assert rec["leistungen"]  # preserved from detail
+
+
+def test_allowed_radii_exact():
+    assert ALLOWED_RADII == ("-SAXONY-", "3", "5", "10", "15", "20", "25", "30", "50")
+
+
+def test_scrape_kvs_rejects_radius_1():
+    """radius='1' is not in ALLOWED_RADII — must raise ValueError before any browser launch."""
+    with pytest.raises(ValueError, match="radius must be one of"):
+        scrape_kvs("04103", "1")
+
+
+@pytest.mark.parametrize("recs", [
+    pytest.param([{"source": "kvs", "name": "Behrens"}], id="wraps_records_with_source"),
+    pytest.param([], id="empty"),
+])
+def test_build_kvs_payload(recs):
+    assert build_kvs_payload(recs) == {"source": "kvs", "providers": recs}
