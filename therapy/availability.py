@@ -86,7 +86,6 @@ def _parse_weekday_block(text: str, kind: str) -> list[Slot]:
     if not text:
         return []
     out: list[Slot] = []
-    # Split into (weekday, segment) pieces by the weekday tokens.
     parts = _DAY_TOKEN.split(text)
     # parts = ['', 'Montag', ' 09:00-12:00 Uhr 13:00 ...', 'Dienstag', ' ...', ...]
     for i in range(1, len(parts) - 1, 2):

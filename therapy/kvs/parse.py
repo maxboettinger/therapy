@@ -1,4 +1,3 @@
-# therapy/kvs/parse.py
 from __future__ import annotations
 
 import re
@@ -78,7 +77,6 @@ def _ort_from_row(tr: Tag) -> str:
         bold = cell.find("span", class_="bold")
         if bold:
             return _text(bold)
-        # Fallback: parse PLZ+city from the column text
         text = _text(cell)
         m = re.search(r"\b\d{5}\s+([A-ZÄÖÜ][\wäöüß .-]+)", text)
         return m.group(1).strip() if m else ""
