@@ -6,11 +6,11 @@ from pathlib import Path
 import click
 
 from therapy import ui
-from therapy.ingest import apply_providers_to_db, load_providers
+from therapy.cli.scrape import import_saved_file
+from therapy.ingest import apply_providers_to_db
 from therapy.kvs.scrape import ALLOWED_RADII, build_kvs_payload, scrape_kvs
 
 DEFAULT_OUT = "data/kvs/kvs_results.json"
-DEFAULT_DB = "data/outreach.db"
 
 
 @click.command(name="scrape-kvs")
@@ -23,20 +23,17 @@ DEFAULT_DB = "data/outreach.db"
 @click.option("--delay", nargs=2, type=float, default=(2.0, 5.0), metavar="MIN MAX",
               help="Randomised delay (seconds) between detail-page loads.")
 @click.option("--dry-run", is_flag=True, help="Print the plan; launch no browser.")
-@click.option("--db", default=DEFAULT_DB, envvar="OUTREACH_DB", show_default=True,
+@click.option("--db", default="data/outreach.db", envvar="OUTREACH_DB", show_default=True,
               help="SQLite database to import into.")
 @click.option("--no-db", is_flag=True, help="Write the JSON file but do not import into the database.")
 def scrape_kvs_cmd(plz: str, radius: str, out: str, headless: bool, delay: tuple[float, float],
                    dry_run: bool, db: str, no_db: bool) -> None:
     """Crawl KV-Sachsen psychotherapists for an area into a KVS JSON file (no sending)."""
-    plan = ui.Table.grid(padding=(0, 2))
-    plan.add_column(style="label", justify="right")
-    plan.add_column()
-    plan.add_row("PLZ", plz)
-    plan.add_row("Umkreis", f"{radius} km")
-    plan.add_row("Output", str(out))
-    ui.console.print(ui.Panel(plan, title="kvs crawl plan", border_style="info",
-                              box=ui.box.ROUNDED, expand=False))
+    ui.console.print(ui.kv_panel("kvs crawl plan", [
+        ("PLZ", plz),
+        ("Umkreis", f"{radius} km"),
+        ("Output", out),
+    ], "info"))
     if dry_run:
         ui.info("Dry run: no browser launched.")
         return
@@ -59,16 +56,4 @@ def scrape_kvs_cmd(plz: str, radius: str, out: str, headless: bool, delay: tuple
         encoding="utf-8",
     )
     ui.success(f"Scraped {len(records)} KVS providers into {out_path}.")
-    if no_db:
-        ui.info(f"Skipped DB import (--no-db). Run `therapy ingest {out_path}` to import later.")
-        return
-    try:
-        providers = load_providers(str(out_path))
-        stats = apply_providers_to_db(providers, db)
-    except Exception as e:  # noqa: BLE001 — file is safe on disk; surface and let user recover
-        ui.print_error(
-            f"Scrape saved to {out_path} but the DB import failed: {e}",
-            hint=f"Recover with: therapy ingest {out_path}",
-        )
-        raise SystemExit(1)
-    ui.render_import_summary(stats, db_path=db)
+    import_saved_file(out_path, db, no_db, apply_providers_to_db)

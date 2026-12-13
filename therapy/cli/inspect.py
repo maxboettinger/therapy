@@ -40,13 +40,7 @@ def status(db: str, output_json: bool) -> None:
         return
     ui.render_status(counts, outcomes)
     if by_source:
-        grid = ui.Table.grid(padding=(0, 2))
-        grid.add_column(style="label", justify="right")
-        grid.add_column()
-        for src, n in sorted(by_source.items()):
-            grid.add_row(src, str(n))
-        ui.console.print(ui.Panel(grid, title="providers by source", border_style="info",
-                                  box=ui.box.ROUNDED, expand=False))
+        ui.console.print(ui.kv_panel("providers by source", sorted(by_source.items()), "info"))
     if with_phone:
         ui.render_phone_status(with_phone, uncontacted_phone, phone_outcomes)
 
@@ -88,10 +82,4 @@ def providers(db: str, search: str | None, emailable: bool, limit: int | None, o
         return
     ui.render_providers(results)
     if by_source:
-        grid = ui.Table.grid(padding=(0, 2))
-        grid.add_column(style="label", justify="right")
-        grid.add_column()
-        for src, n in sorted(by_source.items()):
-            grid.add_row(src, str(n))
-        ui.console.print(ui.Panel(grid, title="providers by source", border_style="info",
-                                  box=ui.box.ROUNDED, expand=False))
+        ui.console.print(ui.kv_panel("providers by source", sorted(by_source.items()), "info"))

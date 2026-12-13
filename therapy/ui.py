@@ -9,7 +9,7 @@ lazily: output is captured under Click's ``CliRunner`` and plain when piped.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -154,6 +154,14 @@ def _kv_grid() -> Table:
     grid.add_column(style="label", justify="right")
     grid.add_column()
     return grid
+
+
+def kv_panel(title: str, rows: Sequence[tuple[str, object]], style: str) -> Panel:
+    """A label/value grid in a rounded panel; plain values are shown literally, never as markup."""
+    grid = _kv_grid()
+    for label, value in rows:
+        grid.add_row(label, value if isinstance(value, Text) else _txt(value))
+    return Panel(grid, title=title, border_style=style, box=box.ROUNDED, expand=False)
 
 
 def _name(*parts: Any) -> str:

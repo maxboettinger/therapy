@@ -31,14 +31,11 @@ def log_call_cmd(search: str, outcome: str, note: str | None, db: str) -> None:
 
 
 def _disambiguate(matches: list[Provider]) -> Provider:
-    grid = ui.Table.grid(padding=(0, 2))
-    grid.add_column(style="label", justify="right")
-    grid.add_column()
+    rows = []
     for i, p in enumerate(matches, start=1):
         label = ", ".join(x for x in (p.full_last_name, p.vorname) if x)
         loc = " ".join(x for x in (str(p.plz or "").strip(), p.ort or "") if x)
-        grid.add_row(str(i), ui.Text(f"{label}  {p.tel or ''}  {loc}", style="value"))
-    ui.console.print(ui.Panel(grid, title="multiple matches", border_style="info",
-                              box=ui.box.ROUNDED, expand=False))
+        rows.append((str(i), ui.Text(f"{label}  {p.tel or ''}  {loc}", style="value")))
+    ui.console.print(ui.kv_panel("multiple matches", rows, "info"))
     idx = click.prompt("Which provider? (number)", type=click.IntRange(1, len(matches)))
     return matches[idx - 1]
