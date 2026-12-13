@@ -1,7 +1,5 @@
-import os
 import pytest
 from therapy.config import (
-    Config,
     load_config,
     ImapConfig,
     AnalysisConfig,

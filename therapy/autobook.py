@@ -10,18 +10,10 @@ from therapy.config import EtsConfig, TelegramConfig
 from therapy.ets import client as _client
 from therapy.ets.check import booking_url, run_check
 from therapy.ets.parse import Slot, slot_identity
+from therapy.pi_agent import PiResult
 
 if TYPE_CHECKING:
     from therapy.ets.check import CheckResult
-
-
-@dataclass(frozen=True)
-class PiResult:
-    status: str                  # "SUCCESS" | "FAILED" | "ABORTED"
-    detail: str
-    practice: str | None
-    slot: str | None
-    screenshot: str | None
 
 
 @dataclass(frozen=True)

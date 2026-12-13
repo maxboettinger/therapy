@@ -6,7 +6,6 @@ synthetic provider population through a fake search backend (no network).
 """
 
 import base64
-import math
 
 from therapy.scrape import (
     CAP,

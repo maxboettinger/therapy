@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 
 from therapy import store
 from therapy.autobook import PiResult, run_autobook

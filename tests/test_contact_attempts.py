@@ -22,7 +22,7 @@ def _provider(conn, name, tel="0341 1", **ov):
 def test_call_list_uncontacted_first_then_named(tmp_path):
     conn = _db(tmp_path)
     a = _provider(conn, "Behrens", hausnummer="1")
-    b = _provider(conn, "Albrecht", hausnummer="2")
+    _provider(conn, "Albrecht", hausnummer="2")
     store.log_call(conn, a.provider_uid, "no_answer")  # a is contacted
     rows = store.call_list_rows(conn)
     # uncontacted (Albrecht) first; contacted (Behrens) after, carrying its outcome

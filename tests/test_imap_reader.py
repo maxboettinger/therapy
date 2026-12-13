@@ -1,7 +1,7 @@
 import datetime as dt
 import locale as _locale
 import ssl
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
