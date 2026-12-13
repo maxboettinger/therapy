@@ -1,0 +1,81 @@
+{
+  "commit": "25cba0c",
+  "complexity": {
+    "deps_direct": 7,
+    "deps_locked": 33,
+    "other_lines": 116,
+    "src_branches": 662,
+    "src_files": 43,
+    "src_lines": 5367,
+    "test_files": 49,
+    "test_lines": 4544,
+    "tracked_files": 135
+  },
+  "dirty": true,
+  "metrics": {
+    "build_s": {
+      "max": 0.72,
+      "median": 0.65,
+      "min": 0.64
+    },
+    "call_list_ms": {
+      "max": 473.1,
+      "median": 463.84,
+      "min": 448.84
+    },
+    "callable_ms": {
+      "max": 472.36,
+      "median": 456.98,
+      "min": 441.77
+    },
+    "coverage_pct": {
+      "max": 87.49,
+      "median": 87.49,
+      "min": 87.49
+    },
+    "ingest_ms": {
+      "max": 1523.74,
+      "median": 1389.15,
+      "min": 1351.26
+    },
+    "peak_rss_mb": {
+      "max": 113.2,
+      "median": 113.2,
+      "min": 113.2
+    },
+    "providers_ms": {
+      "max": 540.5,
+      "median": 532.33,
+      "min": 521.83
+    },
+    "send_dry_run_ms": {
+      "max": 631.22,
+      "median": 613.99,
+      "min": 602.19
+    },
+    "startup_help_ms": {
+      "max": 462.31,
+      "median": 454.61,
+      "min": 443.21
+    },
+    "status_ms": {
+      "max": 555.97,
+      "median": 534.09,
+      "min": 526.84
+    },
+    "test_suite_s": {
+      "max": 1.78,
+      "median": 1.75,
+      "min": 1.74
+    },
+    "wheel_kb": {
+      "max": 83.36,
+      "median": 83.36,
+      "min": 83.36
+    }
+  },
+  "platform": "darwin",
+  "python": "3.14.11",
+  "runs": 10,
+  "schema": 1
+}
