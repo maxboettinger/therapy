@@ -272,52 +272,53 @@ def _classification_key(p: Provider) -> str:
 def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> UpsertStats:
     """Insert or refresh providers keyed by ``provider_uid``. Never deletes.
 
-    For each incoming provider, any existing DB row is fetched, reconstructed as a
-    ``Provider``, and merged with the incoming record using the same ``merge_providers``
-    logic used during in-memory ingest.  The result is written back, so sources accumulate
-    whether files are ingested together or in separate ``ingest`` invocations.
+    For each incoming provider, any existing DB row is reconstructed as a ``Provider`` and
+    merged with the incoming record using the same ``merge_providers`` logic used during
+    in-memory ingest.  The result is written back, so sources accumulate whether files are
+    ingested together or in separate ``ingest`` invocations.
     ``first_seen_at`` is always preserved; ``last_seen_at``/``last_synced_at`` refresh.
 
-    After committing, availability slots are derived from each merged provider and written
-    via ``replace_availability`` so the ``availability`` table always reflects stored data.
+    Providers and their availability slots are written in one transaction: an exception
+    leaves the database as it was before the call.
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
 
-    emailable_before = len(emailable_providers(conn))
+    stored = {
+        r["provider_uid"]: provider_from_row(r)
+        for r in conn.execute("SELECT * FROM providers").fetchall()
+    }
+    emailable_before = _count_inboxes(stored.values())
     new = updated = unchanged = 0
-    merged_list: list[Provider] = []
-    for incoming in providers:
-        existing_row = conn.execute(
-            "SELECT * FROM providers WHERE provider_uid=?", (incoming.provider_uid,)
-        ).fetchone()
-        if existing_row is not None:
-            existing = provider_from_row(existing_row)
-            # incoming first: for same-source re-scrapes the fresher incoming data wins (and
-            # _merge_pair still picks 116117 as base by source name for cross-source merges).
-            # This ordering also drives the unchanged-vs-updated classification just below.
-            merged = merge_providers([incoming, existing])[0]
-            if _classification_key(merged) == _classification_key(existing):
-                unchanged += 1
+    with conn:
+        for incoming in providers:
+            existing = stored.get(incoming.provider_uid)
+            if existing is not None:
+                # incoming first: for same-source re-scrapes the fresher incoming data wins
+                # (and _merge_pair still picks 116117 as base by source name for cross-source
+                # merges). This ordering also drives the unchanged-vs-updated classification.
+                merged = merge_providers([incoming, existing])[0]
+                if _classification_key(merged) == _classification_key(existing):
+                    unchanged += 1
+                else:
+                    updated += 1
             else:
-                updated += 1
-        else:
-            merged = incoming
-            new += 1
+                merged = incoming
+                new += 1
+            conn.execute(_UPSERT_PROVIDER, _provider_params(merged))
+            for source, slots in slots_from_provider(merged).items():
+                _write_availability(conn, merged.provider_uid, source, slots)
+            stored[merged.provider_uid] = merged
 
-        conn.execute(_UPSERT_PROVIDER, _provider_params(merged))
-        merged_list.append(merged)
-    conn.commit()
-
-    for p in merged_list:
-        for source, slots in slots_from_provider(p).items():
-            replace_availability(conn, p.provider_uid, source, slots)
-
-    emailable_after = len(emailable_providers(conn))
     return UpsertStats(
         total=len(providers), new=new, updated=updated, unchanged=unchanged,
         by_source=dict(Counter(p.source for p in providers)),
-        emailable_before=emailable_before, emailable_after=emailable_after,
+        emailable_before=emailable_before, emailable_after=_count_inboxes(stored.values()),
     )
+
+
+def _count_inboxes(providers) -> int:
+    """Distinct emailable inboxes, the count ``select_emailable`` would return."""
+    return len({p.email.strip().lower() for p in providers if p.is_emailable})
 
 
 def provider_from_row(row: sqlite3.Row) -> Provider:
@@ -706,6 +707,13 @@ def replace_availability(
     conn: sqlite3.Connection, provider_uid: str, source: str, slots: list[Slot]
 ) -> None:
     """Replace a provider's availability for one source (delete-then-insert; idempotent)."""
+    _write_availability(conn, provider_uid, source, slots)
+    conn.commit()
+
+
+def _write_availability(
+    conn: sqlite3.Connection, provider_uid: str, source: str, slots: list[Slot]
+) -> None:
     conn.execute(
         "DELETE FROM availability WHERE provider_uid=? AND source=?", (provider_uid, source)
     )
@@ -715,7 +723,6 @@ def replace_availability(
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
         [(provider_uid, s.kind, s.weekday, s.start, s.end, source, s.note) for s in slots],
     )
-    conn.commit()
 
 
 def count_availability(conn: sqlite3.Connection) -> int:
@@ -860,10 +867,10 @@ def mark_ets_slots_gone(conn: sqlite3.Connection, open_uids: set[str]) -> int:
         "SELECT slot_uid FROM ets_slots WHERE gone_at IS NULL"
     ).fetchall()
     stale = [r["slot_uid"] for r in open_rows if r["slot_uid"] not in open_uids]
-    for uid in stale:
-        conn.execute(
-            "UPDATE ets_slots SET gone_at = CURRENT_TIMESTAMP WHERE slot_uid = ?", (uid,)
-        )
+    conn.executemany(
+        "UPDATE ets_slots SET gone_at = CURRENT_TIMESTAMP WHERE slot_uid = ?",
+        [(uid,) for uid in stale],
+    )
     conn.commit()
     return len(stale)
 

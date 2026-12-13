@@ -636,3 +636,43 @@ def test_reopen_backfills_provider_uid_for_recorded_response(tmp_path):
         assert c.execute("SELECT provider_uid FROM contact_log").fetchone()[0] == p.provider_uid
     finally:
         c.close()
+
+
+def test_upsert_rolls_back_when_availability_write_fails(tmp_path):
+    db = str(tmp_path / "rollback.db")
+    tsz = [{"d": "2026-06-29", "typTsz": [
+        {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}]
+    seeded = _provider(1, email="a@x.de", tsz=tsz)
+    conn = store.init_db(db)
+    store.upsert_providers(conn, [seeded])
+
+    def snapshot(c):
+        row = c.execute(
+            "SELECT * FROM providers WHERE provider_uid=?", (seeded.provider_uid,)
+        ).fetchone()
+        slots = c.execute(
+            "SELECT * FROM availability WHERE provider_uid=? ORDER BY id",
+            (seeded.provider_uid,),
+        ).fetchall()
+        return dict(row), [dict(s) for s in slots]
+
+    before = snapshot(conn)
+    assert before[1], "seed must have availability slots"
+    conn.execute(
+        "CREATE TRIGGER fail_availability BEFORE INSERT ON availability "
+        "BEGIN SELECT RAISE(ABORT, 'availability write failed'); END"
+    )
+    conn.commit()
+
+    changed = _provider(1, email="a@x.de", tsz=tsz, tel="0341 999")
+    newcomer = _provider(2, email="b@x.de")
+    with pytest.raises(Exception, match="availability write failed"):
+        store.upsert_providers(conn, [changed, newcomer])
+    conn.close()
+
+    reopened = store.init_db(db)
+    assert snapshot(reopened) == before
+    assert reopened.execute(
+        "SELECT COUNT(*) FROM providers WHERE provider_uid=?", (newcomer.provider_uid,)
+    ).fetchone()[0] == 0
+    reopened.close()
