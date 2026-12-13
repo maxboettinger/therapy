@@ -186,12 +186,29 @@ def init_db(db_path: str) -> sqlite3.Connection:
     conn.execute(_CREATE_RESPONSES)
     conn.execute(_CREATE_AVAILABILITY)
     conn.execute(_CREATE_AVAILABILITY_INDEX)
+    _backfill_contact_uids(conn)
     conn.execute(_CREATE_CONTACT_ATTEMPTS)
     conn.execute(_CREATE_CONTACT_ATTEMPTS_INDEX)
     conn.execute(_CREATE_ETS_SLOTS)
     conn.execute(_CREATE_ETS_BOOKINGS)
     conn.commit()
     return conn
+
+
+def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
+    """Link existing contact_log/responses rows to providers by email (best-effort)."""
+    conn.execute(
+        """UPDATE contact_log SET provider_uid = (
+               SELECT p.provider_uid FROM providers p
+               WHERE LOWER(p.email) = contact_log.email)
+           WHERE provider_uid IS NULL"""
+    )
+    conn.execute(
+        """UPDATE responses SET provider_uid = (
+               SELECT p.provider_uid FROM providers p
+               WHERE LOWER(p.email) = responses.contact_email)
+           WHERE provider_uid IS NULL"""
+    )
 
 
 def _provider_params(p: Provider) -> dict:

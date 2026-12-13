@@ -614,3 +614,26 @@ def test_is_already_booked_logic(tmp_path):
     store.record_ets_booking(conn, slot_uid="x", praxis_name=None,
                              slot_datetime=None, detail="", screenshot_path=None, raw_json="{}")
     assert store.is_already_booked(conn, "noch keine Termine gebucht") is True
+
+
+def test_reopen_backfills_provider_uid_for_recorded_response(tmp_path):
+    path = str(tmp_path / "outreach.db")
+    c = store.init_db(path)
+    p = _provider(1, email="Dr@Praxis.de")
+    store.upsert_providers(c, [p])
+    store.record(c, "dr@praxis.de", "Name1", 1, "sent")
+    store.record_response(
+        c, contact_email="dr@praxis.de", reply_message_id="<r1@x.de>", folder="INBOX",
+        from_addr="dr@praxis.de", subject="Re", received_at=_aware(2026, 6, 27),
+        body_text="Kein Platz.", matched_via="address",
+    )
+    assert c.execute("SELECT provider_uid FROM responses").fetchone()[0] is None
+    assert c.execute("SELECT provider_uid FROM contact_log").fetchone()[0] is None
+    c.close()
+
+    c = store.init_db(path)
+    try:
+        assert c.execute("SELECT provider_uid FROM responses").fetchone()[0] == p.provider_uid
+        assert c.execute("SELECT provider_uid FROM contact_log").fetchone()[0] == p.provider_uid
+    finally:
+        c.close()

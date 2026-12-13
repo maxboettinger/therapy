@@ -4,6 +4,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -18,6 +20,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -32,6 +36,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -46,6 +52,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "reanalyze",
@@ -64,6 +72,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -78,6 +88,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -92,6 +104,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "code",
@@ -106,6 +120,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "plz",
@@ -120,6 +136,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "radius",
@@ -134,6 +152,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -152,6 +172,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -166,6 +188,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "uncontacted",
@@ -180,6 +204,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "reachable_now",
@@ -194,6 +220,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -212,6 +240,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -235,6 +265,8 @@
             "sun"
           ],
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "day",
@@ -249,6 +281,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "at_time",
@@ -263,6 +297,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -281,6 +317,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -304,6 +342,8 @@
             "reached_callback"
           ],
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "outcome",
@@ -318,6 +358,8 @@
         },
         {
           "default": "20",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -332,6 +374,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -350,6 +394,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -364,6 +410,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -378,6 +426,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -396,6 +446,7 @@
       "params": [
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
           "multiple": false,
           "name": "json_paths",
           "nargs": -1,
@@ -409,6 +460,8 @@
         },
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -427,6 +480,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -441,6 +496,8 @@
         },
         {
           "default": "20",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -459,6 +516,8 @@
             "failed"
           ],
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "status_filter",
@@ -473,6 +532,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -491,6 +552,7 @@
       "params": [
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
           "multiple": false,
           "name": "search",
           "nargs": 1,
@@ -513,6 +575,8 @@
             "reached_callback"
           ],
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "outcome",
@@ -527,6 +591,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "note",
@@ -541,6 +607,8 @@
         },
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -559,6 +627,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -573,6 +643,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "search",
@@ -587,6 +659,8 @@
         },
         {
           "default": "True",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "emailable",
@@ -603,6 +677,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -617,6 +693,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -635,6 +713,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -649,6 +729,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "outcome",
@@ -663,6 +745,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "search",
@@ -677,6 +761,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "unanalyzed",
@@ -691,6 +777,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "detail",
@@ -705,6 +793,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -719,6 +809,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -737,6 +829,8 @@
       "params": [
         {
           "default": "51.3397",
+          "envvar": "SCRAPE_LAT",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "lat",
@@ -751,6 +845,8 @@
         },
         {
           "default": "12.3731",
+          "envvar": "SCRAPE_LON",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "lon",
@@ -765,6 +861,8 @@
         },
         {
           "default": "25.0",
+          "envvar": "SCRAPE_RADIUS_KM",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "radius",
@@ -779,6 +877,8 @@
         },
         {
           "default": "'data/search_results.json'",
+          "envvar": "SEARCH_JSON",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "out",
@@ -793,6 +893,8 @@
         },
         {
           "default": "(2.0, 5.0)",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "delay",
@@ -807,6 +909,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -821,6 +925,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "no_backup",
@@ -835,6 +941,8 @@
         },
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -849,6 +957,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "no_db",
@@ -867,6 +977,8 @@
       "params": [
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "plz",
@@ -892,6 +1004,8 @@
             "50"
           ],
           "default": "'5'",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "radius",
@@ -906,6 +1020,8 @@
         },
         {
           "default": "'data/kvs/kvs_results.json'",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "out",
@@ -920,6 +1036,8 @@
         },
         {
           "default": "True",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "headless",
@@ -936,6 +1054,8 @@
         },
         {
           "default": "(2.0, 5.0)",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "delay",
@@ -950,6 +1070,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -964,6 +1086,8 @@
         },
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -978,6 +1102,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "no_db",
@@ -996,6 +1122,8 @@
       "params": [
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -1010,6 +1138,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "test_email",
@@ -1024,6 +1154,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "limit",
@@ -1038,6 +1170,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "assume_yes",
@@ -1053,6 +1187,8 @@
         },
         {
           "default": "Sentinel.UNSET",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": true,
           "name": "json_paths",
@@ -1071,6 +1207,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -1085,6 +1223,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -1103,6 +1243,8 @@
       "params": [
         {
           "default": "'data/outreach.db'",
+          "envvar": "OUTREACH_DB",
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "db",
@@ -1117,6 +1259,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "dry_run",
@@ -1131,6 +1275,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "no_notify",
@@ -1145,6 +1291,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "code",
@@ -1159,6 +1307,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "plz",
@@ -1173,6 +1323,8 @@
         },
         {
           "default": "None",
+          "envvar": null,
+          "flag_value": "None",
           "is_flag": false,
           "multiple": false,
           "name": "radius",
@@ -1187,6 +1339,8 @@
         },
         {
           "default": "False",
+          "envvar": null,
+          "flag_value": "True",
           "is_flag": true,
           "multiple": false,
           "name": "output_json",
@@ -1205,6 +1359,8 @@
   "params": [
     {
       "default": "False",
+      "envvar": null,
+      "flag_value": "True",
       "is_flag": true,
       "multiple": false,
       "name": "version",
