@@ -229,14 +229,31 @@ def _provider_params(p: Provider) -> dict:
     }
 
 
+_PROVIDER_COLUMNS = (
+    "provider_uid", "praxis_id", "source", "anrede", "titel", "vorname", "name", "namezusatz",
+    "geschlecht", "email", "tel", "fax", "handy", "web", "strasse", "hausnummer", "plz", "ort",
+    "lat", "lon", "distance_m", "geoeffnet", "fachgebiete", "psy", "sprechzeiten",
+    "sources_json", "raw_json",
+)
+# A re-scrape without these values keeps what the database already has.
+_KEEP_IF_NULL = {"praxis_id", "lat", "lon", "distance_m"}
+_UPDATE_SET = ", ".join(
+    f"{c}=COALESCE(excluded.{c}, providers.{c})" if c in _KEEP_IF_NULL else f"{c}=excluded.{c}"
+    for c in _PROVIDER_COLUMNS[1:]
+)
+_UPSERT_PROVIDER = f"""
+INSERT INTO providers ({", ".join(_PROVIDER_COLUMNS)}, last_seen_at, last_synced_at)
+VALUES ({", ".join(":" + c for c in _PROVIDER_COLUMNS)}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+ON CONFLICT(provider_uid) DO UPDATE SET {_UPDATE_SET},
+    last_seen_at=CURRENT_TIMESTAMP, last_synced_at=CURRENT_TIMESTAMP
+"""
+
+
 def _classification_key(p: Provider) -> str:
     """Canonical, order-insensitive string for unchanged-vs-updated classification.
 
-    Re-serializes every JSON-string field from ``_provider_params`` with
-    ``sort_keys=True`` so that two Providers whose dict-valued fields have the same
-    content but different key insertion order are correctly identified as unchanged.
-    This is the only comparison-side change from Fix C; ``_provider_params`` itself
-    and the INSERT…ON CONFLICT statement are left byte-identical.
+    Re-serializes every JSON-string field from ``_provider_params`` with ``sort_keys=True``,
+    so two Providers whose dict-valued fields differ only in key order count as unchanged.
     """
     params = _provider_params(p)
     canonical: dict = {}
@@ -263,10 +280,6 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Ups
 
     After committing, availability slots are derived from each merged provider and written
     via ``replace_availability`` so the ``availability`` table always reflects stored data.
-
-    Implementation note: ``merge_providers`` is imported locally to prevent a potential
-    import cycle (``ingest`` currently only imports ``models``, so no cycle exists today,
-    but keeping the import function-level makes the boundary explicit).
     """
     from therapy.ingest import merge_providers  # local import — avoids future cycle risk
 
@@ -291,40 +304,7 @@ def upsert_providers(conn: sqlite3.Connection, providers: list[Provider]) -> Ups
             merged = incoming
             new += 1
 
-        params = _provider_params(merged)
-        conn.execute(
-            """
-            INSERT INTO providers (
-                provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
-                geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
-                lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
-                sources_json, raw_json, last_seen_at, last_synced_at
-            ) VALUES (
-                :provider_uid, :praxis_id, :source, :anrede, :titel, :vorname, :name,
-                :namezusatz, :geschlecht, :email, :tel, :fax, :handy, :web, :strasse,
-                :hausnummer, :plz, :ort, :lat, :lon, :distance_m, :geoeffnet, :fachgebiete,
-                :psy, :sprechzeiten, :sources_json, :raw_json, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-            )
-            ON CONFLICT(provider_uid) DO UPDATE SET
-                praxis_id=COALESCE(excluded.praxis_id, providers.praxis_id),
-                source=excluded.source,
-                anrede=excluded.anrede, titel=excluded.titel, vorname=excluded.vorname,
-                name=excluded.name, namezusatz=excluded.namezusatz,
-                geschlecht=excluded.geschlecht,
-                email=excluded.email, tel=excluded.tel,
-                fax=excluded.fax, handy=excluded.handy, web=excluded.web,
-                strasse=excluded.strasse, hausnummer=excluded.hausnummer, plz=excluded.plz,
-                ort=excluded.ort,
-                lat=COALESCE(excluded.lat, providers.lat),
-                lon=COALESCE(excluded.lon, providers.lon),
-                distance_m=COALESCE(excluded.distance_m, providers.distance_m),
-                geoeffnet=excluded.geoeffnet, fachgebiete=excluded.fachgebiete,
-                psy=excluded.psy, sprechzeiten=excluded.sprechzeiten,
-                sources_json=excluded.sources_json, raw_json=excluded.raw_json,
-                last_seen_at=CURRENT_TIMESTAMP, last_synced_at=CURRENT_TIMESTAMP
-            """,
-            params,
-        )
+        conn.execute(_UPSERT_PROVIDER, _provider_params(merged))
         merged_list.append(merged)
     conn.commit()
 
@@ -443,14 +423,46 @@ def log_call(
     conn.commit()
 
 
-def count_providers(conn: sqlite3.Connection) -> int:
-    return conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
+def status_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """Flat integer counts for ``status``: one aggregate query per table, none per provider.
 
-
-def count_contacts(conn: sqlite3.Connection, status: str) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM contact_log WHERE status=?", (status,)
-    ).fetchone()[0]
+    ``emailable`` and ``pending`` count distinct normalised inboxes, as ``select_emailable``
+    and ``is_sent`` do: pending means no ``sent`` row in the contact log.
+    """
+    with_phone = "tel IS NOT NULL AND tel <> ''"
+    providers, phone, uncontacted = conn.execute(
+        f"""SELECT COUNT(*), COALESCE(SUM({with_phone}), 0),
+                   COALESCE(SUM({with_phone} AND NOT EXISTS (
+                       SELECT 1 FROM contact_attempts a
+                       WHERE a.provider_uid = p.provider_uid AND a.channel = 'phone')), 0)
+            FROM providers p"""
+    ).fetchone()
+    sent, failed, responded, unchecked = conn.execute(
+        """SELECT COALESCE(SUM(status='sent'), 0), COALESCE(SUM(status='failed'), 0),
+                  COALESCE(SUM(response_status='response_found'), 0),
+                  COALESCE(SUM(response_status='unchecked'), 0)
+           FROM contact_log"""
+    ).fetchone()
+    unanalyzed, analyzed = conn.execute(
+        """SELECT COALESCE(SUM(analyzed_at IS NULL), 0),
+                  COALESCE(SUM(analyzed_at IS NOT NULL), 0) FROM responses"""
+    ).fetchone()
+    inboxes = {normalize_email(r[0] or "") for r in conn.execute("SELECT email FROM providers")}
+    inboxes.discard("")
+    sent_inboxes = {r[0] for r in conn.execute("SELECT email FROM contact_log WHERE status='sent'")}
+    return {
+        "providers": providers,
+        "emailable": len(inboxes),
+        "sent": sent,
+        "failed": failed,
+        "pending": len(inboxes - sent_inboxes),
+        "responded": responded,
+        "unchecked": unchecked,
+        "analyzed": analyzed,
+        "unanalyzed": unanalyzed,
+        "with_phone": phone,
+        "uncontacted_phone": uncontacted,
+    }
 
 
 def recent_contacts(
@@ -563,26 +575,27 @@ def mark_response_found(conn: sqlite3.Connection, email: str) -> None:
     conn.commit()
 
 
-def unanalyzed_responses(
-    conn: sqlite3.Connection, limit: int | None = None
+def _responses_where(
+    conn: sqlite3.Connection, where: str, limit: int | None
 ) -> list[sqlite3.Row]:
-    sql = "SELECT * FROM responses WHERE analyzed_at IS NULL ORDER BY received_at ASC, id ASC"
+    sql = f"SELECT * FROM responses WHERE {where} ORDER BY received_at ASC, id ASC"
     params: list[object] = []
     if limit is not None:
         sql += " LIMIT ?"
         params.append(limit)
     return conn.execute(sql, params).fetchall()
+
+
+def unanalyzed_responses(
+    conn: sqlite3.Connection, limit: int | None = None
+) -> list[sqlite3.Row]:
+    return _responses_where(conn, "analyzed_at IS NULL", limit)
 
 
 def analyzed_responses(
     conn: sqlite3.Connection, limit: int | None = None
 ) -> list[sqlite3.Row]:
-    sql = "SELECT * FROM responses WHERE analyzed_at IS NOT NULL ORDER BY received_at ASC, id ASC"
-    params: list[object] = []
-    if limit is not None:
-        sql += " LIMIT ?"
-        params.append(limit)
-    return conn.execute(sql, params).fetchall()
+    return _responses_where(conn, "analyzed_at IS NOT NULL", limit)
 
 
 def provider_uid_for_response(conn: sqlite3.Connection, row: sqlite3.Row) -> str | None:
@@ -674,24 +687,6 @@ def search_responses(
     return conn.execute(sql, params).fetchall()
 
 
-def count_response_status(conn: sqlite3.Connection, status: str) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM contact_log WHERE response_status=?", (status,)
-    ).fetchone()[0]
-
-
-def count_unanalyzed(conn: sqlite3.Connection) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM responses WHERE analyzed_at IS NULL"
-    ).fetchone()[0]
-
-
-def count_analyzed(conn: sqlite3.Connection) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM responses WHERE analyzed_at IS NOT NULL"
-    ).fetchone()[0]
-
-
 def count_outcomes(conn: sqlite3.Connection) -> dict[str, int]:
     """Map each analyzed ``outcome`` to its reply count (rows with a non-null outcome)."""
     rows = conn.execute(
@@ -778,20 +773,6 @@ def phone_outcome_counts(conn: sqlite3.Connection) -> dict[str, int]:
         + "SELECT outcome, COUNT(*) FROM latest WHERE rn=1 GROUP BY outcome"
     ).fetchall()
     return {r[0]: r[1] for r in rows}
-
-
-def count_providers_with_phone(conn: sqlite3.Connection) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM providers WHERE tel IS NOT NULL AND tel <> ''"
-    ).fetchone()[0]
-
-
-def count_uncontacted_phone(conn: sqlite3.Connection) -> int:
-    return conn.execute(
-        "SELECT COUNT(*) FROM providers p WHERE p.tel IS NOT NULL AND p.tel <> '' "
-        "AND NOT EXISTS (SELECT 1 FROM contact_attempts a "
-        "WHERE a.provider_uid = p.provider_uid AND a.channel = 'phone')"
-    ).fetchone()[0]
 
 
 def callable_targets(conn: sqlite3.Connection, term: str) -> list[Provider]:

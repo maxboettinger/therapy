@@ -4,21 +4,13 @@ import click
 
 from therapy import jsonout, ui
 from therapy.store import (
-    count_analyzed,
-    count_contacts,
     count_outcomes,
-    count_providers,
     count_providers_by_source,
-    count_providers_with_phone,
-    count_response_status,
-    count_unanalyzed,
-    count_uncontacted_phone,
-    emailable_providers,
     init_db,
-    is_sent,
     phone_outcome_counts,
     recent_contacts,
     search_providers,
+    status_counts,
 )
 
 _DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, help="SQLite database path.")
@@ -31,22 +23,11 @@ def status(db: str, output_json: bool) -> None:
     """Show the outreach pipeline as a funnel plus the breakdown of analyzed replies."""
     conn = init_db(db)
     try:
-        emailable = emailable_providers(conn)
-        counts = {
-            "providers": count_providers(conn),
-            "emailable": len(emailable),
-            "sent": count_contacts(conn, "sent"),
-            "failed": count_contacts(conn, "failed"),
-            "pending": sum(1 for p in emailable if not is_sent(conn, p.email)[0]),
-            "responded": count_response_status(conn, "response_found"),
-            "unchecked": count_response_status(conn, "unchecked"),
-            "analyzed": count_analyzed(conn),
-            "unanalyzed": count_unanalyzed(conn),
-        }
+        counts = status_counts(conn)
+        with_phone = counts.pop("with_phone")
+        uncontacted_phone = counts.pop("uncontacted_phone")
         outcomes = count_outcomes(conn)
         by_source = count_providers_by_source(conn)
-        with_phone = count_providers_with_phone(conn)
-        uncontacted_phone = count_uncontacted_phone(conn)
         phone_outcomes = phone_outcome_counts(conn)
     finally:
         conn.close()

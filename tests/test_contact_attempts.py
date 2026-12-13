@@ -46,8 +46,8 @@ def test_counts_with_and_without_phone(tmp_path):
     conn = _db(tmp_path)
     _provider(conn, "Behrens", tel="0341 1")
     _provider(conn, "NoPhone", tel="", hausnummer="9")
-    assert store.count_providers_with_phone(conn) == 1
-    assert store.count_uncontacted_phone(conn) == 1
+    assert store.status_counts(conn)["with_phone"] == 1
+    assert store.status_counts(conn)["uncontacted_phone"] == 1
     conn.close()
 
 

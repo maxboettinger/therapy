@@ -41,7 +41,7 @@ def test_analyze_stores_results(tmp_path):
     assert result.exit_code == 0
     conn = store.init_db(db)
     try:
-        assert store.count_analyzed(conn) == 1
+        assert store.status_counts(conn)["analyzed"] == 1
         assert store.search_responses(conn, outcome="declined")
     finally:
         conn.close()
@@ -60,6 +60,6 @@ def test_analyze_dry_run_writes_nothing(tmp_path):
     assert result.exit_code == 0
     conn = store.init_db(db)
     try:
-        assert store.count_analyzed(conn) == 0
+        assert store.status_counts(conn)["analyzed"] == 0
     finally:
         conn.close()

@@ -142,11 +142,10 @@ def test_record_failed_then_sent_upserts(conn):
 
 
 from therapy.store import (
-    count_contacts,
-    count_providers,
     record,
     recent_contacts,
     search_providers,
+    status_counts,
 )
 
 
@@ -161,15 +160,15 @@ def test_inspection_queries(tmp_path):
     ]
     upsert_providers(conn, providers)
 
-    assert count_providers(conn) == 2
+    assert status_counts(conn)["providers"] == 2
     assert len(search_providers(conn, emailable_only=True)) == 1
     assert len(search_providers(conn, search="müll", emailable_only=False)) == 1
     assert search_providers(conn, search="zzz", emailable_only=False) == []
 
     record(conn, "a@b.de", "Behrens", 1, "sent")
     record(conn, "x@y.de", "Other", 9, "failed", "bounce")
-    assert count_contacts(conn, "sent") == 1
-    assert count_contacts(conn, "failed") == 1
+    assert status_counts(conn)["sent"] == 1
+    assert status_counts(conn)["failed"] == 1
     rows = recent_contacts(conn, limit=5)
     assert len(rows) == 2
     assert recent_contacts(conn, status="failed")[0]["email"] == "x@y.de"
@@ -340,7 +339,7 @@ def test_store_analysis_and_search(conn):
         summary="Absage, kein freier Termin", relevant_excerpt="Kein Platz", confidence="high",
     )
     assert store.unanalyzed_responses(conn) == []
-    assert store.count_analyzed(conn) == 1
+    assert store.status_counts(conn)["analyzed"] == 1
     declined = store.search_responses(conn, outcome="declined")
     assert len(declined) == 1
     assert store.search_responses(conn, search="warteliste") == []  # searches metadata, not body
