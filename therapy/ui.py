@@ -1,17 +1,10 @@
-"""Central presentation layer: one Console, one Theme, and the renderers every CLI
-command shares so the whole tool looks and reads consistently.
+"""Central presentation layer: one themed Console and the renderers every CLI command
+shares.
 
-Design rules followed here (and why):
-- A single themed ``console`` (stdout) and ``err_console`` (stderr). Constructing them
-  with no ``file=`` means rich reads ``sys.stdout``/``sys.stderr`` lazily on every write,
-  so output is correctly captured under Click's ``CliRunner`` and degrades to plain,
-  un-animated text when piped (non-TTY).
-- Dynamic data (emails, names, subjects) is wrapped in ``rich.text.Text`` rather than
-  interpolated into markup, so a stray ``[`` in real-world data can never be mis-parsed as
-  a style tag or crash rendering.
-- Tables for tabular data, Panels for a single detailed record, Progress/Status for
-  long-running work. Colour carries meaning (green = good, red = failure, yellow = pending)
-  and is defined once in the Theme so it stays coherent across commands.
+Dynamic data (emails, names, subjects) is wrapped in ``rich.text.Text`` rather than
+interpolated into markup, so a stray ``[`` in real-world data is never parsed as a style
+tag. The consoles are built with no ``file=`` so rich reads ``sys.stdout``/``sys.stderr``
+lazily: output is captured under Click's ``CliRunner`` and plain when piped.
 """
 
 from __future__ import annotations
@@ -40,8 +33,7 @@ from rich.text import Text
 from rich.theme import Theme
 
 # --- Theme -----------------------------------------------------------------
-# Semantic styles: commands reference these names, never raw colours, so the
-# palette can change in one place.
+# Commands reference these style names, never raw colours.
 THEME = Theme(
     {
         "success": "bold green",
@@ -67,7 +59,6 @@ THEME = Theme(
 console = Console(theme=THEME, highlight=False)
 err_console = Console(theme=THEME, stderr=True, highlight=False)
 
-# Outcome -> style, shared by the responses table and the detail panel.
 OUTCOME_STYLES: dict[str, str] = {
     "accepted": "bold green",
     "appointment_offered": "green",
@@ -154,15 +145,50 @@ def _heading(label: str) -> Text:
     return Text(label, style="heading")
 
 
-def render_status(counts: Mapping[str, int], outcomes: Mapping[str, int] | None = None) -> None:
-    """The outreach pipeline as a funnel (counts, proportional bars, step conversion)
-    plus the breakdown of analyzed replies — a single at-a-glance dashboard.
+def _table() -> Table:
+    return Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
 
-    Best-practice choices: a funnel makes drop-off between stages legible; bars are
-    scaled to the widest stage so the narrowing is visible; each stage is annotated with
-    its conversion from the previous stage; the outcome breakdown surfaces the actionable
-    result (who can take a patient) rather than just process counts.
-    """
+
+def _kv_grid() -> Table:
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="label", justify="right")
+    grid.add_column()
+    return grid
+
+
+def _name(*parts: Any) -> str:
+    return ", ".join(part for part in parts if part)
+
+
+def _location(plz: Any, ort: Any) -> str:
+    return " ".join(part for part in (str(plz or "").strip(), ort or "") if part)
+
+
+def _outcome_grid(counts: Mapping[str, int], styles: Mapping[str, str]) -> Table:
+    """Rows of outcome, count and proportional bar, ordered as ``styles`` lists them."""
+    top = max(counts.values())
+    order = list(styles)
+    ranked = sorted(
+        counts.items(),
+        key=lambda kv: (order.index(kv[0]) if kv[0] in order else 99, -kv[1]),
+    )
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(no_wrap=True)
+    grid.add_column(justify="right", no_wrap=True)
+    grid.add_column(no_wrap=True)
+    for outcome, n in ranked:
+        style = styles.get(outcome, "info")
+        grid.add_row(
+            Text(outcome.replace("_", " "), style=style),
+            Text(f"{n:,}", style=style),
+            _bar(n / top, 18, style),
+        )
+    return grid
+
+
+def render_status(counts: Mapping[str, int], outcomes: Mapping[str, int] | None = None) -> None:
+    """The outreach pipeline as a funnel (bars scaled to the widest stage, each stage
+    annotated with its conversion from the previous one) plus the analyzed-reply outcomes."""
     providers = counts.get("providers", 0)
     emailable = counts.get("emailable", 0)
     sent = counts.get("sent", 0)
@@ -208,27 +234,10 @@ def render_status(counts: Mapping[str, int], outcomes: Mapping[str, int] | None 
 
     parts: list[Any] = [_heading("Pipeline"), funnel, Text(""), Text("Remaining  ", "muted") + remaining]
 
-    # Response outcomes — the payoff. Only shown once at least one reply is analyzed.
     outcomes = dict(outcomes or {})
     parts += [Text(""), _heading("Response outcomes")]
     if outcomes:
-        top = max(outcomes.values())
-        ranked = sorted(
-            outcomes.items(),
-            key=lambda kv: (list(OUTCOME_STYLES).index(kv[0]) if kv[0] in OUTCOME_STYLES else 99, -kv[1]),
-        )
-        grid = Table.grid(padding=(0, 2))
-        grid.add_column(no_wrap=True)                  # outcome
-        grid.add_column(justify="right", no_wrap=True)  # count
-        grid.add_column(no_wrap=True)                  # bar
-        for outcome, n in ranked:
-            style = OUTCOME_STYLES.get(outcome, "info")
-            grid.add_row(
-                Text(outcome.replace("_", " "), style=style),
-                Text(f"{n:,}", style=style),
-                _bar(n / top, 18, style),
-            )
-        parts.append(grid)
+        parts.append(_outcome_grid(outcomes, OUTCOME_STYLES))
     else:
         parts.append(Text("No replies analyzed yet.", "muted"))
 
@@ -269,7 +278,7 @@ def render_import_summary(stats: UpsertStats, *, db_path: str) -> None:
 
 # --- contact log ------------------------------------------------------------
 def render_contact_log(rows: Iterable[Mapping[str, Any]]) -> None:
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
+    table = _table()
     table.add_column("When", style="muted", no_wrap=True)
     table.add_column("Status", no_wrap=True)
     table.add_column("Email", no_wrap=True, overflow="ellipsis", max_width=34)
@@ -295,7 +304,7 @@ def render_contact_log(rows: Iterable[Mapping[str, Any]]) -> None:
 
 # --- providers --------------------------------------------------------------
 def render_providers(providers: Iterable[Any]) -> None:
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
+    table = _table()
     table.add_column("ID", style="muted", justify="right", no_wrap=True)
     table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
     table.add_column("Email", no_wrap=True, overflow="ellipsis", ratio=2)
@@ -304,8 +313,8 @@ def render_providers(providers: Iterable[Any]) -> None:
     n = 0
     for p in providers:
         n += 1
-        name = ", ".join(part for part in (p.full_last_name, p.vorname) if part)
-        location = " ".join(part for part in (str(p.plz or "").strip(), p.ort or "") if part).strip()
+        name = _name(p.full_last_name, p.vorname)
+        location = _location(p.plz, p.ort).strip()
         email = _txt(p.email) if p.email else Text("(no email)", style="muted")
         table.add_row(str(p.praxis_id), _txt(name), email, _txt(location))
     table.caption = f"{n} provider{'' if n == 1 else 's'}"
@@ -314,8 +323,7 @@ def render_providers(providers: Iterable[Any]) -> None:
 
 # --- callable providers -----------------------------------------------------
 def render_callable(rows: Iterable[Mapping[str, Any]], *, when: str) -> None:
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
-                  caption_style="table.caption")
+    table = _table()
     table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
     table.add_column("Phone", style="success", no_wrap=True)
     table.add_column("Window", no_wrap=True)
@@ -324,8 +332,8 @@ def render_callable(rows: Iterable[Mapping[str, Any]], *, when: str) -> None:
     n = 0
     for r in rows:
         n += 1
-        name = ", ".join(part for part in (_get(r, "name"), _get(r, "vorname")) if part)
-        loc = " ".join(p for p in (str(_get(r, "plz") or "").strip(), _get(r, "ort") or "") if p)
+        name = _name(_get(r, "name"), _get(r, "vorname"))
+        loc = _location(_get(r, "plz"), _get(r, "ort"))
         window = f"{_get(r, 'start')}–{_get(r, 'end')}"
         table.add_row(_txt(name), _txt(_get(r, "tel") or "—"), _txt(window), _txt(loc),
                       _txt(_get(r, "source")))
@@ -337,9 +345,7 @@ def render_callable(rows: Iterable[Mapping[str, Any]], *, when: str) -> None:
 def render_termine(result, *, dry_run: bool) -> None:
     """Render an eTerminservice check: a status/summary panel + open-slots table."""
     title = "termine (dry-run)" if dry_run else "termine"
-    summary = Table.grid(padding=(0, 2))
-    summary.add_column(style="label", justify="right")
-    summary.add_column()
+    summary = _kv_grid()
     summary.add_row("Offen", _txt(str(len(result.open_slots))))
     summary.add_row("Neu", _txt(str(len(result.new_slots)), "success" if result.new_slots else None))
     summary.add_row("Verschwunden", _txt(str(result.gone_count)))
@@ -349,7 +355,7 @@ def render_termine(result, *, dry_run: bool) -> None:
     if not result.open_slots:
         info("Keine Termine verfügbar.")
         return
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True)
+    table = _table()
     table.add_column("Praxis")
     table.add_column("Termin")
     table.add_column("Typ")
@@ -361,9 +367,7 @@ def render_termine(result, *, dry_run: bool) -> None:
 def render_autobook(result, *, dry_run: bool) -> None:
     """Render an autobook run: what was attempted and the booking outcome."""
     title = "autobook (dry-run)" if dry_run else "autobook"
-    summary = Table.grid(padding=(0, 2))
-    summary.add_column(style="label", justify="right")
-    summary.add_column()
+    summary = _kv_grid()
     if result.already_booked:
         summary.add_row("Status", _txt("bereits gebucht — übersprungen", "success"))
     elif result.attempted_slot is None:
@@ -376,9 +380,9 @@ def render_autobook(result, *, dry_run: bool) -> None:
         else:
             pi = result.pi_result
             summary.add_row("pi", _txt(pi.status if pi else "—",
-                                       "success" if result.booked else "failure"))
+                                       "success" if result.booked else "error"))
             summary.add_row("Gebucht", _txt("ja" if result.booked else "nein",
-                                            "success" if result.booked else "failure"))
+                                            "success" if result.booked else "error"))
             summary.add_row("Benachrichtigt", _txt("ja" if result.notified else "nein"))
     console.print(Panel(summary, title=title, border_style="info", box=box.ROUNDED, expand=False))
 
@@ -389,9 +393,8 @@ def render_responses(rows: list[Mapping[str, Any]], *, detail: bool = False) -> 
         console.print(Group(*(_response_panel(r) for r in rows)))
         return
 
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True, caption_style="table.caption")
-    # Sized-to-content columns (no ratio) on the left; Subject/Summary absorb the slack via
-    # ratio and stay single-line (no_wrap + ellipsis) so each reply is one scannable row.
+    table = _table()
+    # Subject/Summary absorb the slack via ratio and stay single-line.
     table.add_column("When", style="muted", no_wrap=True)
     table.add_column("Outcome", no_wrap=True)
     table.add_column("From", no_wrap=True, overflow="ellipsis", max_width=36)
@@ -500,21 +503,7 @@ def render_phone_status(
     parts.append(summary)
     counts = dict(outcome_counts or {})
     if counts:
-        top = max(counts.values())
-        ranked = sorted(
-            counts.items(),
-            key=lambda kv: (list(PHONE_OUTCOME_STYLES).index(kv[0])
-                            if kv[0] in PHONE_OUTCOME_STYLES else 99, -kv[1]),
-        )
-        grid = Table.grid(padding=(0, 2))
-        grid.add_column(no_wrap=True)
-        grid.add_column(justify="right", no_wrap=True)
-        grid.add_column(no_wrap=True)
-        for outcome, n in ranked:
-            style = PHONE_OUTCOME_STYLES.get(outcome, "info")
-            grid.add_row(Text(outcome.replace("_", " "), style=style),
-                         Text(f"{n:,}", style=style), _bar(n / top, 18, style))
-        parts += [Text(""), grid]
+        parts += [Text(""), _outcome_grid(counts, PHONE_OUTCOME_STYLES)]
     console.print(
         Panel(Group(*parts), title="phone status", title_align="left",
               border_style="table.title", box=box.ROUNDED, expand=False, padding=(1, 2))
@@ -522,8 +511,7 @@ def render_phone_status(
 
 
 def render_call_list(rows: Iterable[Mapping[str, Any]]) -> None:
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
-                  caption_style="table.caption")
+    table = _table()
     table.add_column("Name", no_wrap=True, overflow="ellipsis", ratio=2)
     table.add_column("Phone", style="success", no_wrap=True)
     table.add_column("Location", style="muted", no_wrap=True, overflow="ellipsis", ratio=1)
@@ -531,8 +519,8 @@ def render_call_list(rows: Iterable[Mapping[str, Any]]) -> None:
     n = 0
     for r in rows:
         n += 1
-        name = ", ".join(p for p in (_get(r, "name"), _get(r, "vorname")) if p)
-        loc = " ".join(p for p in (str(_get(r, "plz") or "").strip(), _get(r, "ort") or "") if p)
+        name = _name(_get(r, "name"), _get(r, "vorname"))
+        loc = _location(_get(r, "plz"), _get(r, "ort"))
         outcome = _get(r, "last_outcome")
         if outcome:
             last = Text(outcome.replace("_", " "), style=PHONE_OUTCOME_STYLES.get(outcome, "info"))
@@ -545,8 +533,7 @@ def render_call_list(rows: Iterable[Mapping[str, Any]]) -> None:
 
 
 def render_calls(rows: Iterable[Mapping[str, Any]]) -> None:
-    table = Table(box=box.SIMPLE_HEAVY, header_style="heading", expand=True,
-                  caption_style="table.caption")
+    table = _table()
     table.add_column("When", style="muted", no_wrap=True)
     table.add_column("Outcome", no_wrap=True)
     table.add_column("Provider", no_wrap=True, overflow="ellipsis", ratio=1)
@@ -554,7 +541,7 @@ def render_calls(rows: Iterable[Mapping[str, Any]]) -> None:
     n = 0
     for r in rows:
         n += 1
-        name = ", ".join(p for p in (_get(r, "name"), _get(r, "vorname")) if p)
+        name = _name(_get(r, "name"), _get(r, "vorname"))
         outcome = _get(r, "outcome") or ""
         table.add_row(
             _short_dt(_get(r, "attempted_at")),
@@ -567,30 +554,25 @@ def render_calls(rows: Iterable[Mapping[str, Any]]) -> None:
 
 
 # --- progress / status factories -------------------------------------------
-def make_progress(*, transient: bool = False) -> Progress:
-    """Determinate work bar (known total): spinner · desc · bar · n/m · % · ETA."""
+def _progress(last_column: Any, *, transient: bool = False) -> Progress:
     return Progress(
         SpinnerColumn(),
         TextColumn("[label]{task.description}"),
         BarColumn(bar_width=None),
         MofNCompleteColumn(),
         TaskProgressColumn(),
-        TimeRemainingColumn(),
+        last_column,
         console=console,
         transient=transient,
         expand=True,
     )
 
 
+def make_progress(*, transient: bool = False) -> Progress:
+    """Determinate work bar (known total): spinner, description, bar, n/m, %, ETA."""
+    return _progress(TimeRemainingColumn(), transient=transient)
+
+
 def make_send_progress() -> Progress:
     """Send bar: like make_progress but elapsed (not ETA) since sends are throttled."""
-    return Progress(
-        SpinnerColumn(),
-        TextColumn("[label]{task.description}"),
-        BarColumn(bar_width=None),
-        MofNCompleteColumn(),
-        TaskProgressColumn(),
-        TimeElapsedColumn(),
-        console=console,
-        expand=True,
-    )
+    return _progress(TimeElapsedColumn())

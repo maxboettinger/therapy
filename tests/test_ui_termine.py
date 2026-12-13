@@ -22,3 +22,20 @@ def test_render_termine_handles_no_slots(capsys):
     ui.render_termine(res, dry_run=False)
     out = capsys.readouterr().out
     assert "Keine" in out or "0" in out
+
+
+def test_render_autobook_failure_uses_theme_style(monkeypatch):
+    from types import SimpleNamespace
+
+    from rich.console import Console
+
+    rec = Console(theme=ui.THEME, record=True, width=100, force_terminal=True,
+                  color_system="256", highlight=False)
+    monkeypatch.setattr(ui, "console", rec)
+    slot = SimpleNamespace(praxis_name="Praxis X", slot_datetime="2026-07-02T10:00:00")
+    res = SimpleNamespace(already_booked=False, attempted_slot=slot, booked=False,
+                          notified=True, pi_result=SimpleNamespace(status="FAILED"))
+    ui.render_autobook(res, dry_run=False)
+    styled = rec.export_text(styles=True)
+    assert "nein" in styled
+    assert "38;5;160" in styled
