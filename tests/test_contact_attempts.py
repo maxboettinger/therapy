@@ -25,7 +25,6 @@ def test_call_list_uncontacted_first_then_named(conn):
     assert rows[-1]["name"] == "Behrens" and rows[-1]["last_outcome"] == "no_answer"
     only = store.call_list_rows(conn, uncontacted_only=True)
     assert [r["name"] for r in only] == ["Albrecht"]
-    conn.close()
 
 
 def test_phone_outcome_counts_uses_latest(conn):
@@ -33,7 +32,6 @@ def test_phone_outcome_counts_uses_latest(conn):
     store.log_call(conn, a.provider_uid, "no_answer")
     store.log_call(conn, a.provider_uid, "reached_appointment")  # later wins
     assert store.phone_outcome_counts(conn) == {"reached_appointment": 1}
-    conn.close()
 
 
 def test_counts_with_and_without_phone(conn):
@@ -41,14 +39,12 @@ def test_counts_with_and_without_phone(conn):
     _provider(conn, "NoPhone", tel="", hausnummer="9")
     assert store.status_counts(conn)["with_phone"] == 1
     assert store.status_counts(conn)["uncontacted_phone"] == 1
-    conn.close()
 
 
 def test_callable_targets_matches_name_and_phone_incl_phone_only(conn):
     _provider(conn, "Behrens", tel="0341 2535847")
     assert [p.name for p in store.callable_targets(conn, "behrens")] == ["Behrens"]
     assert [p.name for p in store.callable_targets(conn, "2535847")] == ["Behrens"]
-    conn.close()
 
 
 def test_recent_attempts_orders_and_filters(conn):
@@ -58,7 +54,6 @@ def test_recent_attempts_orders_and_filters(conn):
     allrows = store.recent_attempts(conn)
     assert allrows[0]["outcome"] == "reached_full"  # newest first
     assert len(store.recent_attempts(conn, outcome="no_answer")) == 1
-    conn.close()
 
 
 def test_log_call_inserts_attempt(conn):
@@ -69,13 +64,11 @@ def test_log_call_inserts_attempt(conn):
     assert row["outcome"] == "reached_appointment"
     assert row["note"] == "intake 7 July"
     assert row["attempted_at"]  # default timestamp set
-    conn.close()
 
 
 def test_log_call_rejects_unknown_outcome(conn):
     with pytest.raises(ValueError):
         store.log_call(conn, "uid1", "not_a_real_outcome")
-    conn.close()
 
 
 def test_phone_outcomes_set():

@@ -1,3 +1,6 @@
+import datetime as _dt
+import json as _json
+
 import pytest
 
 from therapy import store
@@ -142,16 +145,12 @@ from therapy.store import (
 )
 
 
-def test_inspection_queries(tmp_path):
-    from therapy.store import init_db, upsert_providers
-    from therapy.models import Provider
-
-    conn = init_db(str(tmp_path / "i.db"))
+def test_inspection_queries(conn):
     providers = [
         Provider.from_json({"id": "1", "anrede": "Frau", "name": "Behrens", "ort": "Leipzig", "email": "a@b.de"}),
         Provider.from_json({"id": "2", "anrede": "Herr", "name": "Müller", "ort": "Halle", "email": ""}),
     ]
-    upsert_providers(conn, providers)
+    store.upsert_providers(conn, providers)
 
     assert status_counts(conn)["providers"] == 2
     assert len(search_providers(conn, emailable_only=True)) == 1
@@ -165,10 +164,6 @@ def test_inspection_queries(tmp_path):
     rows = recent_contacts(conn, limit=5)
     assert len(rows) == 2
     assert recent_contacts(conn, status="failed")[0]["email"] == "x@y.de"
-    conn.close()
-
-
-import datetime as _dt
 
 
 def _aware(year, month, day, hour=12):
@@ -217,12 +212,8 @@ def test_recompute_response_statuses(conn):
     assert statuses["none@b.de"] == "none_found"
 
 
-def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
+def test_upsert_merges_kvs_into_existing_116117_by_uid(conn):
     """Separate upsert calls accumulate sources rather than overwriting (Fix 1)."""
-    from therapy import store
-    import json as _json
-    db = str(tmp_path / "m.db")
-    conn = store.init_db(db)
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -243,16 +234,10 @@ def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
     assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"}
     assert row["email"] == "a@x.de"        # kept from 116117 (KVS has none)
     assert row["tel"] == "0341 999"        # filled from KVS (116117 had none)
-    conn.close()
 
 
-def test_upsert_accumulates_sources_across_separate_calls(tmp_path):
+def test_upsert_accumulates_sources_across_separate_calls(conn):
     """Sources, email, tel, and rich 116117 fields survive a later KVS upsert."""
-    from therapy import store
-    import json as _json
-
-    conn = store.init_db(str(tmp_path / "acc.db"))
-
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -288,15 +273,9 @@ def test_upsert_accumulates_sources_across_separate_calls(tmp_path):
     assert len(fachgebiete) >= 1
     assert any(f.get("value") == "Psychotherapie" for f in fachgebiete)
 
-    conn.close()
 
-
-def test_upsert_source_accumulation_is_idempotent(tmp_path):
+def test_upsert_source_accumulation_is_idempotent(conn):
     """Upserting the same provider twice keeps source/sources_json unchanged."""
-    from therapy import store
-    import json as _json
-
-    conn = store.init_db(str(tmp_path / "idm.db"))
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -311,7 +290,6 @@ def test_upsert_source_accumulation_is_idempotent(tmp_path):
     # Source not duplicated
     assert row["source"] == "116117"
     assert set(_json.loads(row["sources_json"])) == {"116117"}
-    conn.close()
 
 
 def test_store_analysis_and_search(conn):
@@ -339,9 +317,7 @@ def test_store_analysis_and_search(conn):
     assert len(store.search_responses(conn, search="absage")) == 1  # summary match
 
 
-def test_replace_availability_is_idempotent_and_per_source(tmp_path):
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "a.db"))
+def test_replace_availability_is_idempotent_and_per_source(conn):
     uid = "abc123"
     store.replace_availability(conn, uid, "116117", [Slot("telephone", 0, "12:00", "13:00")])
     store.replace_availability(conn, uid, "kvs", [Slot("telephone", 2, "09:00", "10:00")])
@@ -355,13 +331,9 @@ def test_replace_availability_is_idempotent_and_per_source(tmp_path):
         ("telephone", 0, "12:00", "13:00", "116117"),
         ("telephone", 2, "09:00", "10:00", "kvs"),
     ]
-    conn.close()
 
 
-def test_upsert_populates_availability(tmp_path):
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "b.db"))
+def test_upsert_populates_availability(conn):
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "plz": "04103",
         "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
@@ -373,13 +345,9 @@ def test_upsert_populates_availability(tmp_path):
         "SELECT kind,weekday,start,end,source FROM availability WHERE provider_uid=?",
         (p.provider_uid,)).fetchall()
     assert ("telephone", 0, "12:00", "13:00", "116117") in [tuple(r) for r in rows]
-    conn.close()
 
 
-def test_callable_returns_only_matching_telephone_slots(tmp_path):
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "d.db"))
+def test_callable_returns_only_matching_telephone_slots(conn):
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
         "plz": "04103", "ort": "Leipzig",
@@ -395,14 +363,10 @@ def test_callable_returns_only_matching_telephone_slots(tmp_path):
     assert store.callable_providers(conn, weekday=0, time_hhmm="09:30") == []
     # Tuesday -> no hit.
     assert store.callable_providers(conn, weekday=1, time_hhmm="12:30") == []
-    conn.close()
 
 
-def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path):
+def test_callable_providers_picks_earliest_start_with_overlapping_slots(conn):
     """Two overlapping telephone slots covering the query time → only one row, earliest start."""
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "overlap.db"))
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
         "plz": "04103", "ort": "Leipzig",
@@ -419,14 +383,10 @@ def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path
     assert hits[0]["start"] == "10:00", (
         f"Expected earliest start '10:00', got '{hits[0]['start']}'"
     )
-    conn.close()
 
 
-def test_cross_source_availability_merge(tmp_path):
+def test_cross_source_availability_merge(conn):
     """A 116117 provider and a same-uid KVS provider both contribute availability slots."""
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "cross.db"))
-
     # 116117 provider with a typ-07 telephone window on Monday
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
@@ -455,20 +415,15 @@ def test_cross_source_availability_merge(tmp_path):
     sources = {r["source"] for r in rows}
     assert "116117" in sources, "Expected 116117 telephone slot in availability"
     assert "kvs" in sources, "Expected kvs telephone slot in availability"
-    conn.close()
 
 
-def test_analyzed_responses_selector(tmp_path):
-    import datetime as dt
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "g.db"))
+def test_analyzed_responses_selector(conn):
     store.record(conn, "a@x.de", "A", 1, "sent")
     store.record_response(conn, contact_email="a@x.de", reply_message_id="m1", folder="INBOX",
-                          from_addr="a@x.de", subject="s", received_at=dt.datetime.now(dt.timezone.utc),
+                          from_addr="a@x.de", subject="s", received_at=_dt.datetime.now(_dt.timezone.utc),
                           body_text="b", matched_via="addr")
     # nothing analyzed yet
     assert store.analyzed_responses(conn) == []
-    conn.close()
 
 
 def test_upsert_stats_counts_new(conn):
@@ -501,15 +456,13 @@ def test_upsert_stats_counts_updated_on_content_change(conn):
     assert stats.unchanged == 0
 
 
-def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
+def test_cross_source_reupsert_classified_as_unchanged(conn):
     """Third upsert of the same 116117 provider (after kvs+116117 merge) is unchanged, not updated.
 
     This is the Fix-C regression test: the classification comparison must be
     order-insensitive so that a merged multi-source row is not spuriously re-classified
     as 'updated' when the sources dict keys happen to round-trip in a different order.
     """
-    conn = store.init_db(str(tmp_path / "fix_c.db"))
-
     # Construct a 116117 and KVS provider that share the same provider_uid.
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
@@ -548,10 +501,8 @@ def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
     )
     assert s3.updated == 0
 
-    conn.close()
 
-
-def test_classification_key_is_order_insensitive(tmp_path):
+def test_classification_key_is_order_insensitive():
     """_classification_key treats dicts with same content but different key order as equal."""
     from therapy.store import _classification_key
 
@@ -581,8 +532,7 @@ def test_classification_key_is_order_insensitive(tmp_path):
     )
 
 
-def test_ets_booking_record_and_has(tmp_path):
-    conn = store.init_db(str(tmp_path / "t.db"))
+def test_ets_booking_record_and_has(conn):
     assert store.has_ets_booking(conn) is False
     store.record_ets_booking(
         conn, slot_uid="abc123", praxis_name="Dr. Behrens",
@@ -592,8 +542,7 @@ def test_ets_booking_record_and_has(tmp_path):
     assert store.has_ets_booking(conn) is True
 
 
-def test_is_already_booked_logic(tmp_path):
-    conn = store.init_db(str(tmp_path / "t.db"))
+def test_is_already_booked_logic(conn):
     # No record + portal says "none booked" -> not booked.
     assert store.is_already_booked(
         conn, "Sie haben bisher noch keine Termine gebucht. Bis 06.07.2026 ...") is False

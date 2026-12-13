@@ -30,8 +30,11 @@ def _fake_client(search_response):
     )
 
 
-def test_first_run_records_and_notifies(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
+def _boom(cfg, text):
+    raise check.client.EtsError("telegram down")
+
+
+def test_first_run_records_and_notifies(conn):
     sent = []
     res = check.run_check(
         ETS, TG, conn, dry_run=False, notify=True,
@@ -44,8 +47,7 @@ def test_first_run_records_and_notifies(tmp_path):
     assert len(store.select_open_ets_slots(conn)) == 3
 
 
-def test_second_identical_run_records_no_new_and_does_not_notify(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
+def test_second_identical_run_records_no_new_and_does_not_notify(conn):
     common = dict(dry_run=False, notify=True, client=_fake_client(_populated()))
     check.run_check(ETS, TG, conn, notifier=lambda c, t: None, **common)
     sent = []
@@ -55,8 +57,7 @@ def test_second_identical_run_records_no_new_and_does_not_notify(tmp_path):
     assert sent == []
 
 
-def test_vanished_slots_are_marked_gone(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
+def test_vanished_slots_are_marked_gone(conn):
     check.run_check(ETS, TG, conn, dry_run=False, notify=True,
                     client=_fake_client(_populated()), notifier=lambda c, t: None)
     res = check.run_check(ETS, TG, conn, dry_run=False, notify=True,
@@ -65,8 +66,7 @@ def test_vanished_slots_are_marked_gone(tmp_path):
     assert store.select_open_ets_slots(conn) == []
 
 
-def test_dry_run_writes_nothing_and_sends_nothing(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
+def test_dry_run_writes_nothing_and_sends_nothing(conn):
     sent = []
     res = check.run_check(ETS, TG, conn, dry_run=True, notify=True,
                           client=_fake_client(_populated()),
@@ -76,8 +76,7 @@ def test_dry_run_writes_nothing_and_sends_nothing(tmp_path):
     assert store.select_open_ets_slots(conn) == []  # …and not stored
 
 
-def test_notify_false_records_but_does_not_send(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
+def test_notify_false_records_but_does_not_send(conn):
     sent = []
     res = check.run_check(ETS, TG, conn, dry_run=False, notify=False,
                           client=_fake_client(_populated()),
@@ -87,16 +86,12 @@ def test_notify_false_records_but_does_not_send(tmp_path):
     assert res.notified is False
 
 
-def test_telegram_failure_keeps_slots_unnotified_for_retry(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
-
-    def boom(cfg, text):
-        raise check.client.EtsError("telegram down")
+def test_telegram_failure_keeps_slots_unnotified_for_retry(conn):
 
     # First run: slots recorded, notify raises -> notified_at stays NULL.
     try:
         check.run_check(ETS, TG, conn, dry_run=False, notify=True,
-                        client=_fake_client(_populated()), notifier=boom)
+                        client=_fake_client(_populated()), notifier=_boom)
     except check.client.EtsError:
         pass
     rows = store.select_open_ets_slots(conn)
@@ -104,16 +99,12 @@ def test_telegram_failure_keeps_slots_unnotified_for_retry(tmp_path):
     assert all(r["notified_at"] is None for r in rows)
 
 
-def test_failed_notify_retries_and_sends_on_next_run(tmp_path):
-    conn = store.init_db(str(tmp_path / "db"))
-
-    def boom(cfg, text):
-        raise check.client.EtsError("telegram down")
+def test_failed_notify_retries_and_sends_on_next_run(conn):
 
     # Run 1: slots recorded, notifier raises -> notified_at stays NULL.
     try:
         check.run_check(ETS, TG, conn, dry_run=False, notify=True,
-                        client=_fake_client(_populated()), notifier=boom)
+                        client=_fake_client(_populated()), notifier=_boom)
     except check.client.EtsError:
         pass
     assert all(r["notified_at"] is None for r in store.select_open_ets_slots(conn))
