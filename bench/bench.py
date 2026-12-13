@@ -27,8 +27,10 @@ BASELINE = ROOT / "bench" / "baseline.json"
 PROVIDERS = 2000
 HALVING_TARGET = 0.5
 
-# Every variable the CLI reads. Setting all of them keeps a developer's .env
-# out of the run (load_dotenv never overrides variables that are already set).
+# python-dotenv skips reading any .env when this is set; every child inherits it.
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+
+# Every variable the CLI reads, so no command fails on a missing setting.
 DUMMY_ENV = {
     "SMTP_HOST": "localhost", "SMTP_PORT": "25", "SMTP_USER": "bench",
     "SMTP_PASSWORD": "bench", "FROM_NAME": "Bench", "FROM_EMAIL": "bench@example.org",
@@ -107,11 +109,17 @@ def latency(work: Path, runs: int) -> dict[str, list[float]]:
             "status_ms": ["status", "--json"],
             "providers_ms": ["providers", "--json"],
             "call_list_ms": ["call-list", "--json"],
-            "callable_ms": ["callable", "--day", "mon", "--at", "14:30", "--json"],
+            "callable_ms": ["callable", "--day", "mon", "--at", "11:30", "--json"],
             "send_dry_run_ms": ["send", "--dry-run"],
         }
         for name, args in steps.items():
             seconds = run([therapy, *args], env=env, cwd=work)
+            if n == 0 and name in ("providers_ms", "call_list_ms", "callable_ms"):
+                out = subprocess.run([therapy, *args], env=env, cwd=work,
+                                     capture_output=True, text=True).stdout
+                data = json.loads(out)
+                if not (data["providers"] if isinstance(data, dict) else data):
+                    fail(f"{name}: {' '.join(args)} returned zero rows; nothing measured")
             samples.setdefault(name, []).append(seconds * 1000)
     return samples
 
