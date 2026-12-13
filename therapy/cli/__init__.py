@@ -1,11 +1,38 @@
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
+from typing import TypeVar
+
 import click
 from dotenv import load_dotenv
 
-from therapy import __version__
+from therapy import __version__, ui
+from therapy.store import init_db
+
+T = TypeVar("T")
 
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
+
+db_option = click.option(
+    "--db", default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, help="SQLite database path."
+)
+
+
+@contextmanager
+def open_db(db: str) -> Iterator[sqlite3.Connection]:
+    with closing(init_db(db)) as conn:
+        yield conn
+
+
+def load_or_exit(loader: Callable[[], T], hint: str | None = None) -> T:
+    """Load a config; on a missing variable print the error panel and exit 1."""
+    try:
+        return loader()
+    except ValueError as e:
+        ui.print_error(f"Configuration error: {e}", hint)
+        raise SystemExit(1)
 
 
 @click.group(context_settings=CONTEXT_SETTINGS)

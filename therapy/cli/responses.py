@@ -3,13 +3,12 @@ from __future__ import annotations
 import click
 
 from therapy import jsonout, ui
-from therapy.store import init_db, search_responses
-
-_DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, help="SQLite database path.")
+from therapy.cli import db_option, open_db
+from therapy.store import search_responses
 
 
 @click.command()
-@click.option("--db", **_DB)
+@db_option
 @click.option("--outcome", default=None, help="Filter by analyzed outcome (e.g. declined, accepted).")
 @click.option("--search", default=None, help="Case-insensitive substring over from_addr/subject/summary/outcome.")
 @click.option("--unanalyzed", is_flag=True, help="Only responses not yet analyzed.")
@@ -21,13 +20,10 @@ def responses(
     limit: int | None, output_json: bool,
 ) -> None:
     """List or filter therapist replies found by `check` (and analyzed by `analyze`)."""
-    conn = init_db(db)
-    try:
+    with open_db(db) as conn:
         rows = search_responses(
             conn, outcome=outcome, search=search, unanalyzed=unanalyzed, limit=limit
         )
-    finally:
-        conn.close()
     if output_json:
         jsonout.emit(jsonout.rows_to_list(rows))
         return

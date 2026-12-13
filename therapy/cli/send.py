@@ -4,6 +4,7 @@ import click
 from rich.text import Text
 
 from therapy import ui
+from therapy.cli import load_or_exit
 from therapy.config import load_config
 from therapy.models import Provider
 from therapy.runner import run
@@ -44,14 +45,7 @@ def _make_confirm():
 @click.option("--json", "json_paths", multiple=True, metavar="PATH", help="Provider JSON page(s) to ingest, overriding SEARCH_JSON. Repeatable; later files win.")
 def send(dry_run: bool, test_email: str | None, limit: int | None, assume_yes: bool, json_paths: tuple[str, ...]) -> None:
     """Send personalised outreach emails to therapist providers."""
-    try:
-        config = load_config()
-    except ValueError as e:
-        ui.print_error(
-            f"Configuration error: {e}",
-            "Did you copy .env.example to .env and fill in your credentials?",
-        )
-        raise SystemExit(1)
+    config = load_or_exit(load_config, "Did you copy .env.example to .env and fill in your credentials?")
 
     # A live, unattended-or-attended send gets a confirm callback unless --yes.
     # Dry-run and test-email never prompt.
