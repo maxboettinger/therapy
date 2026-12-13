@@ -555,37 +555,6 @@
         }
       ]
     },
-    "migrate": {
-      "params": [
-        {
-          "default": "Sentinel.UNSET",
-          "multiple": false,
-          "name": "old_db",
-          "nargs": 1,
-          "opts": [
-            "old_db"
-          ],
-          "param_type_name": "argument",
-          "required": true,
-          "secondary_opts": [],
-          "type": "file"
-        },
-        {
-          "default": "'data/outreach.db'",
-          "is_flag": false,
-          "multiple": false,
-          "name": "db",
-          "nargs": 1,
-          "opts": [
-            "--db"
-          ],
-          "param_type_name": "option",
-          "required": false,
-          "secondary_opts": [],
-          "type": "text"
-        }
-      ]
-    },
     "providers": {
       "params": [
         {

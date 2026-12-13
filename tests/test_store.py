@@ -509,34 +509,6 @@ def test_upsert_stats_counts_updated_on_content_change(conn):
     assert stats.unchanged == 0
 
 
-def test_backfill_runs_once_for_preexisting_providers(tmp_path):
-    import sqlite3
-    from therapy import store
-    from therapy.models import Provider
-    db = str(tmp_path / "c.db")
-    # First open + upsert with availability present.
-    conn = store.init_db(db)
-    p = Provider.from_json({"id": "1", "anrede": "Frau", "name": "Z", "plz": "04103",
-                            "tsz": [{"d": "2026-06-29", "typTsz": [
-                                {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}]})
-    store.upsert_providers(conn, [p])
-    conn.close()
-    # Simulate a Spec-A DB that has providers but NO availability table yet.
-    raw = sqlite3.connect(db)
-    raw.execute("DROP TABLE availability")
-    raw.commit(); raw.close()
-    # Re-open: init_db must recreate the table AND backfill from existing providers.
-    conn2 = store.init_db(db)
-    assert store.count_availability(conn2) >= 1
-    conn2.close()
-    # Idempotent: a third open does not double-count.
-    conn3 = store.init_db(db)
-    n = store.count_availability(conn3)
-    conn4 = store.init_db(db)
-    assert store.count_availability(conn4) == n
-    conn3.close(); conn4.close()
-
-
 def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
     """Third upsert of the same 116117 provider (after kvs+116117 merge) is unchanged, not updated.
 

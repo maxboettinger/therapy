@@ -8,7 +8,6 @@ from collections import Counter
 from dataclasses import dataclass
 
 from therapy.availability import Slot, slots_from_provider
-from therapy.identity import provider_uid as _provider_uid
 from therapy.models import Provider
 
 logger = logging.getLogger(__name__)
@@ -63,7 +62,8 @@ CREATE TABLE IF NOT EXISTS contact_log (
     error_msg       TEXT,
     sent_message_id TEXT,
     response_status TEXT NOT NULL DEFAULT 'unchecked',
-    contacted_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    contacted_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    provider_uid    TEXT
 );
 """
 
@@ -96,7 +96,8 @@ CREATE TABLE IF NOT EXISTS responses (
     language         TEXT,
     summary          TEXT,
     relevant_excerpt TEXT,
-    confidence       TEXT
+    confidence       TEXT,
+    provider_uid     TEXT
 );
 """
 
@@ -180,130 +181,17 @@ class UpsertStats:
 def init_db(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    _migrate_providers_to_uid(conn)
     conn.execute(_CREATE_PROVIDERS)
     conn.execute(_CREATE_CONTACT_LOG)
     conn.execute(_CREATE_RESPONSES)
-    had_availability = "availability" in {
-        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-    }
     conn.execute(_CREATE_AVAILABILITY)
     conn.execute(_CREATE_AVAILABILITY_INDEX)
-    _add_column_if_missing(conn, "contact_log", "sent_message_id", "sent_message_id TEXT")
-    _add_column_if_missing(
-        conn, "contact_log", "response_status",
-        "response_status TEXT NOT NULL DEFAULT 'unchecked'",
-    )
-    _add_column_if_missing(conn, "contact_log", "provider_uid", "provider_uid TEXT")
-    _add_column_if_missing(conn, "responses", "provider_uid", "provider_uid TEXT")
-    _backfill_contact_uids(conn)
     conn.execute(_CREATE_CONTACT_ATTEMPTS)
     conn.execute(_CREATE_CONTACT_ATTEMPTS_INDEX)
     conn.execute(_CREATE_ETS_SLOTS)
     conn.execute(_CREATE_ETS_BOOKINGS)
     conn.commit()
-    if not had_availability and conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0] > 0:
-        _backfill_availability(conn)
     return conn
-
-
-def _migrate_providers_to_uid(conn: sqlite3.Connection) -> None:
-    """Rebuild a legacy praxis_id-keyed providers table into the provider_uid schema.
-
-    No-op when the table is absent (fresh DB) or already migrated (provider_uid present).
-    Each old row keeps its data; its uid is computed from name+address and its source is
-    '116117' (the only legacy source). Table-rebuild pattern (SQLite can't alter a PK).
-    """
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if "providers" not in tables:
-        return
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(providers)")}
-    if "provider_uid" in cols:
-        return
-
-    old = conn.execute("SELECT * FROM providers").fetchall()
-
-    # Take sole control of the transaction so the whole rename+create+copy+drop is atomic.
-    # With the default ``isolation_level=""`` sqlite3 issues an implicit COMMIT before each
-    # DDL statement, which would break atomicity. Setting ``isolation_level = None`` disables
-    # that implicit management so our explicit BEGIN/COMMIT/ROLLBACK is authoritative. (This
-    # is the 3.11-compatible equivalent of ``conn.autocommit``, which only exists on 3.12+.)
-    old_isolation = conn.isolation_level
-    conn.isolation_level = None
-    try:
-        conn.execute("BEGIN")
-        conn.execute("ALTER TABLE providers RENAME TO providers_legacy")
-        conn.execute(_CREATE_PROVIDERS)
-        for r in old:
-            rec = {
-                "name": r["name"], "vorname": r["vorname"], "titel": r["titel"],
-                "plz": r["plz"], "strasse": r["strasse"], "hausnummer": r["hausnummer"],
-                "ort": r["ort"],
-            }
-            uid = _provider_uid(rec)
-            raw = r["raw_json"]
-            conn.execute(
-                """INSERT OR IGNORE INTO providers (
-                    provider_uid, praxis_id, source, anrede, titel, vorname, name, namezusatz,
-                    geschlecht, email, tel, fax, handy, web, strasse, hausnummer, plz, ort,
-                    lat, lon, distance_m, geoeffnet, fachgebiete, psy, sprechzeiten,
-                    sources_json, raw_json, first_seen_at, last_seen_at, last_synced_at
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (
-                    uid, r["praxis_id"], "116117", r["anrede"], r["titel"], r["vorname"],
-                    r["name"], r["namezusatz"], r["geschlecht"], r["email"], r["tel"],
-                    r["fax"], r["handy"], r["web"], r["strasse"], r["hausnummer"], r["plz"],
-                    r["ort"], r["lat"], r["lon"], r["distance_m"], r["geoeffnet"],
-                    r["fachgebiete"], r["psy"], r["sprechzeiten"],
-                    json.dumps({"116117": json.loads(raw)}, ensure_ascii=False), raw,
-                    r["first_seen_at"], r["last_seen_at"], r["last_synced_at"],
-                ),
-            )
-        new_count = conn.execute("SELECT COUNT(*) FROM providers").fetchone()[0]
-        if new_count < len(old):
-            logger.warning(
-                "provider_uid migration: %d legacy rows collapsed to %d unique uids "
-                "(%d duplicate(s) silently dropped by INSERT OR IGNORE).",
-                len(old), new_count, len(old) - new_count,
-            )
-        conn.execute("DROP TABLE providers_legacy")
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.isolation_level = old_isolation
-
-
-def _backfill_contact_uids(conn: sqlite3.Connection) -> None:
-    """Link existing contact_log/responses rows to providers by email (best-effort)."""
-    conn.execute(
-        """UPDATE contact_log SET provider_uid = (
-               SELECT p.provider_uid FROM providers p
-               WHERE LOWER(p.email) = contact_log.email)
-           WHERE provider_uid IS NULL"""
-    )
-    conn.execute(
-        """UPDATE responses SET provider_uid = (
-               SELECT p.provider_uid FROM providers p
-               WHERE LOWER(p.email) = responses.contact_email)
-           WHERE provider_uid IS NULL"""
-    )
-
-
-def _backfill_availability(conn: sqlite3.Connection) -> None:
-    """Populate availability for providers already stored before this table existed."""
-    rows = conn.execute("SELECT * FROM providers").fetchall()
-    for row in rows:
-        p = provider_from_row(row)
-        for source, slots in slots_from_provider(p).items():
-            replace_availability(conn, p.provider_uid, source, slots)
-
-
-def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
-    existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
-    if column not in existing:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
 
 
 def _provider_params(p: Provider) -> dict:
