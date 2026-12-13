@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import subprocess
+import sys
+
 from click.testing import CliRunner
 
 from therapy import __version__
@@ -18,3 +21,8 @@ def test_help_lists_commands():
     assert "Usage" in result.output
     for command in ("scrape", "ingest", "send", "status", "log", "providers", "check", "analyze", "responses"):
         assert command in result.output, f"Expected '{command}' in --help output"
+
+
+def test_importing_cli_does_not_import_openai():
+    code = "import sys, therapy.cli; sys.exit('openai' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
