@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 import click
 
 from therapy import jsonout, ui
-from therapy.store import callable_providers, init_db
+from therapy.cli import db_option, open_db
+from therapy.store import callable_providers
 
 _DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
 # Fixed English abbreviations indexed by weekday() (0=Monday), locale-independent.
@@ -32,8 +33,7 @@ def _validate_at(ctx: click.Context, param: click.Parameter, value: str | None) 
 
 
 @click.command(name="callable")
-@click.option("--db", default="data/outreach.db", envvar="OUTREACH_DB", show_default=True,
-              help="SQLite database path.")
+@db_option
 @click.option("--day", type=click.Choice(list(_DAYS)), help="Weekday (default: today).")
 @click.option("--at", "at_time", metavar="HH:MM", help="Time of day (default: now).",
               callback=_validate_at)
@@ -47,11 +47,8 @@ def callable_cmd(db: str, day: str | None, at_time: str | None, output_json: boo
     # so the label always matches the --day choices regardless of system locale.
     label = f"{day or _WD_LABELS[now.weekday()]} {time_hhmm}"
 
-    conn = init_db(db)
-    try:
+    with open_db(db) as conn:
         hits = callable_providers(conn, weekday=weekday, time_hhmm=time_hhmm)
-    finally:
-        conn.close()
 
     if output_json:
         jsonout.emit({

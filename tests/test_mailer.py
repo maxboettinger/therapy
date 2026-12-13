@@ -1,6 +1,6 @@
 import smtplib
 import ssl
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 import pytest
 from therapy.config import Config
 from therapy.mailer import build_message, connect, send_with_retry

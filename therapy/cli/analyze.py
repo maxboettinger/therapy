@@ -4,6 +4,7 @@ import click
 from rich.text import Text
 
 from therapy import ui
+from therapy.cli import db_option, load_or_exit, open_db
 
 # Aliased: the Click command below is named `analyze`, so the analysis function is
 # imported under a distinct name to avoid the command shadowing it at call time.
@@ -11,7 +12,7 @@ from therapy.analysis import ResponseAnalysis, analyze as analyze_one, build_cli
 from therapy.availability import render_phone_times, slots_from_analysis
 from therapy.config import load_analysis_config
 from therapy.store import (
-    analyzed_responses, init_db, provider_uid_for_response, replace_availability,
+    analyzed_responses, provider_uid_for_response, replace_availability,
     store_analysis, unanalyzed_responses,
 )
 
@@ -74,33 +75,20 @@ def analyze_pending(
     return analyzed, failed
 
 
-_DB = dict(default="data/outreach.db", envvar="OUTREACH_DB", show_default=True, help="SQLite database path.")
-
-
 @click.command()
-@click.option("--db", **_DB)
+@db_option
 @click.option("--limit", type=int, metavar="N", help="Analyze at most N responses.")
 @click.option("--dry-run", is_flag=True, help="Call the LLM and print results, but do not write the DB.")
 @click.option("--reanalyze", is_flag=True, help="Re-run the LLM over already-analyzed replies.")
 def analyze(db: str, limit: int | None, dry_run: bool, reanalyze: bool) -> None:  # noqa: F811 - Click command shadows import intentionally
     """Analyze stored therapist replies with an LLM (OpenRouter) into structured fields."""
-    try:
-        config = load_analysis_config()
-    except ValueError as e:
-        ui.print_error(
-            f"Configuration error: {e}",
-            "Did you set OPENROUTER_API_KEY and OPENROUTER_MODEL in your .env?",
-        )
-        raise SystemExit(1)
+    config = load_or_exit(load_analysis_config, "Did you set OPENROUTER_API_KEY and OPENROUTER_MODEL in your .env?")
 
-    conn = init_db(db)
-    try:
+    with open_db(db) as conn:
         client = build_client(config)
         analyzed, failed = analyze_pending(
             conn, client, config.openrouter_model, limit=limit, dry_run=dry_run, reanalyze=reanalyze,
         )
-    finally:
-        conn.close()
 
     mode = "DRY RUN · " if dry_run else ""
     style = "warning" if failed else "success"

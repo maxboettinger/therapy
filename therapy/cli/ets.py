@@ -5,18 +5,28 @@ import dataclasses
 import click
 
 from therapy import jsonout, ui
+from therapy.cli import open_db
+from therapy.config import EtsConfig
 from therapy.config import load_ets_config, load_telegram_config
 from therapy.ets import client
 from therapy.ets.check import run_check
 from therapy.ets.client import EtsError
 from therapy.ets.notify import send_telegram
-from therapy.store import init_db
 
-DEFAULT_DB = "data/outreach.db"
+
+def with_overrides(cfg: EtsConfig, **given: object) -> EtsConfig:
+    """Apply the --code/--plz/--radius options that were actually passed."""
+    overrides = {k: v for k, v in given.items() if v is not None}
+    return dataclasses.replace(cfg, **overrides) if overrides else cfg
+
+
+def print_ets_error(prefix: str, e: EtsError) -> None:
+    hint = "The Vermittlungscode may have expired." if e.status == 401 else None
+    ui.print_error(f"{prefix}: {e}", hint=hint)
 
 
 @click.command(name="termine")
-@click.option("--db", default=DEFAULT_DB, envvar="OUTREACH_DB", show_default=True,
+@click.option("--db", default="data/outreach.db", envvar="OUTREACH_DB", show_default=True,
               help="SQLite database to record slots in.")
 @click.option("--dry-run", is_flag=True, help="Check and print only; no DB write, no Telegram.")
 @click.option("--no-notify", is_flag=True, help="Record to the DB but send no Telegram message.")
@@ -34,11 +44,7 @@ def termine(db: str, dry_run: bool, no_notify: bool,
         ui.print_error(str(e), hint="Set ETS_CODE / ETS_PLZ / ETS_LEISTUNGEN in .env.")
         raise SystemExit(1)
 
-    # Apply ad-hoc overrides (frozen dataclass → rebuild via dataclasses.replace).
-    overrides = {k: v for k, v in {"code": code, "plz": plz, "radius": radius}.items()
-                 if v is not None}
-    if overrides:
-        ets_cfg = dataclasses.replace(ets_cfg, **overrides)
+    ets_cfg = with_overrides(ets_cfg, code=code, plz=plz, radius=radius)
 
     telegram_cfg = None
     if not dry_run and not no_notify:
@@ -48,20 +54,16 @@ def termine(db: str, dry_run: bool, no_notify: bool,
             ui.print_error(str(e), hint="Set TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID, or use --no-notify.")
             raise SystemExit(1)
 
-    conn = init_db(db)
     try:
-        with ui.console.status("[label]Checking eTerminservice…", spinner="dots"):
+        with open_db(db) as conn, ui.console.status("[label]Checking eTerminservice…", spinner="dots"):
             result = run_check(
                 ets_cfg, telegram_cfg, conn,
                 dry_run=dry_run, notify=not no_notify,
                 client=client, notifier=send_telegram,
             )
     except EtsError as e:
-        hint = "The Vermittlungscode may have expired." if e.status == 401 else None
-        ui.print_error(f"eTerminservice check failed: {e}", hint=hint)
+        print_ets_error("eTerminservice check failed", e)
         raise SystemExit(1)
-    finally:
-        conn.close()
 
     if output_json:
         jsonout.emit({

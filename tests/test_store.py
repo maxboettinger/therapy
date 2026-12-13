@@ -1,3 +1,6 @@
+import datetime as _dt
+import json as _json
+
 import pytest
 
 from therapy import store
@@ -33,13 +36,6 @@ def _provider(praxis_id, email="", name=None, **overrides):
     }
     rec.update(overrides)
     return Provider.from_json(rec)
-
-
-@pytest.fixture
-def conn(tmp_path):
-    c = store.init_db(str(tmp_path / "outreach.db"))
-    yield c
-    c.close()
 
 
 def test_init_db_creates_both_tables(conn):
@@ -142,41 +138,32 @@ def test_record_failed_then_sent_upserts(conn):
 
 
 from therapy.store import (
-    count_contacts,
-    count_providers,
     record,
     recent_contacts,
     search_providers,
+    status_counts,
 )
 
 
-def test_inspection_queries(tmp_path):
-    from therapy.store import init_db, upsert_providers
-    from therapy.models import Provider
-
-    conn = init_db(str(tmp_path / "i.db"))
+def test_inspection_queries(conn):
     providers = [
         Provider.from_json({"id": "1", "anrede": "Frau", "name": "Behrens", "ort": "Leipzig", "email": "a@b.de"}),
         Provider.from_json({"id": "2", "anrede": "Herr", "name": "Müller", "ort": "Halle", "email": ""}),
     ]
-    upsert_providers(conn, providers)
+    store.upsert_providers(conn, providers)
 
-    assert count_providers(conn) == 2
+    assert status_counts(conn)["providers"] == 2
     assert len(search_providers(conn, emailable_only=True)) == 1
     assert len(search_providers(conn, search="müll", emailable_only=False)) == 1
     assert search_providers(conn, search="zzz", emailable_only=False) == []
 
     record(conn, "a@b.de", "Behrens", 1, "sent")
     record(conn, "x@y.de", "Other", 9, "failed", "bounce")
-    assert count_contacts(conn, "sent") == 1
-    assert count_contacts(conn, "failed") == 1
+    assert status_counts(conn)["sent"] == 1
+    assert status_counts(conn)["failed"] == 1
     rows = recent_contacts(conn, limit=5)
     assert len(rows) == 2
     assert recent_contacts(conn, status="failed")[0]["email"] == "x@y.de"
-    conn.close()
-
-
-import datetime as _dt
 
 
 def _aware(year, month, day, hour=12):
@@ -225,12 +212,8 @@ def test_recompute_response_statuses(conn):
     assert statuses["none@b.de"] == "none_found"
 
 
-def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
+def test_upsert_merges_kvs_into_existing_116117_by_uid(conn):
     """Separate upsert calls accumulate sources rather than overwriting (Fix 1)."""
-    from therapy import store
-    import json as _json
-    db = str(tmp_path / "m.db")
-    conn = store.init_db(db)
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -251,16 +234,10 @@ def test_upsert_merges_kvs_into_existing_116117_by_uid(tmp_path):
     assert set(_json.loads(row["sources_json"])) == {"116117", "kvs"}
     assert row["email"] == "a@x.de"        # kept from 116117 (KVS has none)
     assert row["tel"] == "0341 999"        # filled from KVS (116117 had none)
-    conn.close()
 
 
-def test_upsert_accumulates_sources_across_separate_calls(tmp_path):
+def test_upsert_accumulates_sources_across_separate_calls(conn):
     """Sources, email, tel, and rich 116117 fields survive a later KVS upsert."""
-    from therapy import store
-    import json as _json
-
-    conn = store.init_db(str(tmp_path / "acc.db"))
-
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -296,15 +273,9 @@ def test_upsert_accumulates_sources_across_separate_calls(tmp_path):
     assert len(fachgebiete) >= 1
     assert any(f.get("value") == "Psychotherapie" for f in fachgebiete)
 
-    conn.close()
 
-
-def test_upsert_source_accumulation_is_idempotent(tmp_path):
+def test_upsert_source_accumulation_is_idempotent(conn):
     """Upserting the same provider twice keeps source/sources_json unchanged."""
-    from therapy import store
-    import json as _json
-
-    conn = store.init_db(str(tmp_path / "idm.db"))
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
         "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
@@ -319,7 +290,6 @@ def test_upsert_source_accumulation_is_idempotent(tmp_path):
     # Source not duplicated
     assert row["source"] == "116117"
     assert set(_json.loads(row["sources_json"])) == {"116117"}
-    conn.close()
 
 
 def test_store_analysis_and_search(conn):
@@ -340,16 +310,14 @@ def test_store_analysis_and_search(conn):
         summary="Absage, kein freier Termin", relevant_excerpt="Kein Platz", confidence="high",
     )
     assert store.unanalyzed_responses(conn) == []
-    assert store.count_analyzed(conn) == 1
+    assert store.status_counts(conn)["analyzed"] == 1
     declined = store.search_responses(conn, outcome="declined")
     assert len(declined) == 1
     assert store.search_responses(conn, search="warteliste") == []  # searches metadata, not body
     assert len(store.search_responses(conn, search="absage")) == 1  # summary match
 
 
-def test_replace_availability_is_idempotent_and_per_source(tmp_path):
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "a.db"))
+def test_replace_availability_is_idempotent_and_per_source(conn):
     uid = "abc123"
     store.replace_availability(conn, uid, "116117", [Slot("telephone", 0, "12:00", "13:00")])
     store.replace_availability(conn, uid, "kvs", [Slot("telephone", 2, "09:00", "10:00")])
@@ -363,13 +331,9 @@ def test_replace_availability_is_idempotent_and_per_source(tmp_path):
         ("telephone", 0, "12:00", "13:00", "116117"),
         ("telephone", 2, "09:00", "10:00", "kvs"),
     ]
-    conn.close()
 
 
-def test_upsert_populates_availability(tmp_path):
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "b.db"))
+def test_upsert_populates_availability(conn):
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "plz": "04103",
         "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
@@ -381,13 +345,9 @@ def test_upsert_populates_availability(tmp_path):
         "SELECT kind,weekday,start,end,source FROM availability WHERE provider_uid=?",
         (p.provider_uid,)).fetchall()
     assert ("telephone", 0, "12:00", "13:00", "116117") in [tuple(r) for r in rows]
-    conn.close()
 
 
-def test_callable_returns_only_matching_telephone_slots(tmp_path):
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "d.db"))
+def test_callable_returns_only_matching_telephone_slots(conn):
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
         "plz": "04103", "ort": "Leipzig",
@@ -403,14 +363,10 @@ def test_callable_returns_only_matching_telephone_slots(tmp_path):
     assert store.callable_providers(conn, weekday=0, time_hhmm="09:30") == []
     # Tuesday -> no hit.
     assert store.callable_providers(conn, weekday=1, time_hhmm="12:30") == []
-    conn.close()
 
 
-def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path):
+def test_callable_providers_picks_earliest_start_with_overlapping_slots(conn):
     """Two overlapping telephone slots covering the query time → only one row, earliest start."""
-    from therapy import store
-    from therapy.models import Provider
-    conn = store.init_db(str(tmp_path / "overlap.db"))
     p = Provider.from_json({
         "id": "1", "anrede": "Frau", "name": "Behrens", "vorname": "A", "tel": "0341 1",
         "plz": "04103", "ort": "Leipzig",
@@ -427,14 +383,10 @@ def test_callable_providers_picks_earliest_start_with_overlapping_slots(tmp_path
     assert hits[0]["start"] == "10:00", (
         f"Expected earliest start '10:00', got '{hits[0]['start']}'"
     )
-    conn.close()
 
 
-def test_cross_source_availability_merge(tmp_path):
+def test_cross_source_availability_merge(conn):
     """A 116117 provider and a same-uid KVS provider both contribute availability slots."""
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "cross.db"))
-
     # 116117 provider with a typ-07 telephone window on Monday
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
@@ -463,20 +415,15 @@ def test_cross_source_availability_merge(tmp_path):
     sources = {r["source"] for r in rows}
     assert "116117" in sources, "Expected 116117 telephone slot in availability"
     assert "kvs" in sources, "Expected kvs telephone slot in availability"
-    conn.close()
 
 
-def test_analyzed_responses_selector(tmp_path):
-    import datetime as dt
-    from therapy import store
-    conn = store.init_db(str(tmp_path / "g.db"))
+def test_analyzed_responses_selector(conn):
     store.record(conn, "a@x.de", "A", 1, "sent")
     store.record_response(conn, contact_email="a@x.de", reply_message_id="m1", folder="INBOX",
-                          from_addr="a@x.de", subject="s", received_at=dt.datetime.now(dt.timezone.utc),
+                          from_addr="a@x.de", subject="s", received_at=_dt.datetime.now(_dt.timezone.utc),
                           body_text="b", matched_via="addr")
     # nothing analyzed yet
     assert store.analyzed_responses(conn) == []
-    conn.close()
 
 
 def test_upsert_stats_counts_new(conn):
@@ -509,43 +456,13 @@ def test_upsert_stats_counts_updated_on_content_change(conn):
     assert stats.unchanged == 0
 
 
-def test_backfill_runs_once_for_preexisting_providers(tmp_path):
-    import sqlite3
-    from therapy import store
-    from therapy.models import Provider
-    db = str(tmp_path / "c.db")
-    # First open + upsert with availability present.
-    conn = store.init_db(db)
-    p = Provider.from_json({"id": "1", "anrede": "Frau", "name": "Z", "plz": "04103",
-                            "tsz": [{"d": "2026-06-29", "typTsz": [
-                                {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}]})
-    store.upsert_providers(conn, [p])
-    conn.close()
-    # Simulate a Spec-A DB that has providers but NO availability table yet.
-    raw = sqlite3.connect(db)
-    raw.execute("DROP TABLE availability")
-    raw.commit(); raw.close()
-    # Re-open: init_db must recreate the table AND backfill from existing providers.
-    conn2 = store.init_db(db)
-    assert store.count_availability(conn2) >= 1
-    conn2.close()
-    # Idempotent: a third open does not double-count.
-    conn3 = store.init_db(db)
-    n = store.count_availability(conn3)
-    conn4 = store.init_db(db)
-    assert store.count_availability(conn4) == n
-    conn3.close(); conn4.close()
-
-
-def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
+def test_cross_source_reupsert_classified_as_unchanged(conn):
     """Third upsert of the same 116117 provider (after kvs+116117 merge) is unchanged, not updated.
 
     This is the Fix-C regression test: the classification comparison must be
     order-insensitive so that a merged multi-source row is not spuriously re-classified
     as 'updated' when the sources dict keys happen to round-trip in a different order.
     """
-    conn = store.init_db(str(tmp_path / "fix_c.db"))
-
     # Construct a 116117 and KVS provider that share the same provider_uid.
     p116 = Provider.from_json({
         "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
@@ -584,10 +501,8 @@ def test_cross_source_reupsert_classified_as_unchanged(tmp_path):
     )
     assert s3.updated == 0
 
-    conn.close()
 
-
-def test_classification_key_is_order_insensitive(tmp_path):
+def test_classification_key_is_order_insensitive():
     """_classification_key treats dicts with same content but different key order as equal."""
     from therapy.store import _classification_key
 
@@ -617,8 +532,7 @@ def test_classification_key_is_order_insensitive(tmp_path):
     )
 
 
-def test_ets_booking_record_and_has(tmp_path):
-    conn = store.init_db(str(tmp_path / "t.db"))
+def test_ets_booking_record_and_has(conn):
     assert store.has_ets_booking(conn) is False
     store.record_ets_booking(
         conn, slot_uid="abc123", praxis_name="Dr. Behrens",
@@ -628,8 +542,7 @@ def test_ets_booking_record_and_has(tmp_path):
     assert store.has_ets_booking(conn) is True
 
 
-def test_is_already_booked_logic(tmp_path):
-    conn = store.init_db(str(tmp_path / "t.db"))
+def test_is_already_booked_logic(conn):
     # No record + portal says "none booked" -> not booked.
     assert store.is_already_booked(
         conn, "Sie haben bisher noch keine Termine gebucht. Bis 06.07.2026 ...") is False
@@ -642,3 +555,161 @@ def test_is_already_booked_logic(tmp_path):
     store.record_ets_booking(conn, slot_uid="x", praxis_name=None,
                              slot_datetime=None, detail="", screenshot_path=None, raw_json="{}")
     assert store.is_already_booked(conn, "noch keine Termine gebucht") is True
+
+
+def test_reopen_backfills_provider_uid_for_recorded_response(tmp_path):
+    path = str(tmp_path / "outreach.db")
+    c = store.init_db(path)
+    p = _provider(1, email="Dr@Praxis.de")
+    store.upsert_providers(c, [p])
+    store.record(c, "dr@praxis.de", "Name1", 1, "sent")
+    store.record_response(
+        c, contact_email="dr@praxis.de", reply_message_id="<r1@x.de>", folder="INBOX",
+        from_addr="dr@praxis.de", subject="Re", received_at=_aware(2026, 6, 27),
+        body_text="Kein Platz.", matched_via="address",
+    )
+    assert c.execute("SELECT provider_uid FROM responses").fetchone()[0] is None
+    assert c.execute("SELECT provider_uid FROM contact_log").fetchone()[0] is None
+    c.close()
+
+    c = store.init_db(path)
+    try:
+        assert c.execute("SELECT provider_uid FROM responses").fetchone()[0] == p.provider_uid
+        assert c.execute("SELECT provider_uid FROM contact_log").fetchone()[0] == p.provider_uid
+    finally:
+        c.close()
+
+
+def test_upsert_holds_write_lock_before_reading_catalogue(tmp_path):
+    """A second connection cannot commit between A's catalogue snapshot and A's writes."""
+    import sqlite3
+
+    db = str(tmp_path / "race.db")
+    a = store.init_db(db)
+    b = sqlite3.connect(db, timeout=0)
+    b.row_factory = sqlite3.Row
+    p116 = Provider.from_json({
+        "id": "1", "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "email": "a@x.de", "tel": "", "plz": "04103", "strasse": "Hauptstr",
+        "hausnummer": "1", "ort": "Leipzig", "lat": 51.0, "lon": 12.0,
+    })
+    pkvs = Provider.from_kvs({
+        "anrede": "Frau", "titel": "Dr.", "vorname": "A", "name": "Behrens",
+        "plz": "04103", "strasse": "Hauptstr", "hausnummer": "1", "ort": "Leipzig",
+        "tel": "0341 999", "leistungen": ["VT Erwachsene"],
+    })
+    assert p116.provider_uid == pkvs.provider_uid
+
+    # B tries its KVS import at A's first provider write; A must already hold the lock.
+    b_outcome = []
+
+    def import_from_b(statement):
+        if statement.lstrip().startswith("INSERT INTO providers") and not b_outcome:
+            try:
+                b_outcome.append(store.upsert_providers(b, [pkvs]))
+            except sqlite3.OperationalError as exc:
+                b_outcome.append(exc)
+
+    a.set_trace_callback(import_from_b)
+    store.upsert_providers(a, [p116])
+    a.set_trace_callback(None)
+
+    assert isinstance(b_outcome[0], sqlite3.OperationalError)
+    assert "locked" in str(b_outcome[0])
+
+    stats = store.upsert_providers(b, [pkvs])
+    assert (stats.new, stats.updated) == (0, 1)
+    row = a.execute("SELECT * FROM providers").fetchone()
+    assert set(row["source"].split(",")) == {"116117", "kvs"}
+    assert row["tel"] == "0341 999"
+    a.close()
+    b.close()
+
+
+def test_upsert_rolls_back_when_availability_write_fails(tmp_path):
+    db = str(tmp_path / "rollback.db")
+    tsz = [{"d": "2026-06-29", "typTsz": [
+        {"typ": "07", "sprechzeiten": [{"z": "12:00 - 13:00"}]}]}]
+    seeded = _provider(1, email="a@x.de", tsz=tsz)
+    conn = store.init_db(db)
+    store.upsert_providers(conn, [seeded])
+
+    def snapshot(c):
+        row = c.execute(
+            "SELECT * FROM providers WHERE provider_uid=?", (seeded.provider_uid,)
+        ).fetchone()
+        slots = c.execute(
+            "SELECT * FROM availability WHERE provider_uid=? ORDER BY id",
+            (seeded.provider_uid,),
+        ).fetchall()
+        return dict(row), [dict(s) for s in slots]
+
+    before = snapshot(conn)
+    assert before[1], "seed must have availability slots"
+    # The failure hits the second provider, after the first provider and its slots are written.
+    newcomer = _provider(2, email="b@x.de", tsz=tsz)
+    changed = _provider(1, email="a@x.de", tsz=tsz, tel="0341 999")
+    conn.execute(
+        "CREATE TRIGGER fail_availability BEFORE INSERT ON availability "
+        f"WHEN NEW.provider_uid = '{seeded.provider_uid}' "
+        "BEGIN SELECT RAISE(ABORT, 'availability write failed'); END"
+    )
+    conn.commit()
+
+    with pytest.raises(Exception, match="availability write failed"):
+        store.upsert_providers(conn, [newcomer, changed])
+
+    assert not conn.in_transaction
+    assert snapshot(conn) == before
+    for table in ("providers", "availability"):
+        assert conn.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE provider_uid=?", (newcomer.provider_uid,)
+        ).fetchone()[0] == 0
+    conn.close()
+
+
+def test_new_slot_returns_true_then_false_when_seen_again(conn):
+    args = dict(slot_uid="abc123", praxis_name="Praxis A", bsnr="123456789",
+                slot_datetime="2026-07-02T10:00", termin_typ="PRAESENZTERMIN", raw_json="{}")
+    assert store.upsert_ets_slot(conn, **args) is True   # first sighting = new
+    assert store.upsert_ets_slot(conn, **args) is False  # still open = not new
+
+
+def test_gone_then_reappear_counts_as_new(conn):
+    args = dict(slot_uid="abc123", praxis_name="Praxis A", bsnr=None,
+                slot_datetime="2026-07-02T10:00", termin_typ=None, raw_json="{}")
+    store.upsert_ets_slot(conn, **args)
+    assert store.mark_ets_slots_gone(conn, open_uids=set()) == 1   # vanished
+    assert store.upsert_ets_slot(conn, **args) is True             # reappeared = new again
+
+
+def test_mark_gone_only_touches_absent_open_slots(conn):
+    common = dict(praxis_name="P", bsnr=None, slot_datetime=None, termin_typ=None, raw_json="{}")
+    store.upsert_ets_slot(conn, slot_uid="keep", **common)
+    store.upsert_ets_slot(conn, slot_uid="drop", **common)
+    assert store.mark_ets_slots_gone(conn, open_uids={"keep"}) == 1
+    open_uids = {r["slot_uid"] for r in store.select_open_ets_slots(conn)}
+    assert open_uids == {"keep"}
+
+
+def test_notified_stamp_is_set(conn):
+    store.upsert_ets_slot(conn, slot_uid="x", praxis_name="P", bsnr=None,
+                          slot_datetime=None, termin_typ=None, raw_json="{}")
+    store.mark_ets_slot_notified(conn, "x")
+    row = store.select_open_ets_slots(conn)[0]
+    assert row["notified_at"] is not None
+
+
+def test_select_unnotified_open_ets_slots(conn):
+    common = dict(praxis_name="P", bsnr=None, slot_datetime=None, termin_typ=None, raw_json="{}")
+    store.upsert_ets_slot(conn, slot_uid="notified", **common)
+    store.upsert_ets_slot(conn, slot_uid="unnotified", **common)
+    store.upsert_ets_slot(conn, slot_uid="gone", **common)
+
+    store.mark_ets_slot_notified(conn, "notified")
+    # mark "gone" slot as gone (remove from open set)
+    store.mark_ets_slots_gone(conn, open_uids={"notified", "unnotified"})
+
+    rows = store.select_unnotified_open_ets_slots(conn)
+    uids = {r["slot_uid"] for r in rows}
+    assert uids == {"unnotified"}  # notified is excluded; gone is excluded

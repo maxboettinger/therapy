@@ -7,21 +7,20 @@ import os
 import click
 
 from therapy import jsonout, ui
+from therapy.cli import open_db
+from therapy.cli.ets import print_ets_error, with_overrides
 from therapy.autobook import run_autobook
 from therapy.config import load_ets_config, load_patient_config, load_telegram_config
 from therapy.ets import client
 from therapy.ets.client import EtsError
 from therapy.ets.notify import send_telegram
 from therapy.pi_agent import run_pi
-from therapy.store import init_db
-
-DEFAULT_DB = "data/outreach.db"
 DEFAULT_TEMPLATE = "automations/book_prompt.md"
 DEFAULT_LOG_DIR = "automations/logs"
 
 
 @click.command(name="autobook")
-@click.option("--db", default=DEFAULT_DB, envvar="OUTREACH_DB", show_default=True,
+@click.option("--db", default="data/outreach.db", envvar="OUTREACH_DB", show_default=True,
               help="SQLite database to record bookings in.")
 @click.option("--dry-run", is_flag=True,
               help="Detect only; print the would-be slot, no pi, no DB write.")
@@ -55,10 +54,7 @@ def autobook(db: str, dry_run: bool,
         ui.print_error(str(e), hint="Set the ETS_*, PATIENT_*, and TELEGRAM_* vars in .env.")
         raise SystemExit(1)
 
-    overrides = {k: v for k, v in {"code": code, "plz": plz, "radius": radius}.items()
-                 if v is not None}
-    if overrides:
-        ets_cfg = dataclasses.replace(ets_cfg, **overrides)
+    ets_cfg = with_overrides(ets_cfg, code=code, plz=plz, radius=radius)
 
     pi_runner = functools.partial(
         run_pi, patient=patient,
@@ -67,20 +63,16 @@ def autobook(db: str, dry_run: bool,
         timeout=pi_timeout,
     )
 
-    conn = init_db(db)
     try:
-        with ui.console.status("[label]Prüfe eTerminservice…", spinner="dots"):
+        with open_db(db) as conn, ui.console.status("[label]Prüfe eTerminservice…", spinner="dots"):
             result = run_autobook(
                 ets_cfg, telegram_cfg, conn,
                 dry_run=dry_run, client=client,
                 pi_runner=pi_runner, notifier=send_telegram,
             )
     except EtsError as e:
-        hint = "The Vermittlungscode may have expired." if e.status == 401 else None
-        ui.print_error(f"autobook failed: {e}", hint=hint)
+        print_ets_error("autobook failed", e)
         raise SystemExit(1)
-    finally:
-        conn.close()
 
     if output_json:
         slot = result.attempted_slot

@@ -13,11 +13,8 @@ The request needs two things a browser supplies and a script must reproduce:
 
 * **Basic auth** — a static credential baked into the SPA (``bdps:fkr493mvg_f``).
 * **``req-val`` header** — lightweight obfuscation the front-end derives from the search
-  position and the current clock (see :func:`req_val_plz` / :func:`req_val_latlon`). The
+  position and the current clock (see :func:`req_val_latlon`). The
   server re-derives it from the request body, so it must match the position we send.
-
-``req_val_plz`` reproduces both values captured in ``data/request_har.json`` exactly, which
-is what the unit tests pin.
 """
 
 from __future__ import annotations
@@ -33,6 +30,8 @@ import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
+
+from therapy.models import normalize_identity_fields
 
 logger = logging.getLogger(__name__)
 
@@ -60,24 +59,6 @@ DEFAULT_FILTERS: list[dict[str, Any]] = [
 # --------------------------------------------------------------------------- req-val
 
 
-def _b64(text: str) -> str:
-    return base64.b64encode(text.encode()).decode()
-
-
-def _now_ms() -> int:
-    return int(time.time() * 1000)
-
-
-def req_val_plz(plz: str, *, now_ms: int | None = None) -> str:
-    """Reproduce the SPA's ``cOP`` token for a PLZ/OSM search position.
-
-    ``btoa(plz[-1] + ms[-1] + ms[-2] + ms[-3] + plz[0])`` where ``ms`` is the current epoch
-    in milliseconds. Verified against the two tokens captured in the HAR.
-    """
-    ms = str(_now_ms() if now_ms is None else now_ms)
-    return _b64(plz[-1] + ms[-1] + ms[-2] + ms[-3] + plz[0])
-
-
 def req_val_latlon(lat: float, lon: float, *, now_ms: int | None = None) -> str:
     """Reproduce the SPA's ``cLL`` token for a coordinate search position.
 
@@ -86,15 +67,15 @@ def req_val_latlon(lat: float, lon: float, *, now_ms: int | None = None) -> str:
     """
     lat += 1.1
     lon += 2.3
-    ms = str(_now_ms() if now_ms is None else now_ms)
+    ms = str(int(time.time() * 1000) if now_ms is None else now_ms)
     lat_s, lon_s = str(lat), str(lon)
     lat_int, _, lat_frac = lat_s.partition(".")
     lon_int, _, lon_frac = lon_s.partition(".")
     a = lat_int[-1]
     n = lat_frac[0] if lat_frac else "0"
-    l = lon_int[-1]
+    lon_digit = lon_int[-1]
     c = lon_frac[0] if lon_frac else "0"
-    return _b64(a + ms[-1] + l + ms[-2] + n + ms[-3] + c)
+    return base64.b64encode((a + ms[-1] + lon_digit + ms[-2] + n + ms[-3] + c).encode()).decode()
 
 
 # ------------------------------------------------------------------------- geometry
@@ -126,19 +107,6 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> int:
 # --------------------------------------------------------------------------- dedupe
 
 
-def provider_key(rec: dict[str, Any]) -> tuple[str, ...]:
-    """Stable identity for a provider across tiles (name + address, normalised).
-
-    The record's ``id`` is positional and ``distance`` is relative to the query centre,
-    so neither identifies a provider across overlapping tiles. Delegates to
-    :func:`therapy.identity.normalize_identity_fields` so the crawler dedupe and the
-    catalogue ``provider_uid`` share one definition of identity.
-    """
-    from therapy.identity import normalize_identity_fields
-
-    return normalize_identity_fields(rec)
-
-
 # ----------------------------------------------------------------------------- crawl
 
 # A search backend: (lat, lon, radius_km) -> (records, more_results).
@@ -159,7 +127,6 @@ def crawl_area(
     center_lon: float,
     radius_km: float,
     *,
-    cap: int = CAP,
     min_half_km: float = 0.25,
     margin: float = 1.1,
     safety: float = 0.95,
@@ -174,7 +141,8 @@ def crawl_area(
     ("reach"), so a tile is fully covered iff its farthest corner lies within that reach.
     Tiles that fail this are split into quadrants and recursed; covered tiles are leaves.
     Nodes lying entirely outside ``radius_km`` are pruned unqueried, and results are deduped
-    by :func:`provider_key`.
+    by :func:`therapy.models.normalize_identity_fields`: the record's ``id`` is positional and
+    ``distance`` is relative to the query centre, so only name and address identify a provider.
     """
     stats = stats if stats is not None else CrawlStats()
     found: dict[tuple[str, ...], dict[str, Any]] = {}
@@ -195,15 +163,18 @@ def crawl_area(
         records, more = search(lat, lon, r_km)
         stats.requests += 1
         for rec in records:
-            found.setdefault(provider_key(rec), rec)
+            found.setdefault(normalize_identity_fields(rec), rec)
 
         # Trustworthy coverage: the whole radius when not truncated, else only out to the
         # farthest result we actually received (its 120th-nearest distance).
         if more and records:
             reach_km = max(
-                haversine_m(lat, lon, rec["lat"], rec["lon"]) / 1000
-                for rec in records
-                if rec.get("lat") is not None and rec.get("lon") is not None
+                (
+                    haversine_m(lat, lon, rec["lat"], rec["lon"]) / 1000
+                    for rec in records
+                    if rec.get("lat") is not None and rec.get("lon") is not None
+                ),
+                default=0.0,
             )
         else:
             reach_km = float(r_km)
@@ -241,7 +212,6 @@ class SearchClient:
 
     def __init__(
         self,
-        filters: Iterable[dict[str, Any]] | None = None,
         *,
         delay_range: tuple[float, float] = (2.0, 5.0),
         timeout: float = 30.0,
@@ -249,7 +219,6 @@ class SearchClient:
         sleep: Callable[[float], None] = time.sleep,
         opener: Callable[[urllib.request.Request, float], Any] | None = None,
     ) -> None:
-        self.filters = list(DEFAULT_FILTERS if filters is None else filters)
         self.delay_range = delay_range
         self.timeout = timeout
         self.max_retries = max_retries
@@ -289,7 +258,7 @@ class SearchClient:
             "plz": None,
             "osmId": None,
             "osmType": None,
-            "filterSelections": self.filters,
+            "filterSelections": DEFAULT_FILTERS,
             "locOrigin": "USER_INPUT",
             "searchTrigger": "SEARCH_BTN_MAIN",
             "viaDeeplink": False,

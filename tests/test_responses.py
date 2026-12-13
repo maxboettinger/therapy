@@ -1,15 +1,7 @@
 import datetime as dt
-import pytest
 
 from therapy import store, responses
 from therapy.imap_reader import FetchedMessage
-
-
-@pytest.fixture
-def conn(tmp_path):
-    c = store.init_db(str(tmp_path / "outreach.db"))
-    yield c
-    c.close()
 
 
 def _msg(**over):

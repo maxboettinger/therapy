@@ -3,11 +3,21 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from therapy.config import PatientConfig
 from therapy.ets.parse import Slot
+
+
+@dataclass(frozen=True)
+class PiResult:
+    status: str                  # "SUCCESS" | "FAILED" | "ABORTED"
+    detail: str
+    practice: str | None
+    slot: str | None
+    screenshot: str | None
 
 
 def render_book_prompt(
@@ -44,8 +54,7 @@ def render_book_prompt(
     return out
 
 
-def _read_pi_result(result_path: Path, stdout: str) -> "PiResult":
-    from therapy.autobook import PiResult
+def _read_pi_result(result_path: Path, stdout: str) -> PiResult:
     if result_path.exists():
         try:
             data = json.loads(result_path.read_text())
@@ -73,11 +82,9 @@ def run_pi(
     log_dir: str,
     cmd: str = "pi",
     timeout: int = 600,
-) -> "PiResult":
+) -> PiResult:
     """Render the prompt, run `pi -p` (which drives Playwright), and read pi's result.
     Never raises: a missing binary, timeout, or unreadable result becomes PiResult(FAILED)."""
-    from therapy.autobook import PiResult
-
     try:
         ts = datetime.now().strftime("%Y%m%dT%H%M%S")
         logs = Path(log_dir)

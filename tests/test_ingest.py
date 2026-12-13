@@ -1,7 +1,6 @@
 import json
 import logging
 
-import pytest
 
 from therapy.ingest import load_providers, merge_providers
 from therapy.models import Provider

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from openai import OpenAI
 from pydantic import BaseModel, ValidationError
 
 from therapy.config import AnalysisConfig
+
+if TYPE_CHECKING:
+    from openai import OpenAI
 
 _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
@@ -111,6 +113,8 @@ _SYSTEM_PROMPT = (
 
 
 def build_client(config: AnalysisConfig) -> OpenAI:
+    from openai import OpenAI
+
     return OpenAI(base_url=_OPENROUTER_BASE_URL, api_key=config.openrouter_api_key)
 
 

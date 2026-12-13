@@ -97,20 +97,30 @@ uv run therapy autobook             # detect and auto-book a new slot
 
 ## Requirements
 
-- **Python 3.14** (see `requires-python` in `pyproject.toml`)
+- **Python 3.11 or newer** (see `requires-python` in `pyproject.toml`)
 - **[uv](https://docs.astral.sh/uv/)** — manages the venv and dependencies
 
 ## Setup
 
 ```bash
 uv sync          # install/refresh all dependencies into the project venv
-uv run pytest    # run the test suite (295 tests; 1 live test deselected by default)
+uv run pytest    # run the test suite (1 live test is deselected by default)
 uv run therapy --help
 ```
 
 Always run commands through `uv run` so the project venv resolves correctly. You do
 **not** need to install anything by hand — `uv sync` pulls everything from
 `pyproject.toml`.
+
+## Develop
+
+```bash
+uv sync                                                          # install dependencies
+uv run pytest                                                    # run the tests
+uvx ruff check --isolated --select E9,F therapy tests bench      # lint
+uv run therapy --help                                            # list the commands
+uv run python bench/bench.py                                     # benchmark: writes bench/latest.json, compares with bench/baseline.json
+```
 
 ## Configuration
 
@@ -179,9 +189,6 @@ uv run therapy status                        # pipeline funnel + reply-outcome b
 uv run therapy providers --search müller     # search the catalogue
 uv run therapy log --status failed           # recent contact-log rows
 uv run therapy responses --outcome declined  # view/filter analyzed replies
-
-# One-shot
-uv run therapy migrate old/contact_log.db    # import a legacy contact_log.db
 
 # KV-Sachsen (second source — phone-only, no email)
 uv run playwright install chromium                             # one-time: browser for the KVS scraper

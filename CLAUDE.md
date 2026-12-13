@@ -12,13 +12,15 @@ motivates the pipeline.
 
 ## Commands
 
-Python 3.14, managed by **uv**. Always run code through `uv run` so the project venv and
+Python 3.11 or newer, managed by **uv**. Always run code through `uv run` so the project venv and
 deps resolve correctly.
 
 ```bash
 uv sync                                   # install/refresh deps
 uv run pytest                             # full test suite
 uv run therapy --help                     # list all commands
+uvx ruff check --isolated --select E9,F therapy tests bench  # lint
+uv run python bench/bench.py              # benchmark: writes bench/latest.json, compares with bench/baseline.json
 
 uv run therapy scrape --radius 10         # crawl 116117 -> JSON + auto-import into the DB
 uv run therapy scrape --radius 10 --no-db # crawl only; write JSON, leave the DB untouched
@@ -30,7 +32,6 @@ uv run therapy send --dry-run             # preview, no SMTP, no DB write
 uv run therapy send --test-email you@x.de # one real send to your address
 uv run therapy send                       # guarded live run (preview + y/N prompt)
 uv run therapy send --yes                 # live run, no prompt (scripts/cron)
-uv run therapy migrate old/contact_log.db # one-shot legacy import
 
 uv run therapy check --dry-run             # read-only IMAP scan, print matched replies
 uv run therapy check                       # store matched replies, update response_status
@@ -87,7 +88,7 @@ have no email — they are phone-only.** Raw availability text (`consultation_ra
 and callable-provider ranking).
 
 Providers from both sources are unified by `provider_uid` (a 16-hex-char SHA-1 of
-normalised name + address, computed by `therapy/identity.py`). The `providers` table is
+normalised name + address, computed by `provider_uid` in `therapy/models.py`). The `providers` table is
 now keyed by `provider_uid` (not `praxis_id`) and carries `source` + `sources_json` columns
 so multi-source records can be distinguished and merged.
 
@@ -107,7 +108,7 @@ deadline); `ets/parse.py` flattens the response into `Slot`s with a stable `slot
 NEW openings, re-alert if a slot vanished and reappeared); `ets/notify.py` sends a Telegram
 message on new slots. Config: `ETS_CODE`/`ETS_PLZ`/`ETS_LEISTUNGEN`/`ETS_RADIUS` and
 `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env`. Designed for cron; the `ets_slots` table
-is the substrate for the auto-booker (see the Auto-booker section below).
+is read by the auto-booker (see the Auto-booker section below).
 
 ### Auto-booker (`therapy/autobook.py`, `therapy/pi_agent.py`)
 `autobook` extends the poller from notify-only to notify-and-book. `run_autobook` reuses
@@ -115,7 +116,7 @@ is the substrate for the auto-booker (see the Auto-booker section below).
 `store.is_already_booked` (local `ets_bookings` record OR the portal `/status` string), and
 on a new slot invokes an injected `pi_runner` — `pi_agent.run_pi`, which renders
 `automations/book_prompt.md`, shells out to `pi -p` (pi writes/runs Playwright on the fly),
-and parses pi's result file (fallback: a `BOOKING_RESULT:` stdout marker). Every effect
+and parses pi's result file (fallback: a `BOOKING_RESULT:` stdout marker) into a `PiResult`, defined in `pi_agent.py`. Every effect
 (`client`, `pi_runner`, `notifier`) is injectable, so `run_autobook` is unit-tested without a
 browser/subprocess/network. A SUCCESS writes `ets_bookings` (self-disarm) and Telegram-pings
 ✅; any failure pings ❌ with the manual booking URL. A macOS **launchd LaunchAgent** drives
@@ -132,13 +133,13 @@ Each has a single responsibility:
   `load_config()`), `ImapConfig` (IMAP credentials, `load_imap_config()`), and
   `AnalysisConfig` (OpenRouter, `load_analysis_config()`). Path vars are `SEARCH_JSON`,
   `OUTREACH_DB`, `EMAIL_TEMPLATE`.
-- `identity.py` — `provider_uid(rec)`: stable 16-hex-char identity for a provider, hashed
-  from normalised name + address fields. Used to key the `providers` table across sources
-  (116117 `id` and KVS row indices are both positional/unstable).
 - `models.py` — frozen `Provider` dataclass + `Provider.from_json()` (116117) and
   `Provider.from_kvs()`. Builds the salutation (`Sehr geehrte Frau Dr. …,`) from structured
   `anrede/titel/name` fields; raises `ValueError` if `anrede` is neither `Frau` nor `Herr`.
-  Carries `source`, `provider_uid`, and the full original record in `.raw`.
+  Carries `source`, `provider_uid`, and the full original record in `.raw`. `provider_uid(rec)`
+  is the stable 16-hex-char identity, hashed from the normalised name and address fields by
+  `normalize_identity_fields`. It keys the `providers` table across sources (116117 `id` and
+  KVS row indices are both positional and unstable).
 - `ingest.py` — `load_providers(*json_paths)`: parses both 116117 (`arztPraxisDatas`) and
   KVS (`{"source":"kvs","providers":[…]}`) file shapes, merges/dedupes by `provider_uid`
   (non-empty-wins; 116117 authoritative for email/geo), sorts ascending, and warns on
@@ -152,18 +153,15 @@ Each has a single responsibility:
   only `status='sent'`, making runs **idempotent / resumable**. `select_emailable()` filters
   to non-empty email and dedupes shared inboxes (lowest `praxis_id` wins).
   `upsert_providers` returns `UpsertStats` (new/updated/unchanged counts + emailable
-  before→after delta) rendered by `ui.render_import_summary` as a "catalogue updated" Panel.
+  before→after delta) rendered by `ui.render_import_summary` as a "catalogue updated" Panel;
+  it writes providers and availability in one transaction. `status_counts(conn)` returns the
+  flat counts behind `status`.
 - `kvs/parse.py` — pure HTML parsers (no browser): `parse_list_rows()` (KVS datatable),
   `parse_detail()` (detail.jsf page), and `merge_list_and_detail()`. No side effects.
 - `kvs/scrape.py` — Playwright driver for the KVS JSF site. `scrape_kvs(plz, radius, *)`
   navigates search → list → detail pages and returns raw KVS records; `build_kvs_payload()`
   shapes them into the `{"source":"kvs","providers":[…]}` file that `ingest` consumes.
   `ALLOWED_RADII` enumerates the valid Umkreis values.
-- `migrate.py` — one-shot, idempotent `migrate_contact_log()`: copies a legacy
-  `contact_log.db` into the email-keyed `contact_log` (old DB read-only; `INSERT OR IGNORE`).
-  Already run; kept for reference/repeatability.
-- `template.py` — `render()` substitutes a ready-made `{anrede}` salutation; pure string
-  replacement, no parsing.
 - `mailer.py` — STARTTLS SMTP. `send_with_retry()` reconnects once on a dropped connection
   (`SMTPServerDisconnected`, `ConnectionError`, or `TimeoutError`) and returns
   `(connection, message_id)` — callers must reassign `smtp, message_id = send_with_retry(...)`
@@ -175,6 +173,10 @@ Each has a single responsibility:
   branch on mode. `--dry-run` and `--test-email` work in memory and never touch the DB; only
   a normal run syncs the catalogue, records sends gated by `is_sent`, and throttles with a
   randomised `DELAY_MIN_SECONDS`/`DELAY_MAX_SECONDS` sleep between (not after) messages.
+  `load_template(path)` reads the email template, and `render(template, salutation)`
+  substitutes the ready-made `{anrede}` salutation by plain string replacement.
+- `cli/__init__.py` — the shared `db_option`, `open_db` and `load_or_exit` helpers and the one
+  block that registers every command.
 - `imap_reader.py` — read-only IMAP client built on the **standard-library `imaplib`** (no
   third-party IMAP dependency). Opens folders with `select(folder, readonly=True)` — which
   issues `EXAMINE` (not a writable `SELECT`) on the wire — and fetches with `BODY.PEEK[]`, so
@@ -187,7 +189,8 @@ Each has a single responsibility:
   `contact_log.response_status`; idempotent across re-runs.
 - `analysis.py` — OpenRouter structured extraction into a Pydantic `ResponseAnalysis` model.
   Uses strict `json_schema` response format. Routed via ZDR with `data_collection: deny`
-  for privacy; never sends PII to a training pipeline.
+  for privacy; never sends PII to a training pipeline. `openai` is imported only when
+  `analyze` builds its client.
 - `ui.py` — the single presentation layer (built on **rich**). Owns one themed `console`
   (stdout) + `err_console` (stderr) constructed with no `file=` so rich reads the streams
   lazily (correct capture under Click's `CliRunner`, plain output when piped). Defines the
@@ -196,7 +199,7 @@ Each has a single responsibility:
   conversion — plus a ranked breakdown of analyzed reply outcomes),
   `render_contact_log` / `render_providers`
   / `render_responses` (tables; `--detail` switches responses to per-reply Panels via
-  `_response_panel`/`_facts`), `print_error` (red Panel), and the `make_progress` /
+  `_response_panel`/`_facts`), `print_error` (red Panel), `kv_panel` (the shared label and value panel), and the `make_progress` /
   `make_send_progress` factories. CLI commands and `runner.py` import `ui` and never touch
   raw `click.echo`/`print` for user-facing output. Dynamic data is wrapped in `rich.text.Text`
   so a stray `[` in a name/email can't be parsed as markup. `runner._run_live` drives a
@@ -214,7 +217,7 @@ DB tables in `data/outreach.db`:
 - `availability` — normalised weekly slots (`kind` telephone/consultation/appointment_only,
   `weekday` 0–6, `start`/`end` HH:MM, `source`); parsed from 116117 `tsz` (typ 07 =
   telephone), KVS weekday text blocks, and email replies by `therapy/availability.py`;
-  populated on ingest and via a one-time backfill; queried (telephone-only) by `callable`.
+  populated on ingest and by `analyze` from email replies; queried (telephone-only) by `callable`.
 - `ets_bookings` — one row per completed auto-booking, keyed by `slot_uid`. Its presence
   permanently disarms `autobook` (the single-use code is spent).
 

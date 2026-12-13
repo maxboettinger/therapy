@@ -1,7 +1,7 @@
-# therapy/kvs/parse.py
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from typing import Any
 
 from bs4 import BeautifulSoup
@@ -78,7 +78,6 @@ def _ort_from_row(tr: Tag) -> str:
         bold = cell.find("span", class_="bold")
         if bold:
             return _text(bold)
-        # Fallback: parse PLZ+city from the column text
         text = _text(cell)
         m = re.search(r"\b\d{5}\s+([A-ZÄÖÜ][\wäöüß .-]+)", text)
         return m.group(1).strip() if m else ""
@@ -162,39 +161,34 @@ def _split_full_name(full: str) -> tuple[str, str, str]:
     return " ".join(title_tokens[:-1]), "", title_tokens[-1]
 
 
-def _labelled_values(grid: Tag) -> dict[str, str]:
-    """Map each "Label:" left cell to the collapsed text of its right cell.
+def _label_rows(grid: Tag) -> Iterator[tuple[str, Tag]]:
+    """Yield (label, value cell) for every <tr> (including sub-grids) with a non-empty label.
 
-    Iterates all <tr> elements (including sub-grids) and captures rows where
-    the first direct-child <td> looks like a label (non-empty, stripped text).
+    The label is the stripped text of the first direct-child <td> without its trailing colon.
     """
-    out: dict[str, str] = {}
     for tr in grid.find_all("tr"):
         tds = tr.find_all("td", recursive=False)
         if len(tds) >= 2:
             label = _text(tds[0]).rstrip(":").strip()
             if label:
-                out[label] = _text(tds[1])
-    return out
+                yield label, tds[1]
+
+
+def _labelled_values(grid: Tag) -> dict[str, str]:
+    """Map each "Label:" left cell to the collapsed text of its right cell (last row wins)."""
+    return {label: _text(cell) for label, cell in _label_rows(grid)}
 
 
 def _value_after_label(grid: Tag, label: str) -> str:
-    for tr in grid.find_all("tr"):
-        tds = tr.find_all("td", recursive=False)
-        if len(tds) >= 2 and _text(tds[0]).rstrip(":").strip() == label:
-            return _text(tds[1])
-    return ""
+    return next((_text(cell) for lab, cell in _label_rows(grid) if lab == label), "")
 
 
 def _lines(grid: Tag, label: str) -> list[str]:
     """Right-cell value of ``label`` split into non-empty lines (nested table rows)."""
-    for tr in grid.find_all("tr"):
-        tds = tr.find_all("td", recursive=False)
-        if len(tds) >= 2 and _text(tds[0]).rstrip(":").strip() == label:
-            inner = tds[1].find_all("tr")
-            if inner:
-                return [t for t in (_text(r) for r in inner) if t]
-            return [t for t in (_text(tds[1]),) if t]
+    for lab, cell in _label_rows(grid):
+        if lab == label:
+            inner = cell.find_all("tr")
+            return [t for t in (_text(r) for r in inner or [cell]) if t]
     return []
 
 
