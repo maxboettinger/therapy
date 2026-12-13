@@ -1,0 +1,1252 @@
+{
+  "commands": {
+    "analyze": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "reanalyze",
+          "nargs": 1,
+          "opts": [
+            "--reanalyze"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "autobook": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "code",
+          "nargs": 1,
+          "opts": [
+            "--code"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "plz",
+          "nargs": 1,
+          "opts": [
+            "--plz"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "radius",
+          "nargs": 1,
+          "opts": [
+            "--radius"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "call-list": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "uncontacted",
+          "nargs": 1,
+          "opts": [
+            "--uncontacted"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "reachable_now",
+          "nargs": 1,
+          "opts": [
+            "--reachable-now"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "callable": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ],
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "day",
+          "nargs": 1,
+          "opts": [
+            "--day"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "at_time",
+          "nargs": 1,
+          "opts": [
+            "--at"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "calls": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "no_answer",
+            "voicemail_left",
+            "reached_appointment",
+            "reached_waitlist",
+            "reached_full",
+            "reached_declined",
+            "reached_callback"
+          ],
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "outcome",
+          "nargs": 1,
+          "opts": [
+            "--outcome"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "choice"
+        },
+        {
+          "default": "20",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "check": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        }
+      ]
+    },
+    "ingest": {
+      "params": [
+        {
+          "default": "Sentinel.UNSET",
+          "multiple": false,
+          "name": "json_paths",
+          "nargs": -1,
+          "opts": [
+            "json_paths"
+          ],
+          "param_type_name": "argument",
+          "required": true,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        }
+      ]
+    },
+    "log": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "20",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "sent",
+            "failed"
+          ],
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "status_filter",
+          "nargs": 1,
+          "opts": [
+            "--status"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "choice"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "log-call": {
+      "params": [
+        {
+          "default": "Sentinel.UNSET",
+          "multiple": false,
+          "name": "search",
+          "nargs": 1,
+          "opts": [
+            "search"
+          ],
+          "param_type_name": "argument",
+          "required": true,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "no_answer",
+            "voicemail_left",
+            "reached_appointment",
+            "reached_waitlist",
+            "reached_full",
+            "reached_declined",
+            "reached_callback"
+          ],
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "outcome",
+          "nargs": 1,
+          "opts": [
+            "--outcome"
+          ],
+          "param_type_name": "option",
+          "required": true,
+          "secondary_opts": [],
+          "type": "choice"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "note",
+          "nargs": 1,
+          "opts": [
+            "--note"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        }
+      ]
+    },
+    "migrate": {
+      "params": [
+        {
+          "default": "Sentinel.UNSET",
+          "multiple": false,
+          "name": "old_db",
+          "nargs": 1,
+          "opts": [
+            "old_db"
+          ],
+          "param_type_name": "argument",
+          "required": true,
+          "secondary_opts": [],
+          "type": "file"
+        },
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        }
+      ]
+    },
+    "providers": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "search",
+          "nargs": 1,
+          "opts": [
+            "--search"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "True",
+          "is_flag": true,
+          "multiple": false,
+          "name": "emailable",
+          "nargs": 1,
+          "opts": [
+            "--emailable"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [
+            "--all"
+          ],
+          "type": "boolean"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "responses": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "outcome",
+          "nargs": 1,
+          "opts": [
+            "--outcome"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "search",
+          "nargs": 1,
+          "opts": [
+            "--search"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "unanalyzed",
+          "nargs": 1,
+          "opts": [
+            "--unanalyzed"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "detail",
+          "nargs": 1,
+          "opts": [
+            "--detail"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "scrape": {
+      "params": [
+        {
+          "default": "51.3397",
+          "is_flag": false,
+          "multiple": false,
+          "name": "lat",
+          "nargs": 1,
+          "opts": [
+            "--lat"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "float"
+        },
+        {
+          "default": "12.3731",
+          "is_flag": false,
+          "multiple": false,
+          "name": "lon",
+          "nargs": 1,
+          "opts": [
+            "--lon"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "float"
+        },
+        {
+          "default": "25.0",
+          "is_flag": false,
+          "multiple": false,
+          "name": "radius",
+          "nargs": 1,
+          "opts": [
+            "--radius"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "float"
+        },
+        {
+          "default": "'data/search_results.json'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "out",
+          "nargs": 1,
+          "opts": [
+            "--out"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "(2.0, 5.0)",
+          "is_flag": false,
+          "multiple": false,
+          "name": "delay",
+          "nargs": 2,
+          "opts": [
+            "--delay"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "float"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "no_backup",
+          "nargs": 1,
+          "opts": [
+            "--no-backup"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "no_db",
+          "nargs": 1,
+          "opts": [
+            "--no-db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "scrape-kvs": {
+      "params": [
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "plz",
+          "nargs": 1,
+          "opts": [
+            "--plz"
+          ],
+          "param_type_name": "option",
+          "required": true,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "-SAXONY-",
+            "3",
+            "5",
+            "10",
+            "15",
+            "20",
+            "25",
+            "30",
+            "50"
+          ],
+          "default": "'5'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "radius",
+          "nargs": 1,
+          "opts": [
+            "--radius"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "choice"
+        },
+        {
+          "default": "'data/kvs/kvs_results.json'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "out",
+          "nargs": 1,
+          "opts": [
+            "--out"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "True",
+          "is_flag": true,
+          "multiple": false,
+          "name": "headless",
+          "nargs": 1,
+          "opts": [
+            "--headless"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [
+            "--no-headless"
+          ],
+          "type": "boolean"
+        },
+        {
+          "default": "(2.0, 5.0)",
+          "is_flag": false,
+          "multiple": false,
+          "name": "delay",
+          "nargs": 2,
+          "opts": [
+            "--delay"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "float"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "no_db",
+          "nargs": 1,
+          "opts": [
+            "--no-db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "send": {
+      "params": [
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "test_email",
+          "nargs": 1,
+          "opts": [
+            "--test-email"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "opts": [
+            "--limit"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "assume_yes",
+          "nargs": 1,
+          "opts": [
+            "--yes",
+            "-y"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "is_flag": false,
+          "multiple": true,
+          "name": "json_paths",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        }
+      ]
+    },
+    "status": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    "termine": {
+      "params": [
+        {
+          "default": "'data/outreach.db'",
+          "is_flag": false,
+          "multiple": false,
+          "name": "db",
+          "nargs": 1,
+          "opts": [
+            "--db"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "opts": [
+            "--dry-run"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "no_notify",
+          "nargs": 1,
+          "opts": [
+            "--no-notify"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "code",
+          "nargs": 1,
+          "opts": [
+            "--code"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "plz",
+          "nargs": 1,
+          "opts": [
+            "--plz"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "text"
+        },
+        {
+          "default": "None",
+          "is_flag": false,
+          "multiple": false,
+          "name": "radius",
+          "nargs": 1,
+          "opts": [
+            "--radius"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "integer"
+        },
+        {
+          "default": "False",
+          "is_flag": true,
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "opts": [
+            "--json"
+          ],
+          "param_type_name": "option",
+          "required": false,
+          "secondary_opts": [],
+          "type": "boolean"
+        }
+      ]
+    }
+  },
+  "params": [
+    {
+      "default": "False",
+      "is_flag": true,
+      "multiple": false,
+      "name": "version",
+      "nargs": 1,
+      "opts": [
+        "--version"
+      ],
+      "param_type_name": "option",
+      "required": false,
+      "secondary_opts": [],
+      "type": "boolean"
+    }
+  ]
+}
